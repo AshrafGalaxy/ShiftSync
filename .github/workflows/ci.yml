@@ -15,33 +15,40 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Check commit subjects
+      - name: Check commit messages
         shell: bash
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.head.sha }}"
           elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
             RANGE="${{ github.event.before }}..${{ github.sha }}"
           else
             RANGE="-1 ${{ github.sha }}"
           fi
           failed=0
-          while IFS= read -r subject; do
-            [ -z "$subject" ] && continue
+          while IFS= read -r sha; do
+            [ -z "$sha" ] && continue
+            subject=$(git log -1 --format=%s "$sha")
+            body=$(git log -1 --format=%b "$sha" | sed '/^[[:space:]]*$/d')
+            full=$(git log -1 --format=%B "$sha")
             len=${#subject}
             if [ "$len" -gt 50 ]; then
-              echo "FAIL ($len chars > 50): $subject"
+              echo "FAIL ($sha: $len chars > 50): $subject"
               failed=1
             fi
             if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: .+'; then
-              echo "FAIL (not Conventional Commits): $subject"
+              echo "FAIL ($sha: not Conventional Commits): $subject"
               failed=1
             fi
-            if printf '%s\n' "$subject" | grep -iqE '\bword\b'; then
-              echo "FAIL (forbidden term): $subject"
+            if [ -z "$body" ]; then
+              echo "FAIL ($sha: missing commit body): $subject"
               failed=1
             fi
-          done < <(git log --format=%s $RANGE)
+            if printf '%s\n' "$full" | grep -iqE '\bword\b'; then
+              echo "FAIL ($sha: forbidden term): $subject"
+              failed=1
+            fi
+          done < <(git log --format=%H $RANGE)
           exit $failed
 
   backend-tests:
