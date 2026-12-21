@@ -42,8 +42,8 @@ jobs:
               echo "FAIL ($sha: $len chars > 50): $subject"
               failed=1
             fi
-            if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)!?: .+'; then
-              echo "FAIL ($sha: use 'type: summary' without scope brackets): $subject"
+            if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\((web|api|solver|db|deps|repo)\))?!?: .+'; then
+              echo "FAIL ($sha: invalid type or scope; allowed scopes: web,api,solver,db,deps,repo): $subject"
               failed=1
             fi
             if [ -z "$body" ]; then
