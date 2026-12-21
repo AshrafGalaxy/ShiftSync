@@ -250,6 +250,4 @@ Contributions are welcome, especially around solver quality, test coverage, and 
 
 ## <img src="https://api.iconify.design/lucide:scale.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> License
 
-Copyright 2026 Ashraf. All Rights Reserved.
-
-This repository does not currently include an open-source license file. No permission is granted to copy, modify, distribute, or sublicense this software without explicit written consent from the copyright holder.
+Licensed under the [MIT License](LICENSE). Copyright (c) 2026 Ashraf.
