@@ -271,8 +271,13 @@ class TimetableEngine:
         status = solver.Solve(self.model)
         elapsed = round(time.time() - t0, 2)
 
-        STATUS_MAP = {cp_model.OPTIMAL: "OPTIMAL", cp_model.FEASIBLE: "FEASIBLE",
-                      cp_model.INFEASIBLE: "INFEASIBLE", cp_model.UNKNOWN: "TIMEOUT"}
+        STATUS_MAP = {
+            cp_model.OPTIMAL: "OPTIMAL",
+            cp_model.FEASIBLE: "FEASIBLE",
+            cp_model.INFEASIBLE: "INFEASIBLE",
+            cp_model.MODEL_INVALID: "MODEL_INVALID",
+            cp_model.UNKNOWN: "TIMEOUT",
+        }
         status_name = STATUS_MAP.get(status, str(status))
         self._log(f"  Solver done in {elapsed}s -> {status_name}")
 
@@ -319,6 +324,19 @@ class TimetableEngine:
                 "solve_time_seconds": elapsed,
                 "progress_log": self.progress_log,
                 "schedule": self.schedule,
+            }
+        elif status == cp_model.MODEL_INVALID:
+            self._log("  ERROR: CP-SAT model is invalid.")
+            self._log("=" * 55)
+            return {
+                "status": "model_invalid",
+                "message": "Solver model is invalid. Check payload constraints and field types.",
+                "solver_status": status_name,
+                "solve_time_seconds": elapsed,
+                "overflow_count": 0,
+                "optimality_score": 0,
+                "progress_log": self.progress_log,
+                "schedule": [],
             }
         else:
             diagnosis = self._diagnose()
