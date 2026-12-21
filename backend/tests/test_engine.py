@@ -188,3 +188,47 @@ class TestDiagnostics:
         payload = _payload(rooms=[_room()], faculty=[f])
         report = diagnose(payload)
         assert report["total_issues"] == 0
+
+
+class TestValidatorGhostRoomFlow:
+    def test_missing_room_tag_passes_validator(self):
+        """Missing room tags should not 400 so Ghost Room overflow can run."""
+        w = _workload(tags=["Dual_Screen"], hours=2, consec=1)
+        f = _faculty(workload=[w], max_load=10)
+        payload = _payload(rooms=[_room(tags=[])], faculty=[f])
+        valid, errors = validate_input_payload(payload)
+        assert valid, f"Expected valid payload for ghost-room fallback, got: {errors}"
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success_with_overflow"
+
+
+class TestSubstituteSearchAndStatus:
+    def test_substitute_search_filters_busy_faculty(self):
+        """Faculty already scheduled at (day, time) are excluded."""
+        from fastapi.testclient import TestClient
+        from main import app
+
+        f1 = _faculty(id="F1", name="Prof Busy", shift=[8, 9, 10])
+        f2 = _faculty(id="F2", name="Prof Free", shift=[8, 9, 10])
+        payload = _payload(rooms=[_room()], faculty=[f1, f2]).model_dump()
+        payload["active_schedule"] = [
+            {"faculty_id": "F1", "faculty_name": "Prof Busy", "day": "Mon", "time_slot": 9}
+        ]
+        client = TestClient(app)
+        res = client.post("/api/v1/substitute-search?day=Mon&time_index=9", json=payload)
+        assert res.status_code == 200
+        body = res.json()
+        assert body["filtered_by_schedule"] is True
+        ids = [s["faculty_id"] for s in body["available_substitutes"]]
+        assert ids == ["F2"]
+
+    def test_model_invalid_status_mapped(self, monkeypatch):
+        """cp_model.MODEL_INVALID maps cleanly instead of falling through to TIMEOUT."""
+        from ortools.sat.python import cp_model
+
+        monkeypatch.setattr(cp_model.CpSolver, "Solve", lambda self, model: cp_model.MODEL_INVALID)
+        f = _faculty(workload=[_workload(hours=1, consec=1)], max_load=10)
+        payload = _payload(rooms=[_room()], faculty=[f])
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "model_invalid"
+        assert result["solver_status"] == "MODEL_INVALID"
