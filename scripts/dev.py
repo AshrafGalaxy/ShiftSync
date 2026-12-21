@@ -1,5 +1,6 @@
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -46,7 +47,26 @@ def stop_tree(proc: subprocess.Popen) -> None:
             proc.kill()
 
 
+def port_in_use(port: int) -> bool:
+    for host in ("127.0.0.1", "::1"):
+        family = socket.AF_INET6 if ":" in host else socket.AF_INET
+        try:
+            with socket.socket(family, socket.SOCK_STREAM) as sock:
+                sock.settimeout(0.3)
+                if sock.connect_ex((host, port)) == 0:
+                    return True
+        except OSError:
+            continue
+    return False
+
+
 def main() -> int:
+    for port, name in ((8000, "backend"), (3000, "frontend")):
+        if port_in_use(port):
+            print(f"Error: port {port} ({name}) is already in use.", flush=True)
+            print("Stop the existing process using that port and try again.", flush=True)
+            return 1
+
     venv_python = BACKEND_DIR / "venv311" / "Scripts" / "python.exe"
     py = str(venv_python) if venv_python.exists() else sys.executable
     npm = "npm.cmd" if os.name == "nt" else "npm"
@@ -89,16 +109,25 @@ def main() -> int:
     t_back.start()
     t_front.start()
 
+    exit_code = 0
     try:
         while backend.poll() is None and frontend.poll() is None:
             threading.Event().wait(0.5)
+        if backend.poll() is not None:
+            print(f"Backend exited with code {backend.returncode}.", flush=True)
+            exit_code = backend.returncode or 1
+        elif frontend.poll() is not None:
+            print(f"Frontend exited with code {frontend.returncode}.", flush=True)
+            exit_code = frontend.returncode or 1
     except KeyboardInterrupt:
         print("Stopping servers.", flush=True)
     finally:
         stop_tree(backend)
         stop_tree(frontend)
+        t_back.join(timeout=1.0)
+        t_front.join(timeout=1.0)
 
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":
