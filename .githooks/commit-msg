@@ -16,9 +16,9 @@ if [ "$len" -gt 50 ]; then
   exit 1
 fi
 
-# Enforce scopeless Conventional Commits subject format
-if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)!?: .+'; then
-  echo "commit-msg: use format 'type: summary' without scope brackets"
+# Enforce Conventional Commits with optional allowlisted scope
+if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\((web|api|solver|db|deps|repo)\))?!?: .+'; then
+  echo "commit-msg: use 'type: summary' or 'type(scope): summary' with scope in web,api,solver,db,deps,repo"
   exit 1
 fi
 
