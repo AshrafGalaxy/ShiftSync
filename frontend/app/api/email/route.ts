@@ -184,10 +184,11 @@ export async function POST(req: NextRequest) {
         });
 
         return NextResponse.json({ success: true, messageId: info.messageId });
-    } catch (err: any) {
-        console.error("[email] Error:", err?.message);
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Email sending failed";
+        console.error("[email] Error:", message);
         return NextResponse.json(
-            { error: err?.message || "Email sending failed" },
+            { error: message },
             { status: 500 }
         );
     }

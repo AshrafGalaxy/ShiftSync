@@ -66,7 +66,17 @@ export async function POST(req: NextRequest) {
             Fri: { byday: "FR", date: "2024-03-08" },
         };
 
-        const schedule: any[] = tt.matrix_data.schedule;
+        interface CalendarSlot {
+            day: string;
+            time_slot: number;
+            type?: string;
+            subject: string;
+            room?: string;
+            faculty_name?: string;
+            faculty_id?: string;
+            targets?: string[];
+        }
+        const schedule: CalendarSlot[] = tt.matrix_data.schedule;
         const results = { created: 0, failed: 0, errors: [] as string[] };
 
         // Push each slot as a weekly recurring event
@@ -95,7 +105,7 @@ export async function POST(req: NextRequest) {
                     timeZone: "Asia/Kolkata",
                 },
                 recurrence: [`RRULE:FREQ=WEEKLY;BYDAY=${dayInfo.byday}`],
-                colorId: slot.type === "Practical" ? "2" : slot.type === "Tutorial" ? "3" : "1",
+                colorId: slot.type === "Lab" || slot.type === "Practical" ? "2" : slot.type === "Tutorial" ? "3" : "1",
             };
 
             const res = await fetch(
@@ -125,8 +135,9 @@ export async function POST(req: NextRequest) {
             ...results,
         });
 
-    } catch (err: any) {
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Internal server error";
         console.error("Calendar push error:", err);
-        return NextResponse.json({ error: err.message ?? "Internal server error" }, { status: 500 });
+        return NextResponse.json({ error: message }, { status: 500 });
     }
 }

@@ -46,8 +46,9 @@ export async function DELETE() {
         if (delErr) console.error("Auth delete error:", delErr.message);
 
         return NextResponse.json({ success: true });
-    } catch (err: any) {
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Internal error";
         console.error("Delete account error:", err);
-        return NextResponse.json({ error: err.message ?? "Internal error" }, { status: 500 });
+        return NextResponse.json({ error: message }, { status: 500 });
     }
 }

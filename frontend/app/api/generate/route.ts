@@ -74,8 +74,9 @@ export async function POST(req: NextRequest) {
         }
 
         return NextResponse.json(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : "Internal server error";
         console.error("Generate API proxy error:", err);
-        return NextResponse.json({ error: err.message ?? "Internal server error" }, { status: 500 });
+        return NextResponse.json({ error: message }, { status: 500 });
     }
 }
