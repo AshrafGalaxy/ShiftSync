@@ -96,3 +96,7 @@ class GenerationPayload(BaseModel):
     college_settings: CollegeSettings
     rooms_config: RoomsConfig
     faculty: List[FacultyConfig]
+    active_schedule: List[Dict[str, Any]] = Field(
+        default_factory=list,
+        description="Optional active schedule entries used by substitute search for clash filtering.",
+    )

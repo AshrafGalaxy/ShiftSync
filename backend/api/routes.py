@@ -39,6 +39,15 @@ async def generate_timetable(payload: GenerationPayload) -> Dict[str, Any]:
         engine = TimetableEngine(data=payload)
         result = engine.generate()
 
+        if result["status"] == "model_invalid":
+            raise HTTPException(
+                status_code=500,
+                detail={
+                    "error": "MODEL_INVALID",
+                    "message": result["message"],
+                },
+            )
+
         if result["status"] == "infeasible":
             # Ghost-room fallback was exhausted — run Conflict Refiner for a human-readable diagnosis
             diagnosis = diagnose(payload)
@@ -116,8 +125,23 @@ async def find_substitute(time_index: int, day: str, payload: GenerationPayload)
     # Filter 1: Shift validation
     valid_shift_faculty = [f for f in payload.faculty if time_index in f.shift]
 
-    # Filter 2: Free-slot validation
+    # Filter 2: Free-slot validation against active_schedule (when provided)
+    busy_faculty_ids = set()
+    busy_faculty_names = set()
+    for slot in payload.active_schedule:
+        slot_day = str(slot.get("day", "")).strip().lower()
+        slot_time = slot.get("time_slot", slot.get("time"))
+        if slot_day == day.strip().lower() and str(slot_time) == str(time_index):
+            if slot.get("faculty_id"):
+                busy_faculty_ids.add(str(slot["faculty_id"]))
+            if slot.get("faculty_name"):
+                busy_faculty_names.add(str(slot["faculty_name"]).strip().lower())
+            if slot.get("faculty"):
+                busy_faculty_names.add(str(slot["faculty"]).strip().lower())
+
     for f in valid_shift_faculty:
+        if f.id in busy_faculty_ids or f.name.strip().lower() in busy_faculty_names:
+            continue
         total_load = sum(getattr(w, "hours", 0) for w in f.workload)
         available_subs.append({
             "faculty_id": f.id,
@@ -128,5 +152,6 @@ async def find_substitute(time_index: int, day: str, payload: GenerationPayload)
 
     return {
         "query": {"day": day, "time": time_index},
+        "filtered_by_schedule": len(payload.active_schedule) > 0,
         "available_substitutes": available_subs,
     }
