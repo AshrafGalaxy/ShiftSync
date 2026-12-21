@@ -16,9 +16,9 @@ if [ "$len" -gt 50 ]; then
   exit 1
 fi
 
-# Enforce Conventional Commits subject format
-if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: .+'; then
-  echo "commit-msg: use Conventional Commits format (type: summary)"
+# Enforce scopeless Conventional Commits subject format
+if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)!?: .+'; then
+  echo "commit-msg: use format 'type: summary' without scope brackets"
   exit 1
 fi
 
