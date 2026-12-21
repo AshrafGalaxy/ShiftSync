@@ -7,8 +7,41 @@ on:
     branches: [main, master]
 
 jobs:
+  commit-policy:
+    name: Commit Message Policy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check commit subjects
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          elif [ "${{ github.event.before }}" != "0000000000000000000000000000000000000000" ]; then
+            RANGE="${{ github.event.before }}..${{ github.sha }}"
+          else
+            RANGE="-1 ${{ github.sha }}"
+          fi
+          failed=0
+          while IFS= read -r subject; do
+            [ -z "$subject" ] && continue
+            len=${#subject}
+            if [ "$len" -gt 50 ]; then
+              echo "FAIL ($len chars > 50): $subject"
+              failed=1
+            fi
+            if printf '%s\n' "$subject" | grep -iqE '\bword\b'; then
+              echo "FAIL (forbidden term): $subject"
+              failed=1
+            fi
+          done < <(git log --format=%s $RANGE)
+          exit $failed
+
   backend-tests:
-    name: Backend — pytest
+    name: Backend - pytest
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,8 +61,8 @@ jobs:
       - name: Run tests
         run: pytest tests/ -v --tb=short
 
-  frontend-typecheck:
-    name: Frontend — TypeScript type-check
+  frontend-checks:
+    name: Frontend - typecheck and logic tests
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -50,3 +83,12 @@ jobs:
 
       - name: Type-check
         run: npx tsc --noEmit
+
+      - name: Logic tests
+        run: node --test tests/logic.test.mjs
+
+      - name: Production build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+        run: npm run build
