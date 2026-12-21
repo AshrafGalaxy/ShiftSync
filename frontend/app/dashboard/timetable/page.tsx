@@ -333,13 +333,25 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
     const exportToICS = () => {
         if (!slots || slots.length === 0) { toast.warning("Nothing to export", { description: "Generate a timetable first." }); return; }
 
-        const dayMap: Record<string, string> = { "Mon": "20240304", "Tue": "20240305", "Wed": "20240306", "Thu": "20240307", "Fri": "20240308", "Sat": "20240309", "Sun": "20240310" };
+        const dayOffsets: Record<string, number> = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+        const now = new Date();
+        const jsDay = now.getDay();
+        const daysSinceMonday = (jsDay + 6) % 7;
+        const weekMonday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysSinceMonday);
+        const formatIcsDate = (date: Date) => {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, "0");
+            const d = String(date.getDate()).padStart(2, "0");
+            return `${y}${m}${d}`;
+        };
 
         let icsContent = `BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//ShiftSync//Timetable Generator//EN\nCALSCALE:GREGORIAN\nMETHOD:PUBLISH\n`;
 
         slots.forEach((slot, index) => {
-            const dateStr = dayMap[slot.day];
-            if (!dateStr) return;
+            const offset = dayOffsets[slot.day];
+            if (offset === undefined) return;
+            const eventDate = new Date(weekMonday.getFullYear(), weekMonday.getMonth(), weekMonday.getDate() + offset);
+            const dateStr = formatIcsDate(eventDate);
 
             const startTime = `${slot.time.toString().padStart(2, '0')}0000`;
             const endTime = `${(slot.time + 1).toString().padStart(2, '0')}0000`;
@@ -348,6 +360,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
             icsContent += `BEGIN:VEVENT\n`;
             icsContent += `DTSTART;TZID=Asia/Kolkata:${dateStr}T${startTime}\n`;
             icsContent += `DTEND;TZID=Asia/Kolkata:${dateStr}T${endTime}\n`;
+            icsContent += `RRULE:FREQ=WEEKLY\n`;
             icsContent += `SUMMARY:[${slot.type.toUpperCase()}] ${slot.subject}\n`;
             icsContent += `LOCATION:${slot.room}\n`;
             icsContent += `DESCRIPTION:Faculty: ${slot.faculty}\\nBatches: ${slot.targets.join(", ")}\n`;
