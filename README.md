@@ -250,4 +250,4 @@ Contributions are welcome, especially around solver quality, test coverage, and 
 
 ## <img src="https://api.iconify.design/lucide:scale.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> License
 
-Licensed under the [MIT License](LICENSE). Copyright (c) 2026 Ashraf.
+Licensed under the [MIT License](LICENSE). Copyright (c) 2026 ShiftSync Contributors.
