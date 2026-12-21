@@ -1,6 +1,9 @@
 #!/bin/sh
 msg_file="$1"
-subject=$(head -n 1 "$msg_file" | tr -d '\r')
+
+# Strip comments and carriage returns
+clean=$(sed 's/\r$//' "$msg_file" | grep -v '^#')
+subject=$(printf '%s\n' "$clean" | sed -n '1p')
 
 if [ -z "$subject" ]; then
   echo "commit-msg: empty commit message"
@@ -13,15 +16,29 @@ if [ "$len" -gt 50 ]; then
   exit 1
 fi
 
-# Enforce Conventional Commits format
+# Enforce Conventional Commits subject format
 if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?!?: .+'; then
   echo "commit-msg: use Conventional Commits format (type: summary)"
   exit 1
 fi
 
-# Block forbidden term case-insensitively
-if printf '%s\n' "$subject" | grep -iqE '\bword\b'; then
-  echo "commit-msg: forbidden term detected in subject"
+# Enforce blank line separating subject and body
+line2=$(printf '%s\n' "$clean" | sed -n '2p')
+if [ -n "$line2" ]; then
+  echo "commit-msg: add a blank line between subject and body"
+  exit 1
+fi
+
+# Enforce non-empty commit body
+body=$(printf '%s\n' "$clean" | sed -n '3,$p' | sed '/^[[:space:]]*$/d')
+if [ -z "$body" ]; then
+  echo "commit-msg: add a commit body with details of the change"
+  exit 1
+fi
+
+# Block forbidden term case-insensitively in subject and body
+if printf '%s\n' "$clean" | grep -iqE '\bword\b'; then
+  echo "commit-msg: forbidden term detected in commit message"
   exit 1
 fi
 
