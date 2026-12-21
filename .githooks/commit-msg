@@ -1,0 +1,22 @@
+#!/bin/sh
+msg_file="$1"
+subject=$(head -n 1 "$msg_file" | tr -d '\r')
+
+if [ -z "$subject" ]; then
+  echo "commit-msg: empty commit message"
+  exit 1
+fi
+
+len=${#subject}
+if [ "$len" -gt 50 ]; then
+  echo "commit-msg: subject is $len chars (max 50): $subject"
+  exit 1
+fi
+
+# Block forbidden term case-insensitively
+if printf '%s\n' "$subject" | grep -iqE '\bword\b'; then
+  echo "commit-msg: forbidden term detected in subject"
+  exit 1
+fi
+
+exit 0
