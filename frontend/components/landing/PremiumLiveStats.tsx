@@ -32,10 +32,10 @@ function TickerNumber({ value }: { value: number }) {
 
 export function PremiumLiveStats() {
   const stats = [
-    { label: "Timetables Generated",        value: 500,   suffix: "+", color: "bg-sky-500" },
-    { label: "Institutions Onboarded",      value: 30,    suffix: "+", color: "bg-teal-500" },
-    { label: "Avg. Generation Time",        value: 42,    suffix: "s", color: "bg-violet-500" },
-    { label: "Constraint Conflicts Resolved", value: 10000, suffix: "+", color: "bg-amber-500" },
+    { label: "Hard Constraint Families",  value: 9,  suffix: "",  color: "bg-sky-500" },
+    { label: "Benchmarked Faculty Scale", value: 40, suffix: "",  color: "bg-teal-500" },
+    { label: "40-Faculty Solve Time",     value: 12, suffix: "s", color: "bg-violet-500" },
+    { label: "Measured Optimality Gap",   value: 0,  suffix: "%", color: "bg-amber-500" },
   ];
 
   return (
