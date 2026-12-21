@@ -12,12 +12,8 @@ def validate_input_payload(payload: GenerationPayload) -> Tuple[bool, List[str]]
     """
     errors = []
 
-    # 1. Gather all unique capabilities in the entire college
-    available_room_tags = set()
+    # 1. Gather college-wide time capacity
     total_physical_room_count = len(payload.rooms_config.rooms)
-    for r in payload.rooms_config.rooms:
-        for tag in r.tags:
-            available_room_tags.add(tag)
 
     valid_hours = len(payload.college_settings.time_slots) * len(payload.college_settings.days_active)
     lunch_dict = getattr(payload.college_settings, "lunch_slot", {})
@@ -64,31 +60,9 @@ def validate_input_payload(payload: GenerationPayload) -> Tuple[bool, List[str]]
                  f"but after removing Lunch and {len(faculty.blocked_slots)} Blocked Slots, they are only physically present for {max_possible_weekly_hrs} hrs."
             )
 
-        # 3. Tag Matching Check
-        for w in faculty.workload:
-            if getattr(w, "is_online", False):
-                continue  # Online workloads don't need physical rooms
-
-            # 3a. Each required tag must exist somewhere in the college
-            for tag in w.required_tags:
-                if tag not in available_room_tags:
-                    errors.append(
-                        f"Validation Failed: {faculty.name} is scheduled to teach {w.subject} which requires the tag '{tag}'. "
-                        f"There is no room in the infrastructure master data possessing this capability."
-                    )
-
-            # 3b. At least ONE room must satisfy ALL required tags simultaneously
-            if w.required_tags:
-                rooms_matching_all_tags = [
-                    r for r in payload.rooms_config.rooms
-                    if all(tag in r.tags for tag in w.required_tags)
-                ]
-                if not rooms_matching_all_tags:
-                    errors.append(
-                        f"Validation Failed: {faculty.name}'s workload '{w.subject}' requires tags {w.required_tags} simultaneously, "
-                        f"but no single room in the college possesses ALL of these tags together. "
-                        f"Check that one room has all these capabilities, or remove a required_tag from the workload."
-                    )
+        # 3. Missing room tags are reported as warnings by diagnostics.py
+        #    and handled by the solver's Ghost Room overflow layer instead of
+        #    blocking generation with HTTP 400.
                      
     # 4. Capacity Check (Pigeonhole Principle)
     total_requested_class_hours = sum(
