@@ -42,7 +42,7 @@ export function MorphingTimetable() {
   const [showBadge, setShowBadge]       = useState(false);
 
   useEffect(() => {
-    let timers: ReturnType<typeof setTimeout>[] = [];
+    const timers: ReturnType<typeof setTimeout>[] = [];
 
     const runCycle = () => {
       setPhase("empty");

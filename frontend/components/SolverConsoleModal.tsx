@@ -60,7 +60,7 @@ export default function SolverConsoleModal({ isOpen, onClose, payload, onRouting
             const data = await response.json().catch(() => ({}));
 
             if (!response.ok) {
-                let diag = data.diagnosis || {};
+                const diag = data.diagnosis || {};
                 setIssues({
                     critical: diag.critical || [],
                     warnings: diag.warnings || []

@@ -34,17 +34,17 @@ class Particle {
   }
 
   update(mouse: { x: number; y: number; radius: number }) {
-    let dx = mouse.x - this.x;
-    let dy = mouse.y - this.y;
-    let distance = Math.sqrt(dx * dx + dy * dy);
+    const dx = mouse.x - this.x;
+    const dy = mouse.y - this.y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
     
     // Repel force
-    let forceDirectionX = dx / distance;
-    let forceDirectionY = dy / distance;
-    let maxDistance = mouse.radius;
-    let force = (maxDistance - distance) / maxDistance;
-    let directionX = forceDirectionX * force * this.density;
-    let directionY = forceDirectionY * force * this.density;
+    const forceDirectionX = dx / distance;
+    const forceDirectionY = dy / distance;
+    const maxDistance = mouse.radius;
+    const force = (maxDistance - distance) / maxDistance;
+    const directionX = forceDirectionX * force * this.density;
+    const directionY = forceDirectionY * force * this.density;
 
     if (distance < mouse.radius) {
       this.x -= directionX;
@@ -52,11 +52,11 @@ class Particle {
     } else {
       // Spring back to base position
       if (this.x !== this.baseX) {
-        let dx = this.x - this.baseX;
+        const dx = this.x - this.baseX;
         this.x -= dx / 10;
       }
       if (this.y !== this.baseY) {
-        let dy = this.y - this.baseY;
+        const dy = this.y - this.baseY;
         this.y -= dy / 10;
       }
     }
@@ -169,13 +169,13 @@ export function ParticleText({ text }: ParticleTextProps) {
         for (let x = 0, x2 = textCoordinates.width; x < x2; x += step) {
           // Check opacity of pixel
           if (textCoordinates.data[(y * 4 * textCoordinates.width) + (x * 4) + 3] > 128) {
-            let positionX = x / 2; // Map back to CSS pixel space
-            let positionY = y / 2;
+            const positionX = x / 2; // Map back to CSS pixel space
+            const positionY = y / 2;
             // Get color from gradient pixel
-            let r = textCoordinates.data[(y * 4 * textCoordinates.width) + (x * 4)];
-            let g = textCoordinates.data[(y * 4 * textCoordinates.width) + (x * 4) + 1];
-            let b = textCoordinates.data[(y * 4 * textCoordinates.width) + (x * 4) + 2];
-            let color = `rgb(${r},${g},${b})`;
+            const r = textCoordinates.data[(y * 4 * textCoordinates.width) + (x * 4)];
+            const g = textCoordinates.data[(y * 4 * textCoordinates.width) + (x * 4) + 1];
+            const b = textCoordinates.data[(y * 4 * textCoordinates.width) + (x * 4) + 2];
+            const color = `rgb(${r},${g},${b})`;
             
             particlesArray.push(new Particle(positionX, positionY, color));
           }
@@ -185,8 +185,8 @@ export function ParticleText({ text }: ParticleTextProps) {
       // Add ambient scatter dust across the entire canvas for depth
       const numDust = 200;
       for (let i = 0; i < numDust; i++) {
-         let px = Math.random() * width;
-         let py = Math.random() * height;
+         const px = Math.random() * width;
+         const py = Math.random() * height;
          particlesArray.push(new Particle(px, py, "rgba(255,255,255,0.15)"));
       }
     };

@@ -68,7 +68,7 @@ export default function InstitutionForm({ onSuccess }: { onSuccess: () => void }
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) throw new Error("Not logged in");
 
-            let { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
+            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
 
             const slots = [];
             for (let i = startHour; i < endHour; i++) slots.push(i);
