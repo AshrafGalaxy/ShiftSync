@@ -140,7 +140,7 @@ export default function GuidePage() {
                                     <strong className="block text-emerald-700 dark:text-emerald-400">Correct Naming</strong>
                                     Parent: <code>SY-CSDS-A</code> <br />
                                     Child: <code>SY-CSDS-A-B1</code> or <code>SY-CSDS-A (B1)</code> <br />
-                                    <em>(Because "SY-CSDS-A" is inside the child text, the solver locks them together.)</em>
+                                    <em>(Because &quot;SY-CSDS-A&quot; is inside the child text, the solver locks them together.)</em>
                                 </div>
                             </li>
                         </ul>

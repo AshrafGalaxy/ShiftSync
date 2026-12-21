@@ -294,7 +294,7 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                             <AlertTriangle className="w-4 h-4 text-amber-500" /> Confirm Template Load
                         </DialogTitle>
                         <DialogDescription>
-                            Loading <strong>"{selectedTemplate?.name}"</strong> will replace all current configuration.
+                            Loading <strong>&quot;{selectedTemplate?.name}&quot;</strong> will replace all current configuration.
                         </DialogDescription>
                     </DialogHeader>
                     {selectedTemplate && (

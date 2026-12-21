@@ -71,7 +71,7 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
             <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-lg flex gap-3 text-sm text-blue-800 dark:text-blue-200 mb-4">
                 <Info className="w-5 h-5 shrink-0 mt-0.5" />
                 <div>
-                    <strong>Rooms Guide:</strong> Add physical spaces available. Rooms must have accurate capacities so the AI doesn't schedule an 80-student batch in a 30-seater lab. Use specific Hardware Tags like `Computer_Lab` or `Linux_Lab` to map classes to this specific room later.
+                    <strong>Rooms Guide:</strong> Add physical spaces available. Rooms must have accurate capacities so the AI doesn&apos;t schedule an 80-student batch in a 30-seater lab. Use specific Hardware Tags like `Computer_Lab` or `Linux_Lab` to map classes to this specific room later.
                 </div>
             </div>
 

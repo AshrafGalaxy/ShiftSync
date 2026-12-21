@@ -244,7 +244,7 @@ export default function FacultyGrid({ data, onDataChange, workloads = [], assign
                                     }
                                     placeholder="e.g. 8 9 10 11 12 13 14"
                                 />
-                                <p className="text-xs text-slate-400">Each integer = one active hour slot. e.g. "8 9 10" = 8AM–11AM shift.</p>
+                                <p className="text-xs text-slate-400">Each integer = one active hour slot. e.g. &quot;8 9 10&quot; = 8AM–11AM shift.</p>
                             </div>
                             <div className="space-y-1.5">
                                 <Label>Class Teacher For (Division ID)</Label>

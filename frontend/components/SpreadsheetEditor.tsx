@@ -508,7 +508,7 @@ export default function SpreadsheetEditor({
             Add {typeLabel[type]}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Choose how you'd like to enter data
+            Choose how you&apos;d like to enter data
           </p>
         </div>
         {/* Mode tab switcher */}

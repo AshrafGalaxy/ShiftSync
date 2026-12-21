@@ -339,7 +339,7 @@ export default function HistoryPage() {
                                 <History className="w-8 h-8 text-slate-400" />
                             </div>
                             <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-50">No Generations Yet</h3>
-                            <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">You haven't run the AI Solver yet. Go to the Overview tab to trigger a generation.</p>
+                            <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">You haven&apos;t run the AI Solver yet. Go to the Overview tab to trigger a generation.</p>
                             <Button className="mt-6 bg-violet-600 hover:bg-violet-700" onClick={() => router.push('/dashboard')}>
                                 Go to Overview
                             </Button>

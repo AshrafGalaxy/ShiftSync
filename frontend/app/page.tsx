@@ -216,7 +216,7 @@ function ComparisonTable() {
           transition={{ delay: 0.1 }}
           className="text-slate-400 text-lg max-w-2xl mx-auto"
         >
-          Because human brains aren't built to solve 10,000-variable math problems.
+          Because human brains aren&apos;t built to solve 10,000-variable math problems.
         </motion.p>
       </div>
 

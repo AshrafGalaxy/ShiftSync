@@ -91,7 +91,7 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
             <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-lg flex gap-3 text-sm text-blue-800 dark:text-blue-200 mb-4">
                 <Info className="w-5 h-5 shrink-0 mt-0.5" />
                 <div>
-                    <strong>Workload Guide:</strong> This is your master curriculum mapper. Link Subjects to Faculty here. Use specific Target Groups (like `SY-CSDS-A` or batches `B1`) to ensure divisions don't overlap. Practical labs typically require 2 consecutive hours.
+                    <strong>Workload Guide:</strong> This is your master curriculum mapper. Link Subjects to Faculty here. Use specific Target Groups (like `SY-CSDS-A` or batches `B1`) to ensure divisions don&apos;t overlap. Practical labs typically require 2 consecutive hours.
                 </div>
             </div>
 

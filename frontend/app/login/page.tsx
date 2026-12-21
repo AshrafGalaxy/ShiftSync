@@ -80,7 +80,7 @@ export default function LoginPage() {
 
                     <div className="space-y-8">
                         <h2 className="text-4xl font-bold leading-tight">
-                            Access Your Institution's Scheduling Engine
+                            Access Your Institution&apos;s Scheduling Engine
                         </h2>
 
                         <div className="space-y-6">

@@ -673,7 +673,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                         </div>
                         <div className="text-center">
                             <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-50">No Timetable Generated</h3>
-                            <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">Go to the Overview dashboard and click "Generate Timetable" to populate this view.</p>
+                            <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">Go to the Overview dashboard and click &quot;Generate Timetable&quot; to populate this view.</p>
                         </div>
                     </div>
                 ) : (

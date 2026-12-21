@@ -332,7 +332,7 @@ export default function SettingsPage() {
                                 <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
                                 <div>
                                     <p className="font-medium">Google Calendar is connected.</p>
-                                    <p className="text-xs mt-0.5 text-emerald-600 dark:text-emerald-400">Use "Push to Google Calendar" in the Timetable export menu to sync.</p>
+                                    <p className="text-xs mt-0.5 text-emerald-600 dark:text-emerald-400">Use &quot;Push to Google Calendar&quot; in the Timetable export menu to sync.</p>
                                 </div>
                             </div>
                         )}
