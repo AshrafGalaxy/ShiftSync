@@ -327,10 +327,11 @@ Contributions are welcome, especially around solver constraints, API fixes, test
 1. Fork the repository and branch from `main`.
 2. Enable tracked hooks: `git config core.hooksPath .githooks`.
 3. Keep commits small and separate each logical change into its own commit.
-4. Follow scopeless **Conventional Commits** (`type: short summary`, no scope brackets, max **50 characters**) with a blank line and a detailed body explaining why the change was made, what changed or was fixed, and key files touched (no fixed line limit; enforced by `.githooks/commit-msg` and CI).
+4. Follow **Conventional Commits** (`type(scope): short summary` or `type: short summary`, max **50 characters**) with a blank line and a detailed body explaining why the change was made, what changed or was fixed, and key files touched (no fixed line limit; enforced by `.githooks/commit-msg` and CI).
 5. Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
-6. Use canonical class types (`Theory`, `Lab`, `Tutorial`) consistently across code, schemas, and tests.
-7. Run backend `pytest`, frontend `tsc --noEmit`, `tests/logic.test.mjs`, and `npm run build` before opening a pull request.
+6. Allowed scopes (optional; omit when redundant like `docs:` or `ci:`): `web`, `api`, `solver`, `db`, `deps`, `repo`.
+7. Use canonical class types (`Theory`, `Lab`, `Tutorial`) consistently across code, schemas, and tests.
+8. Run backend `pytest`, frontend `tsc --noEmit`, `tests/logic.test.mjs`, and `npm run build` before opening a pull request.
 
 ---
 
