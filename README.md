@@ -12,17 +12,30 @@
 
 > Automated, constraint-aware timetable and shift generation powered by Google OR-Tools CP-SAT, FastAPI, and Next.js 16.
 
+<p align="center">
+  <a href="#getting-started">Getting Started</a> |
+  <a href="#api-and-routes">API and Routes</a> |
+  <a href="#solver-constraints-and-benchmarks">Benchmarks</a> |
+  <a href="#testing-and-ci">Testing</a> |
+  <a href="#security">Security</a> |
+  <a href="#contributing">Contributing</a>
+</p>
+
 ---
 
-## <img src="docs/icons/layers.svg" width="24" height="24" style="vertical-align: middle;" /> System Overview
+## <img src="docs/icons/layers.svg" width="22" height="22" style="vertical-align: middle;" /> System Overview
 
-**ShiftSync** is a full-stack scheduling platform that combines a **Next.js 16** web client, a **FastAPI** optimization service running **Google OR-Tools CP-SAT**, and **Supabase (PostgreSQL)** with multi-tenant Row Level Security (RLS).
+**ShiftSync** is a full-stack scheduling platform built as a two-process architecture:
 
-Source-verified architectural details and empirical solver benchmarks are documented in [docs/architecture_audit.md](docs/architecture_audit.md).
+1. **Web Client (`frontend/`):** Next.js 16 App Router app using React 19, TypeScript, Tailwind CSS v4, shadcn/Radix UI, Framer Motion, and Supabase SSR auth.
+2. **Solver API (`backend/`):** FastAPI service powered by Google OR-Tools CP-SAT on Python 3.11, solving scheduling payloads synchronously with structured conflict diagnostics.
+3. **Database (`supabase/`):** Supabase PostgreSQL enforcing multi-tenant Row Level Security (RLS) scoped by `institution_id`, storing schedules as JSONB in `generated_timetables.matrix_data`.
+
+For full source-verified specifications and empirical experiments, see [docs/architecture_audit.md](docs/architecture_audit.md).
 
 ---
 
-## <img src="docs/icons/cpu.svg" width="24" height="24" style="vertical-align: middle;" /> System Architecture
+## <img src="docs/icons/cpu.svg" width="22" height="22" style="vertical-align: middle;" /> System Architecture
 
 ```mermaid
 flowchart TD
@@ -33,10 +46,11 @@ flowchart TD
     subgraph Client ["Browser Client: Next.js 16 App Router"]
         UI["Dashboard UI and Timetable Grid"]:::client
         Builder["Data Ingestion and Constraints"]:::client
+        BFF["Next.js API Routes (/api/*)"]:::client
     end
 
     subgraph Backend ["Solver Engine: FastAPI + Python 3.11"]
-        API["REST API (/api/v1/generate, /readiness)"]:::engine
+        API["REST API (/api/v1/*)"]:::engine
         Validator["Payload Validator and Pydantic Models"]:::engine
         CPSAT["Google OR-Tools CP-SAT Engine"]:::engine
         Refiner["Conflict Refiner Diagnostics"]:::engine
@@ -49,8 +63,9 @@ flowchart TD
         History["Generated Timetables and Substitutions"]:::database
     end
 
-    UI -->|JSON HTTP Request| API
-    Builder -->|Payload Config| API
+    UI -->|Form and CSV Data| Builder
+    Builder --> BFF
+    BFF -->|JSON HTTP Request| API
     API --> Validator
     Validator --> CPSAT
     CPSAT -->|Infeasible State| Refiner
@@ -62,18 +77,19 @@ flowchart TD
 
 ---
 
-## <img src="docs/icons/zap.svg" width="24" height="24" style="vertical-align: middle;" /> Core Capabilities
+## <img src="docs/icons/zap.svg" width="22" height="22" style="vertical-align: middle;" /> Core Capabilities
 
-- **CP-SAT Constraint Solver:** Enforces hard constraints for faculty/room/group non-overlap, exact weekly hours, shift windows, dynamic lunch breaks, lab continuity, fatigue limits, parent-child batch exclusion, and manual `FORCE_PIN` locks.
-- **Ghost Resource Overflow:** Supports virtual overflow rooms inside the solver engine so missing physical room tags surface as flagged assignments instead of silent crashes.
-- **Conflict Refiner:** Returns structured diagnostic summaries pinpointing overloaded faculty or insufficient shift time when a payload is mathematically infeasible.
-- **Substitution and Email Notifications:** Includes a substitute request workflow, timetable overlay badges, and SMTP email delivery via Nodemailer.
-- **Exports and Calendar Sync:** Supports CSV/Excel export, `.ics` download, and Google Calendar OAuth push integration.
-- **Multi-Tenant Security:** Isolates institutional records with Supabase PostgreSQL Row Level Security (RLS).
+- **CP-SAT Scheduling Engine:** Boolean start-hour encoding enforcing hard constraints for shifts, rooms, faculty, groups, lab continuity, fatigue caps, parent-child batch exclusion, and pinned slots.
+- **Ghost Resource Overflow:** Supports virtual overflow rooms inside the solver engine so missing physical room tags degrade to flagged assignments instead of failing silently.
+- **Conflict Refiner Diagnostics:** Returns human-readable diagnostic findings when constraints are infeasible (such as overloaded faculty or insufficient shift hours).
+- **Data Ingestion and Management:** Supports CSV upload with live validation preview, inline spreadsheet editing, CRUD data grids, soft-delete archive/restore, and three demo presets.
+- **Substitution Workflow and Email:** Provides substitute requests, Master Timetable overlay badges (`SUB`), admin faculty-simulation mode, and Gmail SMTP email templates via Nodemailer.
+- **Exports and Calendar Integration:** Exports schedules as CSV, Excel (`.xlsx`), and `.ics`, plus Google Calendar OAuth push with weekly recurrence.
+- **Multi-Tenant Security:** Isolates institutional records using Supabase Auth and PostgreSQL Row Level Security (RLS).
 
 ---
 
-## <img src="docs/icons/code.svg" width="24" height="24" style="vertical-align: middle;" /> Technology Stack
+## <img src="docs/icons/code.svg" width="22" height="22" style="vertical-align: middle;" /> Technology Stack
 
 <table>
   <tr>
@@ -116,41 +132,93 @@ flowchart TD
 
 ---
 
-## <img src="docs/icons/folder-tree.svg" width="24" height="24" style="vertical-align: middle;" /> Project Structure
+## <img src="docs/icons/server.svg" width="22" height="22" style="vertical-align: middle;" /> API and Routes
+
+### Backend Solver API (`http://127.0.0.1:8000`)
+
+| Method | Endpoint | Purpose | Status Codes |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | Service health and solver identity check | `200` |
+| `POST` | `/api/v1/generate` | Validate payload and solve timetable with CP-SAT | `200`, `400`, `422`, `500` |
+| `POST` | `/api/v1/readiness` | Pre-flight readiness score and diagnostic issues | `200` |
+| `POST` | `/api/v1/substitute-search` | Filter faculty covering a requested day and slot | `200` |
+
+Interactive OpenAPI docs are available locally at `http://127.0.0.1:8000/docs`.
+
+### Frontend Routes (`http://localhost:3000`)
+
+| Route | Access | Purpose |
+| :--- | :--- | :--- |
+| `/` | Public | Product landing page |
+| `/login`, `/register` | Public | Supabase email/password authentication and onboarding |
+| `/dashboard` | Admin | Ingestion, CSV uploads, demo presets, readiness, generation |
+| `/dashboard/timetable` | Admin, Faculty | Master schedule grid, filters, pinning, overlays, exports |
+| `/dashboard/resources` | Admin | Room utilization heatmap and faculty workload sidebar |
+| `/dashboard/manage` | Admin | CRUD grids for faculty, rooms, workloads, and soft-delete archive |
+| `/dashboard/faculty` | Admin, Faculty | Personal schedule view and substitute request workflow |
+| `/dashboard/history` | Admin | Saved generation archive, version activation, solver logs |
+| `/dashboard/guide` | Admin, Faculty | Setup checklist and constraint documentation |
+| `/dashboard/settings` | Admin, Faculty | Profile, institution hours, Google Calendar OAuth, account deletion |
+
+Next.js server route handlers live under `frontend/app/api/`: `/api/generate`, `/api/readiness`, `/api/email`, `/api/calendar/push`, and `/api/account`.
+
+---
+
+## <img src="docs/icons/activity.svg" width="22" height="22" style="vertical-align: middle;" /> Solver Constraints and Benchmarks
+
+### Canonical Class Types
+ShiftSync standardizes on three class types across schemas, UI, and solver models: `Theory`, `Lab`, and `Tutorial`. Legacy `Practical` inputs are normalized to `Lab`.
+
+### Constraints Implemented in `backend/solver/engine.py`
+- **Hard constraints (HC-1 to HC-9):** Shift window compliance, dynamic lunch exclusion, blocked slots, exact weekly hours, faculty load caps, room/faculty/student-group non-overlap, parent-child subgroup exclusion, sliding fatigue limit, and `FORCE_PIN` locks.
+- **Domain pruning:** Required room tags filter feasible room variables before solving; online workloads bypass physical rooms.
+- **Soft objective:** Two linear penalty terms only: ghost room assignment (weight `100`) and late-start slot (weight `2`).
+
+### Empirical Benchmarks (Python 3.11.9, 4 CP-SAT workers, 30s limit)
+Measured directly against the production `TimetableEngine` in [docs/architecture_audit.md](docs/architecture_audit.md):
+
+| Instance | Faculty | Workloads | Bool Vars | Status | Wall Time |
+| :--- | ---: | ---: | ---: | :--- | :--- |
+| Smoke (`smoke_test.py`) | 2 | 4 | 560 | `OPTIMAL` | 0.16 s |
+| Preset A (demo seed) | 5 | 10 | 1,960 | `OPTIMAL` | 0.43 s |
+| Master SATIS dataset | 6 | 19 | 2,560 | `OPTIMAL` | 0.95 s |
+| Preset A x 8 (shared rooms) | 40 | 80 | 37,120 | `OPTIMAL` | 12.29 s |
+| Preset C (overloaded) | 1 | 4 | 100 | `INFEASIBLE` | 0.02 s |
+
+---
+
+## <img src="docs/icons/folder-tree.svg" width="22" height="22" style="vertical-align: middle;" /> Project Structure
 
 ```text
 ShiftSync/
   backend/      FastAPI app, CP-SAT solver, validator, diagnostics, pytest suite
-  docs/         Architecture specification and CP-SAT benchmark report
+  docs/         Architecture audit, benchmark report, and local SVG icons
   frontend/     Next.js 16 App Router client, API routes, UI components, logic tests
-  scripts/      Single-terminal dev server runner and database utility scripts
-  supabase/     Archived SQL schema and RLS migration scripts (supabase/sql_archive/)
+  scripts/      Single-terminal dev server runner (dev.py) and DB utility scripts
+  supabase/     Archived SQL schema and RLS migrations (supabase/sql_archive/)
   .githooks/    Tracked commit-msg and pre-commit hooks
   .github/      GitHub Actions CI workflow
+  .vscode/      VS Code terminal and task configuration
   start_servers.bat
 ```
 
 ---
 
-## <img src="docs/icons/terminal.svg" width="24" height="24" style="vertical-align: middle;" /> Getting Started
+## <img src="docs/icons/terminal.svg" width="22" height="22" style="vertical-align: middle;" /> Getting Started
 
 ### Prerequisites
 - Node.js 20+
 - Python 3.11 (recommended for OR-Tools stability on Windows)
 - Supabase project instance
 
-### 1. Clone the Repository
+### 1. Clone and Enable Hooks
 ```bash
 git clone https://github.com/AshrafGalaxy/ShiftSync.git
 cd ShiftSync
-```
-
-### 2. Enable Git Hooks
-```bash
 git config core.hooksPath .githooks
 ```
 
-### 3. Install Backend Dependencies
+### 2. Install Backend Dependencies
 ```bash
 cd backend
 python -m venv venv311
@@ -163,34 +231,35 @@ source venv311/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Install Frontend Dependencies
+### 3. Install Frontend Dependencies
 ```bash
 cd ../frontend
 npm install
 ```
 
+### 4. Environment Variables
+
 Create `frontend/.env.local` based on `frontend/.env.local.example`:
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
-NEXT_PUBLIC_API_URL=http://localhost:8000
 
-# Optional: server-side email and calendar integrations
-GMAIL_USER=your-email@gmail.com
-GMAIL_APP_PASSWORD=your-app-password
-NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-client-id
-GOOGLE_CLIENT_SECRET=your-google-client-secret
-```
-
-For production deployments, set `ALLOWED_ORIGIN` on the backend to your frontend origin (defaults to `http://localhost:3000`).
+| Variable | Scope | Required | Description |
+| :--- | :--- | :--- | :--- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Frontend | Yes | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Frontend | Yes | Supabase anon public key |
+| `NEXT_PUBLIC_API_URL` | Frontend | Yes | FastAPI solver base URL (`http://localhost:8000`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server | For account delete | Supabase service role key (never expose to browser) |
+| `GMAIL_USER` | Server | Optional | Gmail sender address for Nodemailer SMTP |
+| `GMAIL_APP_PASSWORD` | Server | Optional | Gmail app password for SMTP auth |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Frontend | Optional | Google Calendar OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | Server | Optional | Google Calendar OAuth client secret |
+| `ALLOWED_ORIGIN` | Backend | Prod | Allowed CORS origin (defaults to `http://localhost:3000`) |
 
 ### 5. Database Schema
 Apply `supabase/sql_archive/supabase_schema.sql` (and `supabase_rls_fix.sql` if needed) in your Supabase SQL Editor.
 
 ### 6. Run Both Servers
-On Windows, run `start_servers.bat` (or the VS Code build task `Start ShiftSync Servers`) to start both FastAPI (`http://127.0.0.1:8000`) and Next.js (`http://localhost:3000`) inside the same terminal with plain output.
+On Windows, run `start_servers.bat` (or the VS Code task `Start ShiftSync Servers`) to run both FastAPI (`http://127.0.0.1:8000`) and Next.js (`http://localhost:3000`) inside the same terminal with plain ASCII output.
 
-Alternatively, run them manually:
+Manual alternative:
 ```bash
 # Terminal 1 (backend)
 cd backend
@@ -203,13 +272,17 @@ npm run dev
 
 ---
 
-## <img src="docs/icons/check-circle.svg" width="24" height="24" style="vertical-align: middle;" /> Testing and CI
+## <img src="docs/icons/check-circle.svg" width="22" height="22" style="vertical-align: middle;" /> Testing and CI
 
 Run all verification checks locally:
 ```bash
 # Backend unit tests
 cd backend
 pytest tests/ -v --tb=short
+
+# Backend smoke and master dataset checks
+python smoke_test.py
+python test_dataset.py
 
 # Frontend typecheck, logic tests, and production build
 cd ../frontend
@@ -218,36 +291,49 @@ node --test tests/logic.test.mjs
 npm run build
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) runs three jobs on pushes and pull requests to `main`:
-- **Commit Message Policy:** Checks subject length (max 50 characters) and repository policy rules.
+GitHub Actions (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main`:
+- **Commit Message Policy:** Enforces Conventional Commits format, 50-character max subject length, and repository rules.
 - **Backend Tests:** Runs `pytest` on Python 3.11.
 - **Frontend Checks:** Runs `tsc --noEmit`, `tests/logic.test.mjs`, and `npm run build` on Node 20.
 
 ---
 
-## <img src="docs/icons/shield-check.svg" width="24" height="24" style="vertical-align: middle;" /> Security
+## <img src="docs/icons/shield-check.svg" width="22" height="22" style="vertical-align: middle;" /> Security
 
-- **Multi-Tenant Isolation:** Database access is scoped by `institution_id` using Supabase Row Level Security (RLS) policies.
-- **Secrets Handling:** Never commit `.env.local`, `.env.db`, service-role keys, SMTP passwords, or OAuth secrets. These files are gitignored and additionally blocked by `.githooks/pre-commit`.
-- **CORS Restriction:** Configure `ALLOWED_ORIGIN` in production rather than exposing wide cross-origin access.
-- **Server-Side Privileged Operations:** Sensitive routes (email delivery, account deletion, OAuth token handling) run in Next.js server route handlers, not in browser components.
-- **Reporting Issues:** If you discover a security vulnerability, avoid opening a public issue containing exploit details or secrets. Report it privately through the repository owner's GitHub profile or security contact channel, and rotate any exposed credentials immediately.
-
----
-
-## <img src="docs/icons/git-pull-request.svg" width="24" height="24" style="vertical-align: middle;" /> Contributing
-
-Contributions are welcome, especially around solver quality, test coverage, and documentation accuracy.
-
-1. Fork the repository and create a feature branch from `main`.
-2. Enable tracked git hooks: `git config core.hooksPath .githooks`.
-3. Keep changes focused and make separate commits for separate logical changes.
-4. Keep commit message subjects concise, clear, and capped at **50 characters** (enforced by `.githooks/commit-msg` and CI).
-5. Run backend `pytest`, frontend `tsc --noEmit`, `tests/logic.test.mjs`, and `npm run build` before opening a pull request.
-6. Use canonical class types (`Theory`, `Lab`, `Tutorial`) across code, schemas, and tests.
+- **Multi-Tenant Isolation:** Database access is scoped by `institution_id` via Supabase PostgreSQL Row Level Security (RLS) policies.
+- **Secrets Protection:** Never commit `.env`, `.env.local`, `.env.db`, service-role keys, SMTP credentials, or OAuth secrets. They are excluded via `.gitignore` and blocked by `.githooks/pre-commit`.
+- **CORS Configuration:** Set `ALLOWED_ORIGIN` on the backend in production instead of leaving local defaults active.
+- **Server-Side Privileged Routes:** Email dispatch, OAuth token exchange, and account deletion execute exclusively inside Next.js server route handlers.
+- **Vulnerability Reporting:** Do not open public issues with exploit details or exposed secrets. Contact the repository maintainer privately and rotate any affected credentials immediately.
 
 ---
 
-## <img src="docs/icons/scale.svg" width="24" height="24" style="vertical-align: middle;" /> License
+## <img src="docs/icons/list-checks.svg" width="22" height="22" style="vertical-align: middle;" /> Known Limitations and Roadmap
+
+Key verified gaps documented in [docs/architecture_audit.md](docs/architecture_audit.md):
+- API validator currently rejects missing room tags with HTTP `400` before ghost-room overflow can run via HTTP.
+- Room `capacity` is stored and validated but not yet enforced inside the CP-SAT model.
+- Soft objectives cover ghost rooms and late starts only (no idle-gap compactness or load-fairness terms yet).
+- `custom_rules` implements `FORCE_PIN` only (`RESTRICT_TIME` and `FORCE_ROOM` are not yet implemented).
+- `/api/v1/substitute-search` filters by shift window only and does not yet cross-check the active timetable.
+- `student` role exists in SQL enums only and is not yet implemented in UI or RLS.
+
+---
+
+## <img src="docs/icons/git-pull-request.svg" width="22" height="22" style="vertical-align: middle;" /> Contributing
+
+Contributions are welcome, especially around solver constraints, API fixes, test coverage, and documentation.
+
+1. Fork the repository and branch from `main`.
+2. Enable tracked hooks: `git config core.hooksPath .githooks`.
+3. Keep commits small and separate each logical change into its own commit.
+4. Follow **Conventional Commits** (`type: short summary`, max **50 characters**), enforced by `.githooks/commit-msg` and CI.
+5. Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+6. Use canonical class types (`Theory`, `Lab`, `Tutorial`) consistently across code, schemas, and tests.
+7. Run backend `pytest`, frontend `tsc --noEmit`, `tests/logic.test.mjs`, and `npm run build` before opening a pull request.
+
+---
+
+## <img src="docs/icons/scale.svg" width="22" height="22" style="vertical-align: middle;" /> License
 
 Licensed under the [MIT License](LICENSE). Copyright (c) 2026 ShiftSync Contributors.
