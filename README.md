@@ -18,7 +18,7 @@
 
 **ShiftSync** is a full-stack scheduling platform that combines a **Next.js 16** web client, a **FastAPI** optimization service running **Google OR-Tools CP-SAT**, and **Supabase (PostgreSQL)** with multi-tenant Row Level Security (RLS).
 
-Source-verified architectural details and empirical solver benchmarks are documented in [shiftsync_project_deep_audit_and_benchmarks.md](shiftsync_project_deep_audit_and_benchmarks.md).
+Source-verified architectural details and empirical solver benchmarks are documented in [docs/architecture_audit.md](docs/architecture_audit.md).
 
 ---
 
@@ -121,6 +121,7 @@ flowchart TD
 ```text
 ShiftSync/
   backend/      FastAPI app, CP-SAT solver, validator, diagnostics, pytest suite
+  docs/         Architecture specification and CP-SAT benchmark report
   frontend/     Next.js 16 App Router client, API routes, UI components, logic tests
   scripts/      Single-terminal dev server runner and database utility scripts
   supabase/     Archived SQL schema and RLS migration scripts (supabase/sql_archive/)
