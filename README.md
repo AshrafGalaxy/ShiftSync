@@ -14,7 +14,7 @@
 
 ---
 
-## <img src="https://api.iconify.design/lucide:layers.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> System Overview
+## <img src="docs/icons/layers.svg" width="24" height="24" style="vertical-align: middle;" /> System Overview
 
 **ShiftSync** is a full-stack scheduling platform that combines a **Next.js 16** web client, a **FastAPI** optimization service running **Google OR-Tools CP-SAT**, and **Supabase (PostgreSQL)** with multi-tenant Row Level Security (RLS).
 
@@ -22,7 +22,7 @@ Source-verified architectural details and empirical solver benchmarks are docume
 
 ---
 
-## <img src="https://api.iconify.design/lucide:cpu.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> System Architecture
+## <img src="docs/icons/cpu.svg" width="24" height="24" style="vertical-align: middle;" /> System Architecture
 
 ```mermaid
 flowchart TD
@@ -62,7 +62,7 @@ flowchart TD
 
 ---
 
-## <img src="https://api.iconify.design/lucide:zap.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> Core Capabilities
+## <img src="docs/icons/zap.svg" width="24" height="24" style="vertical-align: middle;" /> Core Capabilities
 
 - **CP-SAT Constraint Solver:** Enforces hard constraints for faculty/room/group non-overlap, exact weekly hours, shift windows, dynamic lunch breaks, lab continuity, fatigue limits, parent-child batch exclusion, and manual `FORCE_PIN` locks.
 - **Ghost Resource Overflow:** Supports virtual overflow rooms inside the solver engine so missing physical room tags surface as flagged assignments instead of silent crashes.
@@ -73,7 +73,7 @@ flowchart TD
 
 ---
 
-## <img src="https://api.iconify.design/lucide:code-2.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> Technology Stack
+## <img src="docs/icons/code.svg" width="24" height="24" style="vertical-align: middle;" /> Technology Stack
 
 <table>
   <tr>
@@ -116,7 +116,7 @@ flowchart TD
 
 ---
 
-## <img src="https://api.iconify.design/lucide:folder-tree.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> Project Structure
+## <img src="docs/icons/folder-tree.svg" width="24" height="24" style="vertical-align: middle;" /> Project Structure
 
 ```text
 ShiftSync/
@@ -132,7 +132,7 @@ ShiftSync/
 
 ---
 
-## <img src="https://api.iconify.design/lucide:terminal.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> Getting Started
+## <img src="docs/icons/terminal.svg" width="24" height="24" style="vertical-align: middle;" /> Getting Started
 
 ### Prerequisites
 - Node.js 20+
@@ -203,7 +203,7 @@ npm run dev
 
 ---
 
-## <img src="https://api.iconify.design/lucide:check-circle-2.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> Testing and CI
+## <img src="docs/icons/check-circle.svg" width="24" height="24" style="vertical-align: middle;" /> Testing and CI
 
 Run all verification checks locally:
 ```bash
@@ -225,7 +225,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs three jobs on pushes and pull r
 
 ---
 
-## <img src="https://api.iconify.design/lucide:shield-check.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> Security
+## <img src="docs/icons/shield-check.svg" width="24" height="24" style="vertical-align: middle;" /> Security
 
 - **Multi-Tenant Isolation:** Database access is scoped by `institution_id` using Supabase Row Level Security (RLS) policies.
 - **Secrets Handling:** Never commit `.env.local`, `.env.db`, service-role keys, SMTP passwords, or OAuth secrets. These files are gitignored and additionally blocked by `.githooks/pre-commit`.
@@ -235,7 +235,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs three jobs on pushes and pull r
 
 ---
 
-## <img src="https://api.iconify.design/lucide:git-pull-request.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> Contributing
+## <img src="docs/icons/git-pull-request.svg" width="24" height="24" style="vertical-align: middle;" /> Contributing
 
 Contributions are welcome, especially around solver quality, test coverage, and documentation accuracy.
 
@@ -248,6 +248,6 @@ Contributions are welcome, especially around solver quality, test coverage, and 
 
 ---
 
-## <img src="https://api.iconify.design/lucide:scale.svg?color=%2338bdf8" width="24" height="24" style="vertical-align: middle;" /> License
+## <img src="docs/icons/scale.svg" width="24" height="24" style="vertical-align: middle;" /> License
 
 Licensed under the [MIT License](LICENSE). Copyright (c) 2026 ShiftSync Contributors.
