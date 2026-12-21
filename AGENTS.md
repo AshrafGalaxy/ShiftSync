@@ -6,7 +6,7 @@
    - After making any code or documentation changes within this repository, commit and push them to GitHub immediately.
 
 2. **Commit Message Format (Conventional Commits)**:
-   - **Subject line (line 1):** `<type>: <short summary>` (or `<type>(<scope>): <short summary>`).
+   - **Subject line (line 1):** `<type>: <short summary>` (no scope brackets).
    - **Allowed types:** `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
    - **Subject length:** Maximum **50 characters**, imperative mood, simple, generalized, no trailing period.
    - **Blank line (line 2):** Always separate the subject from the body.
