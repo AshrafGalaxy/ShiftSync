@@ -64,6 +64,13 @@ class TimetableEngine:
         self._log(f"  Total events to schedule: {total_events}")
         self._log("=" * 55)
 
+    def _required_capacity(self, w) -> int:
+        explicit = getattr(w, "min_room_capacity", None)
+        if explicit is not None:
+            return int(explicit)
+        group_sizes = getattr(self.data.college_settings, "group_sizes", None) or {}
+        return sum(max(0, int(group_sizes.get(tg, 0))) for tg in getattr(w, "target_groups", []))
+
     def _get_rooms_for_workload(self, w) -> List[str]:
         """Cached room resolution."""
         cache_key = w.id
@@ -73,10 +80,12 @@ class TimetableEngine:
         if getattr(w, "is_online", False):
             result = ["ONLINE"]
         else:
+            required_cap = self._required_capacity(w)
             valid = [
                 r.id for r in self.data.rooms_config.rooms
                 if r.id.upper() != "ONLINE"
                 and all(tag in r.tags for tag in getattr(w, "required_tags", []))
+                and (required_cap <= 0 or r.capacity >= required_cap)
             ]
             result = valid if valid else [GHOST_ROOM_ID]
 

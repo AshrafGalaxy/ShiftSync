@@ -23,8 +23,8 @@ def _settings(**kwargs):
     base.update(kwargs)
     return CollegeSettings(**base)
 
-def _room(id="R1", tags=None):
-    return Room(id=id, type="Classroom", capacity=60, tags=tags or [])
+def _room(id="R1", tags=None, capacity=60):
+    return Room(id=id, type="Classroom", capacity=capacity, tags=tags or [])
 
 def _faculty(id="F1", name="Test", shift=None, workload=None, max_load=20):
     return FacultyConfig(
@@ -232,3 +232,37 @@ class TestSubstituteSearchAndStatus:
         result = TimetableEngine(payload).generate()
         assert result["status"] == "model_invalid"
         assert result["solver_status"] == "MODEL_INVALID"
+
+
+class TestRoomCapacity:
+    def test_prunes_undersized_rooms(self):
+        """Workload requiring 60 seats must skip 30-seat room."""
+        w = _workload(id="W-CAP", hours=2, consec=1)
+        w.min_room_capacity = 60
+        f = _faculty(workload=[w], max_load=10)
+        rooms = [_room(id="SMALL", capacity=30), _room(id="LARGE", capacity=60)]
+        payload = _payload(rooms=rooms, faculty=[f])
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success"
+        assert all(s["room"] == "LARGE" for s in result["schedule"])
+
+    def test_group_sizes_fallback_capacity(self):
+        """Merged groups sum their configured group_sizes when min_room_capacity is unset."""
+        w = _workload(id="W-MERGED", hours=1, consec=1, targets=["DIV-A", "DIV-B"])
+        f = _faculty(workload=[w], max_load=10)
+        rooms = [_room(id="R40", capacity=40), _room(id="R100", capacity=100)]
+        payload = _payload(rooms=rooms, faculty=[f])
+        payload.college_settings.group_sizes = {"DIV-A": 35, "DIV-B": 40}
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success"
+        assert all(s["room"] == "R100" for s in result["schedule"])
+
+    def test_insufficient_capacity_uses_ghost_room(self):
+        """When no physical room meets required capacity, fallback to Ghost Room overflow."""
+        w = _workload(id="W-BIG", hours=1, consec=1)
+        w.min_room_capacity = 120
+        f = _faculty(workload=[w], max_load=10)
+        payload = _payload(rooms=[_room(id="R50", capacity=50)], faculty=[f])
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success_with_overflow"
+        assert result["schedule"][0]["needs_room_assignment"] is True

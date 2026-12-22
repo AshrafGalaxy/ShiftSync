@@ -25,6 +25,10 @@ class CollegeSettings(BaseModel):
     time_slots: List[int] = Field(..., description="Array of integer hours e.g. [8, 9, 10... 17]")
     lunch_slot: Dict[str, int] = Field(..., description="Map of day string to integer hour, e.g. {'Monday': 12, 'Tuesday': 13}")
     custom_rules: List[CustomRule] = Field(default_factory=list, description="Dynamic array of IF-THEN conditions")
+    group_sizes: Dict[str, int] = Field(
+        default_factory=dict,
+        description="Optional map of target group name to student count for room capacity checks.",
+    )
 
 # --- Specialized Infrastructure Setup ---
 
@@ -47,6 +51,11 @@ class WorkloadItem(BaseModel):
     hours: int = Field(..., gt=0, description="Exact number of weekly hours required for this mapping")
     consecutive_hours: int = Field(1, description="How many hours MUST be mapped side-by-side without interruptions")
     required_tags: List[str] = Field(default_factory=list, description="Array of tags the assigned room MUST possess")
+    min_room_capacity: Optional[int] = Field(
+        None,
+        ge=1,
+        description="Optional minimum room seat capacity required for this workload.",
+    )
     is_online: bool = Field(default=False, description="If true, bypasses physical room mapping")
 
     @field_validator("type", mode="before")
