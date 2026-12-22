@@ -11,7 +11,28 @@ import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/com
 import { createClient } from "@/utils/supabase/client";
 import { sanitizeCsvCell } from "@/lib/security";
 
-const TIMES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
+const DEFAULT_TIMES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
+const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function normalizeDayLabel(day: string): string {
+    const k = day.trim().toLowerCase();
+    const map: Record<string, string> = {
+        mon: "Mon", monday: "Mon",
+        tue: "Tue", tuesday: "Tue",
+        wed: "Wed", wednesday: "Wed",
+        thu: "Thu", thursday: "Thu",
+        fri: "Fri", friday: "Fri",
+        sat: "Sat", saturday: "Sat",
+        sun: "Sun", sunday: "Sun",
+    };
+    return map[k] ?? day;
+}
+
+function resolveLunchForDay(lunchSetting: number | Record<string, number>, day: string): number {
+    if (typeof lunchSetting === "number") return lunchSetting;
+    const norm = normalizeDayLabel(day);
+    return lunchSetting[norm] ?? lunchSetting[day] ?? Number(Object.values(lunchSetting)[0] ?? 13);
+}
 
 const mapMilitaryTo12Hour = (hour: number) => {
     const period = hour >= 12 ? 'PM' : 'AM';
@@ -43,58 +64,100 @@ export default function ResourceHeatmapView() {
     interface FacultySettingRow {
         id: string;
         name?: string | null;
+        profile_id?: string | null;
         max_load_hrs?: number | null;
-        profiles?: { full_name?: string | null } | null;
     }
     const [rooms, setRooms] = useState<HeatmapRoom[]>([]);
     const [matrices, setMatrices] = useState<HeatmapSlot[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [selectedDay, setSelectedDay] = useState("Mon");
-    const [lunchSlot, setLunchSlot] = useState<number>(13);
+    const [lunchConfig, setLunchConfig] = useState<number | Record<string, number>>(13);
+    const [times, setTimes] = useState<number[]>(DEFAULT_TIMES);
 
     const [facultyStats, setFacultyStats] = useState<{name: string; slots: number; maxLoad: number}[]>([]);
     const [days, setDays] = useState<string[]>(["Mon","Tue","Wed","Thu","Fri"]);
 
-    const supabase = createClient();
+    const [supabase] = useState(() => createClient());
 
     useEffect(() => {
+        let cancelled = false;
         const fetchHeatmapData = async () => {
             setIsLoading(true);
             try {
                 const { data: { user } } = await supabase.auth.getUser();
                 if (!user) throw new Error("Not logged in");
 
-                const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
+                const { data: profile } = await supabase
+                    .from("profiles")
+                    .select("institution_id")
+                    .eq("id", user.id)
+                    .maybeSingle();
                 if (!profile?.institution_id) throw new Error("No institution");
 
-                // Fetch institution lunch slot setting
-                const { data: inst } = await supabase.from("institutions").select("lunch_slot").eq("id", profile.institution_id).single();
+                const instId = profile.institution_id;
+
+                // Fetch institution config, active rooms, active timetable, faculty & colleague directory
+                const [instRes, roomsRes, activeTTRes, facRes, colleaguesRes] = await Promise.all([
+                    supabase
+                        .from("institutions")
+                        .select("days_active, operating_hours, lunch_slot")
+                        .eq("id", instId)
+                        .maybeSingle(),
+                    supabase
+                        .from("rooms")
+                        .select("*")
+                        .eq("institution_id", instId)
+                        .eq("is_archived", false)
+                        .order("name"),
+                    supabase
+                        .from("generated_timetables")
+                        .select("matrix_data")
+                        .eq("institution_id", instId)
+                        .eq("is_active", true)
+                        .maybeSingle(),
+                    supabase
+                        .from("faculty_settings")
+                        .select("id, name, profile_id, max_load_hrs")
+                        .eq("institution_id", instId)
+                        .eq("is_archived", false),
+                    supabase.rpc("get_institution_colleagues"),
+                ]);
+
+                if (cancelled) return;
+
+                const inst = instRes.data;
                 if (inst?.lunch_slot != null) {
-                    setLunchSlot(typeof inst.lunch_slot === "object" ? (Object.values(inst.lunch_slot)[0] as number) : inst.lunch_slot);
+                    if (typeof inst.lunch_slot === "object") {
+                        setLunchConfig(inst.lunch_slot as Record<string, number>);
+                    } else {
+                        setLunchConfig(Number(inst.lunch_slot));
+                    }
+                }
+                if (Array.isArray(inst?.operating_hours) && inst.operating_hours.length > 0) {
+                    const hrs = inst.operating_hours
+                        .map((h: unknown) => Number(h))
+                        .filter((h: number) => Number.isFinite(h))
+                        .sort((a: number, b: number) => a - b);
+                    if (hrs.length > 0) setTimes(hrs);
                 }
 
-                // Fetch physical rooms
-                const { data: dbRooms } = await supabase.from("rooms").select("*").eq("institution_id", profile.institution_id);
-                setRooms(dbRooms || []);
+                setRooms(roomsRes.data || []);
 
-                // Fetch active timetable (prefer is_active, fallback to latest success)
-                const { data: activeTT } = await supabase
-                    .from("generated_timetables")
-                    .select("matrix_data")
-                    .eq("institution_id", profile.institution_id)
-                    .eq("is_active", true)
-                    .maybeSingle();
+                let timetable = activeTTRes.data;
+                if (!timetable) {
+                    const { data: latestTT } = await supabase
+                        .from("generated_timetables")
+                        .select("matrix_data")
+                        .eq("institution_id", instId)
+                        .in("status", ["success", "success_with_overflow"])
+                        .order("created_at", { ascending: false })
+                        .limit(1)
+                        .maybeSingle();
+                    timetable = latestTT;
+                }
 
-                const { data: latestTT } = !activeTT ? await supabase
-                    .from("generated_timetables")
-                    .select("matrix_data")
-                    .eq("institution_id", profile.institution_id)
-                    .in("status", ["success", "success_with_overflow"])
-                    .order("created_at", { ascending: false })
-                    .limit(1)
-                    .single() : { data: null };
+                if (cancelled) return;
 
-                const timetable = activeTT ?? latestTT;
                 const raw = timetable?.matrix_data;
 
                 // Handle both {schedule: [...]} and flat array formats
@@ -102,36 +165,71 @@ export default function ResourceHeatmapView() {
                 if (Array.isArray(raw)) slots = raw as HeatmapSlot[];
                 else if (raw?.schedule && Array.isArray(raw.schedule)) slots = raw.schedule as HeatmapSlot[];
                 else if (raw && typeof raw === "object") slots = Object.values(raw).filter(Array.isArray).flat() as HeatmapSlot[];
+                slots = slots.map((s) => ({
+                    ...s,
+                    day: normalizeDayLabel(s.day ?? ""),
+                    time_slot: s.time_slot ?? s.time,
+                }));
                 setMatrices(slots);
 
-                // Extract unique days from slots
-                const uniqueDays = [...new Set(slots.map((s) => s.day))].filter(Boolean);
-                if (uniqueDays.length > 0) setDays(uniqueDays);
-                if (uniqueDays.length > 0) setSelectedDay(uniqueDays[0]);
+                // Derive days from institution config + active timetable slots
+                const instDays = Array.isArray(inst?.days_active)
+                    ? (inst.days_active as string[]).map(normalizeDayLabel).filter(Boolean)
+                    : [];
+                const slotDays = slots.map((s) => s.day).filter(Boolean);
+                const uniqueDays = [...new Set([...instDays, ...slotDays])].sort(
+                    (a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b)
+                );
+                if (uniqueDays.length > 0) {
+                    setDays(uniqueDays);
+                    setSelectedDay(uniqueDays[0]);
+                }
 
-                // Build faculty utilisation stats
+                // Expand time axis if timetable has slots outside configured operating_hours
+                const slotHours = slots
+                    .map((s) => s.time_slot)
+                    .filter((t): t is number => typeof t === "number" && Number.isFinite(t));
+                if (slotHours.length > 0 && (!inst?.operating_hours || !inst.operating_hours.length)) {
+                    const minH = Math.min(...slotHours);
+                    const maxH = Math.max(...slotHours);
+                    setTimes(Array.from({ length: maxH - minH + 1 }, (_, i) => minH + i));
+                }
+
+                // Build faculty utilisation stats using safe RPC for registered names
+                const colleagueMap = new globalThis.Map<string, { id: string; full_name: string | null; role: string }>();
+                ((colleaguesRes.data ?? []) as Array<{ id: string; full_name: string | null; role: string }>).forEach((c) => {
+                    colleagueMap.set(c.id, c);
+                });
+
                 const facMap: Record<string, { slots: number; maxLoad: number; name: string }> = {};
                 slots.forEach((s) => {
                     const key = s.faculty_id ?? s.faculty ?? "Unknown";
                     if (!facMap[key]) facMap[key] = { name: s.faculty_name ?? s.faculty ?? key, slots: 0, maxLoad: 0 };
                     facMap[key].slots++;
                 });
-                // Fetch max loads + real names (name field for CSV faculty, profiles.full_name for registered users)
-                const { data: facSettings } = await supabase.from("faculty_settings").select("id, name, max_load_hrs, profiles(full_name)").eq("institution_id", profile.institution_id);
-                const facRows = (facSettings ?? []) as FacultySettingRow[];
+
+                const facRows = (facRes.data ?? []) as FacultySettingRow[];
                 facRows.forEach((f) => {
+                    const prof = f.profile_id ? colleagueMap.get(f.profile_id) : undefined;
+                    const resolvedName = (prof?.role === "faculty" && prof?.full_name)
+                        ? prof.full_name
+                        : (f.name ?? "");
                     const key = f.id;
                     if (facMap[key]) {
                         facMap[key].maxLoad = f.max_load_hrs ?? 0;
-                        facMap[key].name = f.profiles?.full_name ?? f.name ?? facMap[key].name;
+                        if (resolvedName) facMap[key].name = resolvedName;
                     }
                 });
                 // Secondary pass: match unresolved entries (maxLoad still 0) by faculty_settings.name
                 facRows.forEach((f) => {
+                    const prof = f.profile_id ? colleagueMap.get(f.profile_id) : undefined;
+                    const resolvedName = (prof?.role === "faculty" && prof?.full_name)
+                        ? prof.full_name
+                        : (f.name ?? "");
                     const nameKey = Object.keys(facMap).find(k => facMap[k].name === (f.name ?? ""));
                     if (nameKey && facMap[nameKey].maxLoad === 0) {
                         facMap[nameKey].maxLoad = f.max_load_hrs ?? 0;
-                        facMap[nameKey].name = f.profiles?.full_name ?? f.name ?? facMap[nameKey].name;
+                        if (resolvedName) facMap[nameKey].name = resolvedName;
                     }
                 });
                 setFacultyStats(Object.values(facMap).sort((a, b) => b.slots - a.slots));
@@ -139,18 +237,19 @@ export default function ResourceHeatmapView() {
             } catch (err) {
                 console.warn("Heatmap fetch warning:", err);
             } finally {
-                setIsLoading(false);
+                if (!cancelled) setIsLoading(false);
             }
         };
 
-        fetchHeatmapData();
-    }, []);
+        void fetchHeatmapData();
+        return () => { cancelled = true; };
+    }, [supabase]);
+
+    const lunchSlot = resolveLunchForDay(lunchConfig, selectedDay);
 
     const getStatus = (roomId: string, timeIndex: number) => {
         if (timeIndex === lunchSlot) return "lunch";
 
-        // Find if any class is scheduled in this room at this specific time AND selected day
-        // Backend uses `time_slot` (not `slot`) — match exactly
         const isOccupied = matrices.some(m => m.room === roomId && m.time_slot === timeIndex && m.day === selectedDay);
         return isOccupied ? "occupied" : "free";
     };
@@ -162,7 +261,7 @@ export default function ResourceHeatmapView() {
     const filteredRooms = rooms.filter(r => r.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
     // Analytics Calculation for Legend
-    const workingTimes = TIMES.filter(t => t !== lunchSlot);
+    const workingTimes = times.filter(t => t !== lunchSlot);
     const totalSlots = filteredRooms.length * workingTimes.length;
     let occupiedCount = 0;
 
@@ -198,16 +297,17 @@ export default function ResourceHeatmapView() {
     const exportToCSV = () => {
         if (filteredRooms.length === 0) { toast.warning("Nothing to export", { description: "No rooms match the current filter." }); return; }
 
-        const headers = ["Resource", ...TIMES.map(t => mapMilitaryTo12Hour(t))];
+        const headers = ["Resource", ...times.map(t => mapMilitaryTo12Hour(t))];
         const rows = filteredRooms.map(room => {
             const rowData = [room.name];
-            TIMES.forEach(time => {
-                if (time === 13) {
+            times.forEach(time => {
+                if (time === lunchSlot) {
                     rowData.push("Lunch Break");
                 } else {
                     const classInfo = matrices.find(m => m.room === room.name && m.time_slot === time && m.day === selectedDay);
                     if (classInfo) {
-                        rowData.push(`Occupied (${classInfo.subject} by ${classInfo.faculty})`);
+                        const facName = classInfo.faculty_name ?? classInfo.faculty ?? classInfo.faculty_id ?? "TBD";
+                        rowData.push(`Occupied (${classInfo.subject ?? "Class"} by ${facName})`);
                     } else {
                         rowData.push("Available");
                     }
@@ -229,23 +329,25 @@ export default function ResourceHeatmapView() {
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 100);
     };
 
     const exportToExcel = () => {
         if (filteredRooms.length === 0) { toast.warning("Nothing to export", { description: "No rooms match the current filter." }); return; }
         const gridRows: Array<Array<string | number>> = [];
-        const headers = ["Resource", ...TIMES.map(t => mapMilitaryTo12Hour(t))];
+        const headers = ["Resource", ...times.map(t => mapMilitaryTo12Hour(t))];
         gridRows.push(headers);
 
         filteredRooms.forEach(room => {
             const row: string[] = [room.name];
-            TIMES.forEach(time => {
-                if (time === 13) {
+            times.forEach(time => {
+                if (time === lunchSlot) {
                     row.push("Lunch Break");
                 } else {
                     const classInfo = matrices.find(m => m.room === room.name && m.time_slot === time && m.day === selectedDay);
                     if (classInfo) {
-                        row.push(`Occupied\n${classInfo.subject}\nFaculty: ${classInfo.faculty}`);
+                        const facName = classInfo.faculty_name ?? classInfo.faculty ?? classInfo.faculty_id ?? "TBD";
+                        row.push(`Occupied\n${classInfo.subject ?? "Class"}\nFaculty: ${facName}`);
                     } else {
                         row.push("Available");
                     }
@@ -255,7 +357,7 @@ export default function ResourceHeatmapView() {
         });
 
         const worksheet = XLSX.utils.aoa_to_sheet(gridRows);
-        const wscols = [{ wch: 15 }, ...TIMES.map(() => ({ wch: 25 }))];
+        const wscols = [{ wch: 15 }, ...times.map(() => ({ wch: 25 }))];
         worksheet["!cols"] = wscols;
 
         const workbook = XLSX.utils.book_new();
@@ -271,7 +373,7 @@ export default function ResourceHeatmapView() {
         <div ref={containerRef} className={`space-y-6 animate-in fade-in duration-500 ${isFullscreen ? 'p-6 bg-slate-50 dark:bg-slate-950 min-h-screen overflow-auto' : ''}`}>
 
             {/* Controls row: search + export + fullscreen */}
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-4 print:hidden">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
                         <div className="relative w-full sm:w-64">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
@@ -336,10 +438,10 @@ export default function ResourceHeatmapView() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 print:block">
 
                 {/* Left Stats/Legend Panel */}
-                <div className="md:col-span-1 space-y-4">
+                <div className="md:col-span-1 space-y-4 print:hidden">
                     <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
                         <CardHeader className="pb-3">
                             <CardTitle className="text-sm font-medium">Status Legend</CardTitle>
@@ -358,13 +460,6 @@ export default function ResourceHeatmapView() {
                                     <span className="text-slate-700 dark:text-slate-300">Occupied</span>
                                 </div>
                                 <span className="font-semibold">{occupiedPct}%</span>
-                            </div>
-                            <div className="flex items-center justify-between opacity-50">
-                                <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 rounded-full bg-orange-400" />
-                                    <span className="text-slate-700 dark:text-slate-300">Maintenance</span>
-                                </div>
-                                <span className="font-semibold">0%</span>
                             </div>
                         </CardContent>
                     </Card>
@@ -425,7 +520,7 @@ export default function ResourceHeatmapView() {
                                 <thead className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
                                     <tr>
                                         <th className="px-4 py-3 font-medium text-slate-500 dark:text-slate-400">Resource</th>
-                                        {TIMES.map(time => (
+                                        {times.map(time => (
                                             <th key={time} className="px-2 py-3 font-medium text-slate-500 dark:text-slate-400 text-center w-24">
                                                 {mapMilitaryTo12Hour(time)}
                                             </th>
@@ -435,19 +530,23 @@ export default function ResourceHeatmapView() {
                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                                     {isLoading ? (
                                         <tr>
-                                            <td colSpan={10} className="py-20 text-center text-slate-500">
+                                            <td colSpan={times.length + 1} className="py-20 text-center text-slate-500">
                                                 <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 opacity-50 text-blue-600" />
                                                 Loading Live Infrastructure Matrix...
                                             </td>
                                         </tr>
                                     ) : filteredRooms.length === 0 ? (
                                         <tr>
-                                            <td colSpan={10} className="py-20 text-center text-slate-500">
+                                            <td colSpan={times.length + 1} className="py-20 text-center text-slate-500">
                                                 <div className="w-12 h-12 bg-slate-100 dark:bg-slate-900 rounded-full flex items-center justify-center mx-auto mb-3">
                                                     <Map className="w-6 h-6 text-slate-400" />
                                                 </div>
-                                                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">No Data Available</h3>
-                                                <p className="text-sm mt-1">Please ensure you have generated a timetable or added physical rooms.</p>
+                                                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+                                                    {searchTerm ? `No rooms match "${searchTerm}"` : "No Data Available"}
+                                                </h3>
+                                                <p className="text-sm mt-1">
+                                                    {searchTerm ? "Try a different search filter." : "Please ensure you have generated a timetable or added physical rooms."}
+                                                </p>
                                             </td>
                                         </tr>
                                     ) : filteredRooms.map((room) => (
@@ -456,7 +555,7 @@ export default function ResourceHeatmapView() {
                                                 <div className="font-medium text-slate-900 dark:text-slate-100">{room.name}</div>
                                                 <div className="text-xs text-slate-500">Cap: {room.capacity} • {room.type || "theory"}</div>
                                             </td>
-                                            {TIMES.map((time) => {
+                                            {times.map((time) => {
                                                 const status = getStatus(room.name, time);
                                                 const slotInfo = status === "occupied" ? getSlotInfo(room.name, time) : null;
                                                 return (
@@ -468,11 +567,9 @@ export default function ResourceHeatmapView() {
                                                         ) : (
                                                             <div
                                                                 title={slotInfo ? `${slotInfo.subject ?? ""} · ${slotInfo.faculty_name ?? slotInfo.faculty_id ?? "Faculty TBD"} · ${slotInfo.type ?? ""}` : undefined}
-                                                                className={`w-full h-8 rounded border flex items-center justify-center transition-all cursor-pointer hover:ring-2 hover:ring-offset-1 dark:hover:ring-offset-slate-950 ${status === 'free'
-                                                                ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400 hover:ring-emerald-500'
-                                                                : status === 'occupied'
-                                                                    ? 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400 hover:ring-blue-500'
-                                                                    : 'bg-orange-50 dark:bg-orange-500/10 border-orange-200 dark:border-orange-500/20 text-orange-700 dark:text-orange-400 hover:ring-orange-500'
+                                                                className={`w-full h-8 rounded border flex items-center justify-center transition-all ${status === 'free'
+                                                                ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
+                                                                : 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400'
                                                             }`}>
                                                                 <span className="text-[10px] font-semibold tracking-wider uppercase transition-opacity">
                                                                     {status === "occupied" && slotInfo?.subject
@@ -489,15 +586,16 @@ export default function ResourceHeatmapView() {
                                 </tbody>
                             </table>
                         </div>
-                        {filteredRooms.length === 0 && !isLoading && (
-                            <div className="p-8 text-center text-slate-500">
-                                No rooms found matching &quot;{searchTerm}&quot;
-                            </div>
-                        )}
                     </div>
                 </div>
 
             </div>
+            <style jsx global>{`
+                @media print {
+                    body { background: white !important; }
+                    table { font-size: 10px !important; }
+                }
+            `}</style>
         </div>
     );
 }
