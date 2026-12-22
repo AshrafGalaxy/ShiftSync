@@ -259,6 +259,7 @@ function AdminFacultyDirectory() {
                     <Search className="w-4 h-4 text-slate-400 shrink-0" />
                     <input
                         type="text"
+                        aria-label="Search faculty by name or division"
                         placeholder="Search by name or division..."
                         value={searchQuery}
                         onChange={e => setSearchQuery(e.target.value)}

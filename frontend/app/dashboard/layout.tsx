@@ -403,6 +403,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                         <Button
                             variant="ghost"
                             size="icon"
+                            aria-label="Toggle sidebar"
                             onClick={() => setSidebarOpen(!isSidebarOpen)}
                             className="shrink-0 h-8 w-8 text-slate-500 hover:text-slate-900 dark:hover:text-slate-50"
                         >

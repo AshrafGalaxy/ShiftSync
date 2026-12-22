@@ -271,7 +271,7 @@ function PasteMode({ type, schema, onSuccess }: { type: "rooms" | "faculty" | "w
   const [rowErrors, setRowErrors] = useState<Record<string, string>[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPasted, setIsPasted] = useState(false);
-  const supabase = useRef(createClient()).current;
+  const [supabase] = useState(() => createClient());
 
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     e.preventDefault();
@@ -383,7 +383,7 @@ function SheetMode({ type, schema, onSuccess }: { type: "rooms" | "faculty" | "w
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inputRefs = useRef<(HTMLInputElement | null)[][]>([]);
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const supabase = useRef(createClient()).current;
+  const [supabase] = useState(() => createClient());
 
   useEffect(() => () => {
     if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
