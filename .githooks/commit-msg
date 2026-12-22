@@ -36,6 +36,12 @@ if [ -z "$body" ]; then
   exit 1
 fi
 
+# Reject version numbers in commit subject (keep them in the body)
+if printf '%s\n' "$subject" | grep -qiE '(v?[0-9]+\.[0-9]+(\.[0-9]+)?|\b(node|python|next|react|eslint|typescript|ts|ortools)[[:space:]]+[0-9]+\b)'; then
+  echo "commit-msg: keep version numbers out of the subject (put them in the body)"
+  exit 1
+fi
+
 # Block forbidden term case-insensitively in subject and body
 if printf '%s\n' "$clean" | grep -iqE '\bword\b'; then
   echo "commit-msg: forbidden term detected in commit message"
