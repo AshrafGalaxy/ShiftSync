@@ -406,8 +406,109 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
         document.body.removeChild(link);
     };
 
-    const exportToPDF = () => {
-        window.print();
+    const exportToPDF = async () => {
+        if (!slots || slots.length === 0) {
+            toast.warning("Nothing to export", { description: "Generate a timetable first." });
+            return;
+        }
+        try {
+            const { jsPDF } = await import("jspdf");
+            const autoTableModule = await import("jspdf-autotable");
+            const autoTable = autoTableModule.default;
+
+            const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+            const dateStamp = new Date().toISOString().split("T")[0];
+            const filterLabel = `${activeFilter}${facultyFilter !== "All Faculty" ? ` | ${facultyFilter}` : ""}`;
+
+            doc.setFontSize(14);
+            doc.setTextColor(15, 23, 42);
+            doc.text("ShiftSync Timetable", 14, 14);
+
+            doc.setFontSize(9);
+            doc.setTextColor(71, 85, 105);
+            doc.text(`Filter: ${filterLabel}   |   Exported: ${dateStamp}`, 14, 20);
+
+            const head = [["Day", ...times.map((t) => mapMilitaryTo12Hour(t))]];
+            const q = searchQuery.trim().toLowerCase();
+            const body = days.map((day) => {
+                const row: string[] = [day];
+                times.forEach((time) => {
+                    if (isLunchTime(day, time)) {
+                        row.push("LUNCH");
+                        return;
+                    }
+                    const matches = slots.filter((s) => {
+                        if (s.day !== day || s.time !== time) return false;
+                        if (activeFilter !== "All Divisions" && !s.targets.includes(activeFilter)) return false;
+                        if (facultyFilter !== "All Faculty" && s.faculty !== facultyFilter) return false;
+                        if (q) {
+                            const hay = `${s.subject} ${s.faculty} ${s.room} ${s.targets.join(" ")}`.toLowerCase();
+                            if (!hay.includes(q)) return false;
+                        }
+                        return true;
+                    });
+                    if (matches.length === 0) {
+                        row.push("");
+                        return;
+                    }
+                    row.push(
+                        matches
+                            .map((s) => {
+                                const tag = s.type === "tutorial" ? "TUT" : s.type === "lab" ? "LAB" : "LEC";
+                                const flag = s.needs_room_assignment ? " *" : "";
+                                return `[${tag}] ${s.subject}${flag}\n${s.room} | ${s.faculty}\n${s.targets.join(", ")}`;
+                            })
+                            .join("\n---\n")
+                    );
+                });
+                return row;
+            });
+
+            autoTable(doc, {
+                startY: 24,
+                head,
+                body,
+                theme: "grid",
+                styles: {
+                    fontSize: 6.5,
+                    cellPadding: 1.8,
+                    valign: "top",
+                    overflow: "linebreak",
+                    lineColor: [203, 213, 225],
+                    lineWidth: 0.2,
+                },
+                headStyles: {
+                    fillColor: [14, 165, 233],
+                    textColor: [255, 255, 255],
+                    fontStyle: "bold",
+                    halign: "center",
+                    fontSize: 7,
+                },
+                columnStyles: {
+                    0: { fontStyle: "bold", fillColor: [241, 245, 249], cellWidth: 14, halign: "center", valign: "middle" },
+                },
+                didParseCell: (data) => {
+                    if (data.section === "body" && data.cell.raw === "LUNCH") {
+                        data.cell.styles.fillColor = [241, 245, 249];
+                        data.cell.styles.textColor = [100, 116, 139];
+                        data.cell.styles.halign = "center";
+                        data.cell.styles.valign = "middle";
+                        data.cell.styles.fontStyle = "bold";
+                    }
+                },
+            });
+
+            doc.setFontSize(7.5);
+            doc.setTextColor(100, 116, 139);
+            const pageHeight = doc.internal.pageSize.getHeight();
+            doc.text("Legend: [LEC] Theory   [LAB] Lab   [TUT] Tutorial   * Needs room assignment (overflow)", 14, pageHeight - 7);
+
+            const safeFilter = activeFilter === "All Divisions" ? "All" : activeFilter.replace(/[^a-zA-Z0-9_-]/g, "_");
+            doc.save(`ShiftSync_Timetable_${safeFilter}_${dateStamp}.pdf`);
+            toast.success("PDF exported", { description: `Saved as ShiftSync_Timetable_${safeFilter}_${dateStamp}.pdf` });
+        } catch (err: unknown) {
+            toast.error("PDF export failed", { description: err instanceof Error ? err.message : "Unknown error" });
+        }
     };
 
     const pushToGoogleCalendar = async () => {
