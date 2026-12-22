@@ -195,7 +195,7 @@ ShiftSync/
   docs/         Architecture audit, benchmark report, and local SVG icons
   frontend/     Next.js 16 App Router client, API routes, UI components, logic tests
   scripts/      Single-terminal dev server runner (dev.py) and DB utility scripts
-  supabase/     Archived SQL schema and RLS migrations (supabase/sql_archive/)
+  supabase/     Authoritative SQL schema migration (supabase/migrations/)
   .githooks/    Tracked commit-msg and pre-commit hooks
   .github/      GitHub Actions CI workflow
   .vscode/      VS Code terminal and task configuration
@@ -254,7 +254,7 @@ Create `frontend/.env.local` based on `frontend/.env.local.example`:
 | `ALLOWED_ORIGIN` | Backend | Prod | Allowed CORS origin (defaults to `http://localhost:3000`) |
 
 ### 5. Database Schema
-Apply `supabase/sql_archive/supabase_schema.sql` (and `supabase_rls_fix.sql` if needed) in your Supabase SQL Editor.
+Apply `supabase/migrations/20261222000000_baseline_schema.sql` in your database SQL editor or migration runner.
 
 ### 6. Run Both Servers
 On Windows, run `start_servers.bat` (or the VS Code task `Start ShiftSync Servers`) to run both FastAPI (`http://127.0.0.1:8000`) and Next.js (`http://localhost:3000`) inside the same terminal with plain ASCII output.
