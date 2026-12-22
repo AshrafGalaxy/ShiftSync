@@ -64,6 +64,19 @@ export function Sidebar({
     const supabase = createClient();
 
     const handleSignOut = async () => {
+        try {
+            Object.keys(sessionStorage)
+                .filter((k) => k.startsWith("tt_cache_"))
+                .forEach((k) => sessionStorage.removeItem(k));
+        } catch { /* ignore storage errors */ }
+
+        try {
+            localStorage.removeItem("force_tt_refresh");
+            Object.keys(localStorage)
+                .filter((k) => k.startsWith("pinned_classes_") || k.startsWith("notif_seen_"))
+                .forEach((k) => localStorage.removeItem(k));
+        } catch { /* ignore storage errors */ }
+
         await supabase.auth.signOut();
         router.push("/login");
     };

@@ -628,12 +628,14 @@ function FacultyPersonalPortal({
     }, [fetchData]);
 
     useEffect(() => {
+        if (overrideAsId) return;
         const channel = supabase.channel(`notifs:${profile.id}`)
             .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${profile.id}` }, payload => {
-                setNotifications(prev => [payload.new as Notification, ...prev]);
+                const incoming = payload.new as Notification;
+                setNotifications(prev => (prev.some(n => n.id === incoming.id) ? prev : [incoming, ...prev]));
             }).subscribe();
-        return () => { supabase.removeChannel(channel); };
-    }, [profile.id, supabase]);
+        return () => { void supabase.removeChannel(channel); };
+    }, [profile.id, overrideAsId, supabase]);
 
     const todaySlots = allSlots.filter(s => s.day === todayDay).sort((a, b) => a.time_slot - b.time_slot);
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Bell, Menu, ChevronRight, AlertTriangle, CheckCircle2, AlertCircle, X, ExternalLink } from "lucide-react";
+import { motion } from "framer-motion";
+import { Bell, Menu, ChevronRight, AlertTriangle, CheckCircle2, AlertCircle, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
 
 import { createClient } from "@/utils/supabase/client";
@@ -40,20 +40,124 @@ const pageMetaMap: Record<string, { title: string; sub: string }> = {
     "/dashboard/settings":  { title: "Settings",            sub: "Account and institution preferences" },
 };
 
+interface HeaderNotification {
+    id: string;
+    source: "db" | "system";
+    type: "error" | "warning" | "success";
+    title: string;
+    body: string;
+    ts?: string;
+    link?: string;
+    isRead: boolean;
+}
+
+function mapDbNotification(row: {
+    id: string;
+    type?: string | null;
+    message: string;
+    is_read?: boolean | null;
+    created_at?: string | null;
+}): HeaderNotification {
+    const t = row.type ?? "";
+    const kind: "error" | "warning" | "success" =
+        t.includes("declined") || t.includes("failed") ? "error"
+            : t.includes("request") || t.includes("warning") ? "warning"
+                : "success";
+    const title =
+        t === "substitute_request" ? "Substitute request"
+            : t === "substitute_accepted" ? "Substitute accepted"
+                : t === "substitute_declined" ? "Substitute declined"
+                    : t === "timetable_generated" ? "Timetable published"
+                        : "Notification";
+    return {
+        id: `db:${row.id}`,
+        source: "db",
+        type: kind,
+        title,
+        body: row.message,
+        ts: row.created_at ? format(new Date(row.created_at), "MMM d, h:mm a") : undefined,
+        link: t.startsWith("substitute_") ? "/dashboard/faculty" : "/dashboard/timetable",
+        isRead: Boolean(row.is_read),
+    };
+}
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const [isSidebarOpen, setSidebarOpen] = useState(true);
     const [institutionName, setInstitutionName] = useState("ShiftSync");
+    const [userId, setUserId] = useState<string | null>(null);
+    const [institutionId, setInstitutionId] = useState<string | null>(null);
     const [userEmail, setUserEmail] = useState("");
     const [userRole, setUserRole] = useState<string>("user");
+    const [roleLoaded, setRoleLoaded] = useState(false);
     const [userName, setUserName] = useState<string>("User");
-    const [notifications, setNotifications] = useState<{id: string; type: "error"|"warning"|"success"; title: string; body: string; ts?: string; link?: string}[]>([]);
+    const [dbNotifications, setDbNotifications] = useState<HeaderNotification[]>([]);
+    const [systemAlerts, setSystemAlerts] = useState<HeaderNotification[]>([]);
     const [notifOpen, setNotifOpen] = useState(false);
-    const [notifRead, setNotifRead] = useState(false);
+    const [systemHash, setSystemHash] = useState("");
+    const [seenSystemHash, setSeenSystemHash] = useState("");
     const notifHashRef = useRef("");
     const pathname = usePathname();
     const router = useRouter();
-    const supabase = createClient();
+    const [supabase] = useState(() => createClient());
 
+    // Fetch auth/profile/institution once on mount + react to auth state changes
+    const loadIdentity = useCallback(async () => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            setUserId(null);
+            setInstitutionId(null);
+            setRoleLoaded(true);
+            router.push("/login");
+            return;
+        }
+
+        setUserId(user.id);
+        setUserEmail(user.email || "");
+
+        const { data: profile } = await supabase
+            .from("profiles")
+            .select("institution_id, role, full_name")
+            .eq("id", user.id)
+            .maybeSingle();
+
+        if (profile) {
+            const role = profile.role ?? "user";
+            setUserRole(role);
+            setUserName(profile.full_name || "User");
+            setInstitutionId(profile.institution_id ?? null);
+
+            if (profile.institution_id) {
+                const { data: institution } = await supabase
+                    .from("institutions")
+                    .select("name")
+                    .eq("id", profile.institution_id)
+                    .maybeSingle();
+                if (institution?.name) setInstitutionName(institution.name);
+            }
+        }
+        setRoleLoaded(true);
+    }, [router, supabase]);
+
+    useEffect(() => {
+        const initTimer = setTimeout(() => { void loadIdentity(); }, 0);
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+            if (event === "SIGNED_OUT") {
+                setUserId(null);
+                setInstitutionId(null);
+                setDbNotifications([]);
+                setSystemAlerts([]);
+                router.push("/login");
+            } else if (event === "SIGNED_IN" || event === "USER_UPDATED") {
+                void loadIdentity();
+            }
+        });
+        return () => {
+            clearTimeout(initTimer);
+            subscription.unsubscribe();
+        };
+    }, [loadIdentity, router, supabase]);
+
+    // Close sidebar on mobile navigation + enforce role-based route gating
     useEffect(() => {
         const frame = requestAnimationFrame(() => {
             if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -61,98 +165,215 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             }
         });
 
-        const fetchUserData = async () => {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (!user) { router.push("/login"); return; }
+        if (roleLoaded) {
+            if (userRole === "faculty" && (isAdminOnlyRoute(pathname) || pathname === "/dashboard/student" || pathname.startsWith("/dashboard/student/"))) {
+                router.replace("/dashboard/faculty");
+            } else if (userRole === "student" && (isAdminOnlyRoute(pathname) || pathname === "/dashboard/faculty" || pathname.startsWith("/dashboard/faculty/"))) {
+                router.replace("/dashboard/student");
+            }
+        }
 
-            setUserEmail(user.email || "");
+        return () => cancelAnimationFrame(frame);
+    }, [pathname, roleLoaded, userRole, router]);
 
-            const { data: profile } = await supabase
-                .from("profiles")
-                .select("institution_id, role, full_name")
-                .eq("id", user.id)
-                .single();
+    // Load persisted notifications + subscribe to Realtime inserts/updates
+    useEffect(() => {
+        if (!userId) return;
+        let cancelled = false;
 
-            if (profile) {
-                const role = profile.role ?? "user";
-                setUserRole(role);
-                setUserName(profile.full_name || "User");
-
-                // Role-based route gating (prefix-safe)
-                if (role === "faculty" && (isAdminOnlyRoute(pathname) || pathname === "/dashboard/student" || pathname.startsWith("/dashboard/student/"))) {
-                    router.replace("/dashboard/faculty");
-                    return;
-                }
-                if (role === "student" && (isAdminOnlyRoute(pathname) || pathname === "/dashboard/faculty" || pathname.startsWith("/dashboard/faculty/"))) {
-                    router.replace("/dashboard/student");
-                    return;
-                }
-
-                if (profile.institution_id) {
-                    const { data: institution } = await supabase
-                        .from("institutions")
-                        .select("name")
-                        .eq("id", profile.institution_id)
-                        .single();
-                    if (institution) setInstitutionName(institution.name);
-                }
+        const fetchPersisted = async () => {
+            const { data } = await supabase
+                .from("notifications")
+                .select("id, type, message, is_read, created_at")
+                .eq("recipient_id", userId)
+                .order("created_at", { ascending: false })
+                .limit(20);
+            if (!cancelled) {
+                try {
+                    const storedSeen = localStorage.getItem(`notif_seen_${userId}`);
+                    if (storedSeen) setSeenSystemHash(storedSeen);
+                } catch { /* ignore storage errors */ }
+                if (data) setDbNotifications(data.map(mapDbNotification));
             }
         };
+        void fetchPersisted();
 
-        fetchUserData();
-    }, [pathname]);
+        const channel = supabase
+            .channel(`header-notifs:${userId}`)
+            .on(
+                "postgres_changes",
+                { event: "INSERT", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` },
+                (payload) => {
+                    const mapped = mapDbNotification(payload.new as {
+                        id: string;
+                        type?: string | null;
+                        message: string;
+                        is_read?: boolean | null;
+                        created_at?: string | null;
+                    });
+                    setDbNotifications((prev) => (prev.some((n) => n.id === mapped.id) ? prev : [mapped, ...prev].slice(0, 20)));
+                }
+            )
+            .on(
+                "postgres_changes",
+                { event: "UPDATE", schema: "public", table: "notifications", filter: `recipient_id=eq.${userId}` },
+                (payload) => {
+                    const mapped = mapDbNotification(payload.new as {
+                        id: string;
+                        type?: string | null;
+                        message: string;
+                        is_read?: boolean | null;
+                        created_at?: string | null;
+                    });
+                    setDbNotifications((prev) => prev.map((n) => (n.id === mapped.id ? mapped : n)));
+                }
+            )
+            .subscribe();
 
-    // Fetch notifications from live data
+        return () => {
+            cancelled = true;
+            void supabase.removeChannel(channel);
+        };
+    }, [userId, supabase]);
+
+    // Fetch live institution system alerts (admin only, once per institutionId)
     useEffect(() => {
-        const fetchNotifications = async () => {
+        if (!institutionId || userRole !== "admin") {
+            return;
+        }
+        let cancelled = false;
+
+        const fetchSystemAlerts = async () => {
             try {
-                const { data: { user } } = await supabase.auth.getUser();
-                if (!user) return;
-                const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
-                if (!profile?.institution_id) return;
-                const instId = profile.institution_id;
+                const [{ data: latest }, roomRes, facRes] = await Promise.all([
+                    supabase
+                        .from("generated_timetables")
+                        .select("id, status, created_at, matrix_data")
+                        .eq("institution_id", institutionId)
+                        .order("created_at", { ascending: false })
+                        .limit(1)
+                        .maybeSingle(),
+                    supabase
+                        .from("rooms")
+                        .select("*", { count: "exact", head: true })
+                        .eq("institution_id", institutionId)
+                        .eq("is_archived", false),
+                    supabase
+                        .from("faculty_settings")
+                        .select("*", { count: "exact", head: true })
+                        .eq("institution_id", institutionId)
+                        .eq("is_archived", false),
+                ]);
 
-                const notifs: typeof notifications = [];
+                if (cancelled) return;
 
-                // 1. Check latest generation status
-                const { data: latest } = await supabase
-                    .from("generated_timetables")
-                    .select("id, status, created_at, matrix_data")
-                    .eq("institution_id", instId)
-                    .order("created_at", { ascending: false })
-                    .limit(1)
-                    .single();
+                const alerts: HeaderNotification[] = [];
+                let overflowCount = 0;
 
                 if (latest) {
                     const ts = format(new Date(latest.created_at), "MMM d, h:mm a");
                     if (latest.status === "failed") {
-                        notifs.push({ id: "gen-fail", type: "error", title: "Last generation failed", body: "Check the engine logs for diagnostics.", ts, link: "/dashboard/history" });
+                        alerts.push({
+                            id: `sys:gen-fail:${latest.id}`,
+                            source: "system",
+                            type: "error",
+                            title: "Last generation failed",
+                            body: "Check the engine logs for diagnostics.",
+                            ts,
+                            link: "/dashboard/history",
+                            isRead: false,
+                        });
                     } else if (latest.status === "success_with_overflow") {
                         const raw = latest.matrix_data;
                         const schedule = Array.isArray(raw) ? raw : (raw?.schedule ?? []);
-                        const overflowCount = schedule.filter((s: { needs_room_assignment?: boolean }) => s.needs_room_assignment).length;
-                        notifs.push({ id: "overflow", type: "warning", title: `${overflowCount} ghost-room slot(s)`, body: "Some classes have no matching room. Assign rooms in Data Manager.", ts, link: "/dashboard/timetable" });
+                        overflowCount = schedule.filter((s: { needs_room_assignment?: boolean }) => s.needs_room_assignment).length;
+                        alerts.push({
+                            id: `sys:overflow:${latest.id}:${overflowCount}`,
+                            source: "system",
+                            type: "warning",
+                            title: `${overflowCount} ghost-room slot(s)`,
+                            body: "Some classes have no matching room. Assign rooms in Data Manager.",
+                            ts,
+                            link: "/dashboard/timetable",
+                            isRead: false,
+                        });
                     } else if (latest.status === "success") {
-                        notifs.push({ id: "gen-ok", type: "success", title: "Timetable ready", body: `Generated ${ts} — all constraints satisfied.`, ts, link: "/dashboard/timetable" });
+                        alerts.push({
+                            id: `sys:gen-ok:${latest.id}`,
+                            source: "system",
+                            type: "success",
+                            title: "Timetable ready",
+                            body: `Generated ${ts} — all constraints satisfied.`,
+                            ts,
+                            link: "/dashboard/timetable",
+                            isRead: false,
+                        });
                     }
                 }
 
-                // 2. Check data readiness issues
-                const { count: roomCount } = await supabase.from("rooms").select("*", { count: "exact", head: true }).eq("institution_id", instId);
-                const { count: facCount } = await supabase.from("faculty_settings").select("*", { count: "exact", head: true }).eq("institution_id", instId);
+                if (!roomRes.count) {
+                    alerts.push({
+                        id: "sys:no-rooms",
+                        source: "system",
+                        type: "error",
+                        title: "No active rooms configured",
+                        body: "Add at least one active room before generating.",
+                        link: "/dashboard/manage",
+                        isRead: false,
+                    });
+                }
+                if (!facRes.count) {
+                    alerts.push({
+                        id: "sys:no-fac",
+                        source: "system",
+                        type: "error",
+                        title: "No active faculty configured",
+                        body: "Add at least one active faculty member before generating.",
+                        link: "/dashboard/manage",
+                        isRead: false,
+                    });
+                }
 
-                if (!roomCount || roomCount === 0) notifs.push({ id: "no-rooms", type: "error", title: "No rooms configured", body: "Add at least one room before generating.", link: "/dashboard/manage" });
-                if (!facCount || facCount === 0) notifs.push({ id: "no-fac", type: "error", title: "No faculty configured", body: "Add at least one faculty member before generating.", link: "/dashboard/manage" });
-
-                const newHash = notifs.map(n => n.id).join(",");
-                if (newHash === notifHashRef.current) return; // No change — skip re-render + red-dot
+                const newHash = `${latest?.id ?? "none"}|${latest?.status ?? "none"}|${overflowCount}|${latest?.created_at ?? ""}|${roomRes.count ?? 0}|${facRes.count ?? 0}`;
+                if (newHash === notifHashRef.current) return;
                 notifHashRef.current = newHash;
-                setNotifications(notifs);
-                setNotifRead(false);
+                setSystemHash(newHash);
+                setSystemAlerts(alerts);
             } catch { /* silent */ }
         };
-        fetchNotifications();
-    }, [pathname]);
+
+        void fetchSystemAlerts();
+        return () => { cancelled = true; };
+    }, [institutionId, userRole, supabase]);
+
+    const visibleSystemAlerts = institutionId && userRole === "admin" ? systemAlerts : [];
+    const notifications: HeaderNotification[] = [
+        ...dbNotifications,
+        ...visibleSystemAlerts.map((a) => ({ ...a, isRead: seenSystemHash === systemHash && Boolean(systemHash) })),
+    ];
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+    const handlePopoverOpenChange = async (open: boolean) => {
+        setNotifOpen(open);
+        if (!open) return;
+
+        if (userId && systemHash && seenSystemHash !== systemHash) {
+            setSeenSystemHash(systemHash);
+            try { localStorage.setItem(`notif_seen_${userId}`, systemHash); } catch { /* ignore */ }
+        }
+
+        const unreadDbIds = dbNotifications
+            .filter((n) => !n.isRead)
+            .map((n) => n.id.replace(/^db:/, ""));
+        if (userId && unreadDbIds.length > 0) {
+            setDbNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+            await supabase
+                .from("notifications")
+                .update({ is_read: true })
+                .eq("recipient_id", userId)
+                .in("id", unreadDbIds);
+        }
+    };
 
     const pageMeta = pageMetaMap[pathname] ?? { title: "Dashboard", sub: "ShiftSync" };
 
@@ -212,15 +433,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     <div className="flex items-center gap-2 shrink-0">
                         <ThemeToggle />
 
-                        <Popover open={notifOpen} onOpenChange={(o: boolean) => { setNotifOpen(o); if (o) setNotifRead(true); }}>
+                        <Popover open={notifOpen} onOpenChange={(o: boolean) => { void handlePopoverOpenChange(o); }}>
                             <PopoverTrigger asChild>
                                 <Button
                                     variant="ghost"
                                     size="icon"
+                                    aria-label="Notifications"
                                     className="relative h-8 w-8 text-slate-500 hover:text-slate-900 dark:hover:text-slate-50"
                                 >
                                     <Bell className="w-4 h-4" />
-                                    {!notifRead && notifications.length > 0 && (
+                                    {unreadCount > 0 && (
                                         <motion.span
                                             initial={{ scale: 0 }}
                                             animate={{ scale: 1 }}
@@ -235,8 +457,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                                     <div className="flex items-center gap-2">
                                         <Bell className="w-4 h-4 text-slate-500" />
                                         <span className="text-sm font-semibold text-slate-900 dark:text-slate-50">Notifications</span>
-                                        {notifications.length > 0 && (
-                                            <span className="text-[10px] font-bold bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 px-1.5 py-0.5 rounded-full">{notifications.length}</span>
+                                        {unreadCount > 0 && (
+                                            <span className="text-[10px] font-bold bg-violet-100 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 px-1.5 py-0.5 rounded-full">{unreadCount} new</span>
                                         )}
                                     </div>
                                 </div>
