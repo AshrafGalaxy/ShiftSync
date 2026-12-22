@@ -2,11 +2,10 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Database, Cpu, Zap, LucideIcon } from "lucide-react";
+import { Database, Cpu, Zap, type LucideIcon } from "lucide-react";
 
 /**
- * 12-second total infinite loop.
- * We use 6 stages, each taking 1.5s (12.5% of total time).
+ * 5-second total infinite loop across 5 active stages.
  */
 const TOTAL_DURATION = 5;
 

@@ -3,7 +3,7 @@
 import { useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { ArrowRight, Calendar, Github, Twitter, Linkedin } from "lucide-react";
+import { ArrowRight, Calendar, Github } from "lucide-react";
 import { ParticleText } from "./ParticleText";
 import { PremiumButton } from "./PremiumButton";
 import { PremiumLink } from "./PremiumLink";
@@ -111,17 +111,15 @@ export function GrainFooter() {
               </p>
               
               <div className="flex gap-4">
-                <a href="#" className="relative group w-10 h-10 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-white hover:border-sky-500/50 transition-all duration-300">
+                <a
+                  href="https://github.com/ahmwx/ShiftSync"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="ShiftSync on GitHub"
+                  className="relative group w-10 h-10 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-white hover:border-sky-500/50 transition-all duration-300"
+                >
                   <div className="absolute inset-0 rounded-full bg-sky-500/20 blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
                   <Github className="w-4 h-4 relative z-10" />
-                </a>
-                <a href="#" className="relative group w-10 h-10 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-white hover:border-blue-400/50 transition-all duration-300">
-                  <div className="absolute inset-0 rounded-full bg-blue-400/20 blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  <Twitter className="w-4 h-4 relative z-10" />
-                </a>
-                <a href="#" className="relative group w-10 h-10 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-white hover:border-blue-600/50 transition-all duration-300">
-                  <div className="absolute inset-0 rounded-full bg-blue-600/20 blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  <Linkedin className="w-4 h-4 relative z-10" />
                 </a>
               </div>
             </div>
@@ -131,34 +129,34 @@ export function GrainFooter() {
               <ul className="space-y-4 text-sm text-slate-300 font-medium">
                 <li><PremiumLink href="#features">Features</PremiumLink></li>
                 <li><PremiumLink href="#how-it-works">How it Works</PremiumLink></li>
+                <li><PremiumLink href="#highlights">Highlights</PremiumLink></li>
                 <li><PremiumLink href="#pricing">Pricing</PremiumLink></li>
-                <li><PremiumLink href="#changelog">Changelog</PremiumLink></li>
               </ul>
             </div>
             
             <div>
               <p className="font-bold mb-6 text-xs text-slate-500 uppercase tracking-[0.2em]">Resources</p>
               <ul className="space-y-4 text-sm text-slate-300 font-medium">
-                <li><PremiumLink href="#">Documentation</PremiumLink></li>
-                <li><PremiumLink href="#">Integration Guide</PremiumLink></li>
+                <li><PremiumLink href="/dashboard/guide">Documentation</PremiumLink></li>
+                <li><PremiumLink href="#comparison">Comparison</PremiumLink></li>
                 <li><PremiumLink href="#faq">FAQ</PremiumLink></li>
-                <li><PremiumLink href="#">API Reference</PremiumLink></li>
+                <li><PremiumLink href="#intelligence-engine">Solver Engine</PremiumLink></li>
               </ul>
             </div>
             
             <div>
-              <p className="font-bold mb-6 text-xs text-slate-500 uppercase tracking-[0.2em]">Legal</p>
+              <p className="font-bold mb-6 text-xs text-slate-500 uppercase tracking-[0.2em]">Account</p>
               <ul className="space-y-4 text-sm text-slate-300 font-medium">
-                <li><PremiumLink href="#">Privacy Policy</PremiumLink></li>
-                <li><PremiumLink href="#">Terms of Service</PremiumLink></li>
-                <li><PremiumLink href="#">Security</PremiumLink></li>
+                <li><PremiumLink href="/login">Sign In</PremiumLink></li>
+                <li><PremiumLink href="/register">Create Account</PremiumLink></li>
+                <li><PremiumLink href="https://github.com/ahmwx/ShiftSync">Source Code</PremiumLink></li>
               </ul>
             </div>
           </div>
 
           <div className="mt-14 pt-8 border-t border-slate-800/60 flex flex-col md:flex-row items-center justify-between text-slate-500 text-xs font-medium">
-            <p>© 2026 ShiftSync Inc. All rights reserved.</p>
-            <p className="mt-2 md:mt-0">Designed in India. Built for the World.</p>
+            <p>© 2026 ShiftSync. All rights reserved.</p>
+            <p className="mt-2 md:mt-0">Built with Next.js, FastAPI, and Google OR-Tools.</p>
           </div>
         </div>
       </div>

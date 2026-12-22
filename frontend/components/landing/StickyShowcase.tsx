@@ -234,9 +234,13 @@ function AnalyzeVisual({ active }: { active: boolean }) {
         </motion.div>
       ))}
       <div className="flex justify-end gap-3 mt-1">
-        {[["rose", "High"], ["amber", "Medium"], ["teal", "Low"]].map(([c, l]) => (
+        {([
+          ["bg-rose-500/60", "High"],
+          ["bg-amber-500/60", "Medium"],
+          ["bg-teal-500/60", "Low"],
+        ] as const).map(([cls, l]) => (
           <span key={l} className="flex items-center gap-1 text-[10px] text-slate-500">
-            <span className={`w-2 h-2 rounded-sm bg-${c}-500/60`} />
+            <span className={`w-2 h-2 rounded-sm ${cls}`} />
             {l}
           </span>
         ))}

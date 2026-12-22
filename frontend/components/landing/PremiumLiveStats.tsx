@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { motion, useMotionValue, useSpring, useInView } from "framer-motion";
+import React, { useEffect } from "react";
+import { useMotionValue, useSpring, useInView } from "framer-motion";
 
 function TickerNumber({ value }: { value: number }) {
   const ref = React.useRef<HTMLSpanElement>(null);

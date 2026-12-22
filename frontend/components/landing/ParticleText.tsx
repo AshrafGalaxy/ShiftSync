@@ -37,7 +37,8 @@ class Particle {
     const dx = mouse.x - this.x;
     const dy = mouse.y - this.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
-    
+    if (distance === 0) return;
+
     // Repel force
     const forceDirectionX = dx / distance;
     const forceDirectionY = dy / distance;
@@ -86,8 +87,9 @@ export function ParticleText({ text }: ParticleTextProps) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
 
+    let cancelled = false;
     let particlesArray: Particle[] = [];
-    let animationFrameId: number;
+    let animationFrameId = 0;
 
     const mouse = {
       x: -1000,
@@ -205,6 +207,7 @@ export function ParticleText({ text }: ParticleTextProps) {
 
     // Delay init slightly to ensure fonts are loaded
     document.fonts.ready.then(() => {
+      if (cancelled) return;
       handleResize();
       animate();
     });
@@ -214,10 +217,11 @@ export function ParticleText({ text }: ParticleTextProps) {
     canvas.addEventListener("mouseleave", handleMouseLeave);
 
     return () => {
+      cancelled = true;
       window.removeEventListener("resize", handleResize);
       canvas.removeEventListener("mousemove", handleMouseMove);
       canvas.removeEventListener("mouseleave", handleMouseLeave);
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId) cancelAnimationFrame(animationFrameId);
     };
   }, [text, isMobile]);
 
