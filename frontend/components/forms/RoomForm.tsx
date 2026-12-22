@@ -22,7 +22,12 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
         if (!user) return;
         const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
         if (profile?.institution_id) {
-            const { data } = await supabase.from("rooms").select("*").eq("institution_id", profile.institution_id).order("created_at", { ascending: false });
+            const { data } = await supabase
+                .from("rooms")
+                .select("*")
+                .eq("institution_id", profile.institution_id)
+                .eq("is_archived", false)
+                .order("created_at", { ascending: false });
             if (data) setExistingRooms(data);
         }
     };
@@ -42,19 +47,27 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
             const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
             if (!profile?.institution_id) throw new Error("⚠️ Missing Global Settings. Please complete Step 1 (Global Settings tab) to initialize your college before adding rooms.");
 
+            const parsedCap = Number.parseInt(capacity, 10);
+            if (!Number.isInteger(parsedCap) || parsedCap <= 0) {
+                throw new Error("Capacity must be a positive whole number.");
+            }
+            const trimmedName = name.trim();
+            if (!trimmedName) throw new Error("Room name is required.");
+
             const tagArray = tags.split(",").map(t => t.trim()).filter(t => t.length > 0);
 
             const { error } = await supabase.from("rooms").insert({
                 institution_id: profile.institution_id,
-                name: name,
+                name: trimmedName,
                 type: type,
-                capacity: parseInt(capacity),
-                tags: tagArray
+                capacity: parsedCap,
+                tags: tagArray,
+                is_archived: false,
             });
 
             if (error) throw error;
 
-            toast.success("Room added", { description: `${name} added to the database.` });
+            toast.success("Room added", { description: `${trimmedName} added to the database.` });
             setName("");
             setCapacity("");
             setTags("");
@@ -72,7 +85,7 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
             <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-lg flex gap-3 text-sm text-blue-800 dark:text-blue-200 mb-4">
                 <Info className="w-5 h-5 shrink-0 mt-0.5" />
                 <div>
-                    <strong>Rooms Guide:</strong> Add physical spaces available. Rooms must have accurate capacities so the AI doesn&apos;t schedule an 80-student batch in a 30-seater lab. Use specific Hardware Tags like `Computer_Lab` or `Linux_Lab` to map classes to this specific room later.
+                    <strong>Rooms Guide:</strong> Add physical spaces available. Set accurate capacities so classes with a minimum room capacity (or configured batch sizes) are placed in suitable rooms. Use hardware tags like <code>Computer_Lab</code> or <code>Linux_Lab</code> to map workloads to matching rooms.
                 </div>
             </div>
 

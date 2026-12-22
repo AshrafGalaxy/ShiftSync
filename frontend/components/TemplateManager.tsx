@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { toast } from "sonner";
 import { createClient } from "@/utils/supabase/client";
 import {
-    BookmarkPlus, FolderOpen, Loader2, Trash2, Clock, CheckCircle2,
+    BookmarkPlus, FolderOpen, Loader2, Trash2, Clock,
     AlertTriangle, Building, Users, BookOpen, ChevronRight
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ interface Props {
 }
 
 export default function TemplateManager({ institutionId, onTemplateLoaded }: Props) {
-    const supabase = createClient();
+    const supabase = useRef(createClient()).current;
     const [templates, setTemplates] = useState<Template[]>([]);
     const [isSaveOpen, setIsSaveOpen] = useState(false);
     const [isLoadOpen, setIsLoadOpen] = useState(false);
@@ -43,39 +44,42 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
     const [isApplying, setIsApplying] = useState(false);
     const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
-    const [toast, setToast] = useState<string | null>(null);
 
-    const showToast = (msg: string) => {
-        setToast(msg);
-        setTimeout(() => setToast(null), 3000);
-    };
-
-    const fetchTemplates = async () => {
+    const fetchTemplates = useCallback(async () => {
+        if (!institutionId) return;
         setIsLoading(true);
-        const { data } = await supabase
+        const { data, error } = await supabase
             .from("constraint_templates")
             .select("*")
             .eq("institution_id", institutionId)
             .order("created_at", { ascending: false });
-        setTemplates((data ?? []) as Template[]);
+        if (error) {
+            toast.error("Failed to load templates", { description: error.message });
+        } else {
+            setTemplates((data ?? []) as Template[]);
+        }
         setIsLoading(false);
-    };
+    }, [supabase, institutionId]);
 
     useEffect(() => {
         const timer = setTimeout(() => { void fetchTemplates(); }, 0);
         return () => clearTimeout(timer);
-    }, [institutionId]);
+    }, [fetchTemplates]);
 
-    // ── Save current config as template ───────────────────────────────
     const handleSave = async () => {
-        if (!templateName.trim()) return;
+        const name = templateName.trim();
+        if (!name || !institutionId) return;
         setIsSaving(true);
         try {
             const [roomsRes, facultyRes, workloadsRes] = await Promise.all([
                 supabase.from("rooms").select("*").eq("institution_id", institutionId),
-                supabase.from("faculty_settings").select("*"),
-                supabase.from("workloads").select("*"),
+                supabase.from("faculty_settings").select("*").eq("institution_id", institutionId),
+                supabase.from("workloads").select("*").eq("institution_id", institutionId),
             ]);
+
+            if (roomsRes.error) throw roomsRes.error;
+            if (facultyRes.error) throw facultyRes.error;
+            if (workloadsRes.error) throw workloadsRes.error;
 
             const snapshot = {
                 rooms: roomsRes.data ?? [],
@@ -85,23 +89,22 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
 
             const { error } = await supabase.from("constraint_templates").insert({
                 institution_id: institutionId,
-                name: templateName.trim(),
+                name,
                 snapshot,
             });
-
             if (error) throw error;
+
             setTemplateName("");
             setIsSaveOpen(false);
-            fetchTemplates();
-            showToast(`✓ Template "${templateName.trim()}" saved`);
+            await fetchTemplates();
+            toast.success(`Template "${name}" saved`);
         } catch (err: unknown) {
-            showToast("Save failed: " + (err instanceof Error ? err.message : "Unknown error"));
+            toast.error("Save failed", { description: err instanceof Error ? err.message : "Unknown error" });
         } finally {
             setIsSaving(false);
         }
     };
 
-    // ── Apply a template (with diff preview) ─────────────────────────
     const handleSelectTemplate = (t: Template) => {
         setSelectedTemplate(t);
         setIsLoadOpen(false);
@@ -112,38 +115,46 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
         if (!selectedTemplate) return;
         setIsApplying(true);
         try {
-            const snap = selectedTemplate.snapshot;
+            const { error } = await supabase.rpc("apply_constraint_template", {
+                p_template_id: selectedTemplate.id,
+            });
+            if (error) throw error;
 
-            // 1. Delete existing data
-            await Promise.all([
-                supabase.from("rooms").delete().eq("institution_id", institutionId),
-                supabase.from("faculty_settings").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
-                supabase.from("workloads").delete().neq("id", "00000000-0000-0000-0000-000000000000"),
-            ]);
+            // Invalidate cached timetable snapshots after replacing source constraints
+            try {
+                Object.keys(sessionStorage)
+                    .filter((k) => k.startsWith("tt_cache_"))
+                    .forEach((k) => sessionStorage.removeItem(k));
+                localStorage.setItem("force_tt_refresh", "1");
+            } catch {
+                // Ignore storage quota / privacy errors
+            }
 
-            // 2. Re-insert from snapshot (strip IDs so Supabase auto-generates new ones)
-            const strip = (arr: Record<string, unknown>[]) => arr.map(({ id: _id, created_at: _ca, ...rest }) => rest);
-
-            if (snap.rooms.length > 0) await supabase.from("rooms").insert(strip(snap.rooms));
-            if (snap.faculty.length > 0) await supabase.from("faculty_settings").insert(strip(snap.faculty));
-            if (snap.workloads.length > 0) await supabase.from("workloads").insert(strip(snap.workloads));
-
+            const appliedName = selectedTemplate.name;
             setIsDiffOpen(false);
             setSelectedTemplate(null);
             onTemplateLoaded();
-            showToast(`✓ Template "${selectedTemplate.name}" applied`);
+            toast.success(`Template "${appliedName}" applied`);
         } catch (err: unknown) {
-            showToast("Apply failed: " + (err instanceof Error ? err.message : "Unknown error"));
+            toast.error("Apply failed", { description: err instanceof Error ? err.message : "Unknown error" });
         } finally {
             setIsApplying(false);
         }
     };
 
-    // ── Delete template ───────────────────────────────────────────────
     const handleDelete = async (id: string) => {
         setDeletingId(id);
-        await supabase.from("constraint_templates").delete().eq("id", id);
-        setTemplates(prev => prev.filter(t => t.id !== id));
+        const { error } = await supabase
+            .from("constraint_templates")
+            .delete()
+            .eq("id", id)
+            .eq("institution_id", institutionId);
+        if (error) {
+            toast.error("Delete failed", { description: error.message });
+        } else {
+            setTemplates(prev => prev.filter(t => t.id !== id));
+            toast.success("Template deleted");
+        }
         setDeletingId(null);
     };
 
@@ -152,22 +163,13 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
 
     return (
         <>
-            {/* Toast */}
-            {toast && (
-                <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl shadow-lg text-sm font-medium animate-in slide-in-from-bottom-4 duration-300">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0" />
-                    {toast}
-                </div>
-            )}
-
-            {/* ── Template bar ─────────────────────────────────────────── */}
             <div className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm">
                 <div className="flex-1">
                     <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Constraint Templates</p>
                     <p className="text-xs text-slate-500 mt-0.5">
                         {templates.length === 0
                             ? "No saved templates. Save current rooms/faculty/workloads as a reusable semester config."
-                            : `${templates.length} saved template${templates.length !== 1 ? "s" : ""} — restore any semester config instantly.`}
+                            : `${templates.length} saved template${templates.length !== 1 ? "s" : ""} - restore any semester config instantly.`}
                     </p>
                 </div>
                 <Button
@@ -188,7 +190,6 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                 </Button>
             </div>
 
-            {/* ── Save Dialog ──────────────────────────────────────────── */}
             <Dialog open={isSaveOpen} onOpenChange={o => !o && setIsSaveOpen(false)}>
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
@@ -200,10 +201,11 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-2 py-2">
-                        <Label>Template Name</Label>
+                        <Label htmlFor="tpl-name">Template Name</Label>
                         <Input
+                            id="tpl-name"
                             autoFocus
-                            placeholder="e.g. Semester 5 — 2024-25"
+                            placeholder="e.g. Semester 5 - 2026-27"
                             value={templateName}
                             onChange={e => setTemplateName(e.target.value)}
                             onKeyDown={e => e.key === "Enter" && handleSave()}
@@ -223,7 +225,6 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                 </DialogContent>
             </Dialog>
 
-            {/* ── Load / Browse Templates Dialog ───────────────────────── */}
             <Dialog open={isLoadOpen} onOpenChange={o => !o && setIsLoadOpen(false)}>
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
@@ -271,6 +272,7 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                                         <Button
                                             size="sm"
                                             variant="ghost"
+                                            aria-label={`Delete template ${t.name}`}
                                             className="h-8 w-8 p-0 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50"
                                             onClick={() => handleDelete(t.id)}
                                             disabled={deletingId === t.id}
@@ -287,7 +289,6 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                 </DialogContent>
             </Dialog>
 
-            {/* ── Diff / Confirm Dialog ────────────────────────────────── */}
             <Dialog open={isDiffOpen} onOpenChange={o => !o && setIsDiffOpen(false)}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
@@ -295,7 +296,7 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                             <AlertTriangle className="w-4 h-4 text-amber-500" /> Confirm Template Load
                         </DialogTitle>
                         <DialogDescription>
-                            Loading <strong>&quot;{selectedTemplate?.name}&quot;</strong> will replace all current configuration.
+                            Loading <strong>&quot;{selectedTemplate?.name}&quot;</strong> will replace all current configuration atomically.
                         </DialogDescription>
                     </DialogHeader>
                     {selectedTemplate && (
@@ -303,12 +304,12 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                             <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-sm text-amber-800 dark:text-amber-200">
                                 <p className="font-semibold mb-2">This will overwrite:</p>
                                 <ul className="space-y-1 text-xs">
-                                    <li className="flex items-center gap-2"><Building className="w-3.5 h-3.5" /> All rooms → replaced with <strong>{selectedTemplate.snapshot.rooms?.length ?? 0}</strong> rooms from snapshot</li>
-                                    <li className="flex items-center gap-2"><Users className="w-3.5 h-3.5" /> All faculty settings → replaced with <strong>{selectedTemplate.snapshot.faculty?.length ?? 0}</strong> records</li>
-                                    <li className="flex items-center gap-2"><BookOpen className="w-3.5 h-3.5" /> All workloads → replaced with <strong>{selectedTemplate.snapshot.workloads?.length ?? 0}</strong> workloads</li>
+                                    <li className="flex items-center gap-2"><Building className="w-3.5 h-3.5" /> All rooms replaced with <strong>{selectedTemplate.snapshot.rooms?.length ?? 0}</strong> rooms</li>
+                                    <li className="flex items-center gap-2"><Users className="w-3.5 h-3.5" /> All faculty settings replaced with <strong>{selectedTemplate.snapshot.faculty?.length ?? 0}</strong> records</li>
+                                    <li className="flex items-center gap-2"><BookOpen className="w-3.5 h-3.5" /> All workloads replaced with <strong>{selectedTemplate.snapshot.workloads?.length ?? 0}</strong> workloads (UUIDs remapped automatically)</li>
                                 </ul>
                             </div>
-                            <p className="text-xs text-slate-500">This action cannot be undone. Make sure to save a snapshot of your current config first if needed.</p>
+                            <p className="text-xs text-slate-500">This action cannot be undone. Save a snapshot of your current config first if needed.</p>
                         </div>
                     )}
                     <DialogFooter>
