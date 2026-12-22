@@ -292,7 +292,7 @@ class TimetableEngine:
 
         # HC-8: Fatigue limit on truly contiguous non-lunch windows
         for f in self.data.faculty:
-            fatigue_limit = int(getattr(f, "max_continuous_hrs", 3))
+            fatigue_limit = f.max_continuous_hrs
             window_size = fatigue_limit + 1
             for d in self.days:
                 windows = self._contiguous_fatigue_windows(d, window_size)

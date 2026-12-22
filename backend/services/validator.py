@@ -47,8 +47,8 @@ def validate_input_payload(payload: GenerationPayload) -> Tuple[bool, List[str]]
     # 0. Data Integrity: positive consecutive_hours, divisibility, contiguous block fit
     for faculty in payload.faculty:
         for w in faculty.workload:
-            hrs = int(getattr(w, "hours", 1))
-            consec = int(getattr(w, "consecutive_hours", 1))
+            hrs = w.hours
+            consec = w.consecutive_hours
             if consec <= 0:
                 errors.append(
                     f"Data Error: {faculty.name}'s workload '{w.subject}' has invalid "
@@ -75,7 +75,7 @@ def validate_input_payload(payload: GenerationPayload) -> Tuple[bool, List[str]]
 
     # 1. Faculty shift vs. load & contract cap (exact unique slot math)
     for faculty in payload.faculty:
-        load = sum(int(getattr(w, "hours", 0)) for w in faculty.workload)
+        load = sum(w.hours for w in faculty.workload)
         if load > faculty.max_load_hrs:
             errors.append(
                 f"Validation Failed: {faculty.name} ({faculty.id}) has a target workload of {load} hours, "
@@ -97,10 +97,10 @@ def validate_input_payload(payload: GenerationPayload) -> Tuple[bool, List[str]]
 
     # 2. Capacity Check (Pigeonhole Principle — physical rooms only)
     total_requested_class_hours = sum(
-        int(getattr(w, "hours", 0))
+        w.hours
         for faculty in payload.faculty
         for w in faculty.workload
-        if not getattr(w, "is_online", False)
+        if not w.is_online
     )
     total_available_room_hours = total_physical_room_count * max_target_hours
 
@@ -117,7 +117,7 @@ def validate_input_payload(payload: GenerationPayload) -> Tuple[bool, List[str]]
         for w in faculty.workload:
             for tg in dedupe_target_groups(w.target_groups):
                 all_groups.add(tg)
-                target_group_hours[tg] = target_group_hours.get(tg, 0) + int(getattr(w, "hours", 0))
+                target_group_hours[tg] = target_group_hours.get(tg, 0) + w.hours
 
     if max_target_hours > 0:
         for tg, hrs in target_group_hours.items():
