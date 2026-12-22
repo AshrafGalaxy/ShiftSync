@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
 import { createClient } from "@/utils/supabase/client";
-import { MasterTimetableView } from "../timetable/page";
+import { MasterTimetableView } from "@/components/MasterTimetableView";
 
 interface HistoryRecord {
     id: string;
