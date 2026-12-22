@@ -1,0 +1,22 @@
+project-includes = [
+    "main.py",
+    "api",
+    "schemas",
+    "services",
+    "solver",
+    "tests",
+]
+project-excludes = [
+    "venv*/**",
+    "**/__pycache__/**",
+    ".pytest_cache/**",
+]
+search-path = ["."]
+
+[errors]
+unnecessary-type-conversion = "error"
+implicit-import = "error"
+missing-import = "error"
+missing-attribute = "error"
+bad-argument-type = "error"
+deprecated = "warn"

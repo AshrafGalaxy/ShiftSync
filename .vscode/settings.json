@@ -4,5 +4,9 @@
   "code-runner.saveFileBeforeRun": true,
   "code-runner.executorMapByFileExtension": {
     ".bat": "cmd /c"
-  }
+  },
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend/venv311/Scripts/python.exe",
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/backend"
+  ]
 }
