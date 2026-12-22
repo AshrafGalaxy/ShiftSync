@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, FileText, CheckCircle2, Clock, Users, Building, GraduationCap, Database, Loader2, RefreshCcw, AlertOctagon, Download, Settings, UploadCloud, FlaskConical, BookOpen, ChevronRight, BarChart3, AlertCircle, ScrollText, AlertTriangle, XCircle } from "lucide-react";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { createClient } from "@/utils/supabase/client";
 
@@ -27,6 +28,8 @@ export default function DashboardOverview() {
     const [isMounted, setIsMounted] = useState(false);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isSolverModalOpen, setIsSolverModalOpen] = useState(false);
+    const readinessSeqRef = useRef(0);
+    const readinessAbortRef = useRef<AbortController | null>(null);
     interface ReadinessIssue {
         type?: string;
         constraint?: string;
@@ -190,20 +193,26 @@ export default function DashboardOverview() {
     };
 
     const fetchReadiness = async (instId: string) => {
+        const seq = ++readinessSeqRef.current;
+        readinessAbortRef.current?.abort();
+        const controller = new AbortController();
+        readinessAbortRef.current = controller;
         try {
             const payload = await buildDynamicPayload(instId);
-            if (!payload) return;
+            if (!payload || seq !== readinessSeqRef.current) return;
             setCurrentPayload(payload);
             const res = await fetch("/api/readiness", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
+                signal: controller.signal,
             });
-            if (res.ok) {
+            if (res.ok && seq === readinessSeqRef.current) {
                 const data = await res.json();
                 setReadiness(data);
             }
         } catch (e) {
+            if (e instanceof Error && e.name === "AbortError") return;
             console.error("Failed to fetch readiness", e);
         }
     };
@@ -213,22 +222,46 @@ export default function DashboardOverview() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) return;
 
-            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
+            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).maybeSingle();
             if (!profile?.institution_id) return;
 
             const instId = profile.institution_id;
-            if (profile?.institution_id) setInstId(profile.institution_id);
+            setInstId(instId);
 
-            // Fetch data for capacity heatmap density calculation
-            const { data: inst } = await supabase.from("institutions").select("days_active, time_slots").eq("id", instId).single();
-            const { count: facultyCount } = await supabase.from("faculty_settings").select("*", { count: "exact", head: true }).eq("institution_id", instId);
-            const { data: rooms } = await supabase.from("rooms").select("id").eq("institution_id", instId);
-            const { data: workloads } = await supabase.from("workloads").select("weekly_hours").eq("institution_id", instId);
+            // Fetch active data for capacity heatmap density calculation
+            const [instRes, facRes, roomsRes, workloadsRes, latestRes] = await Promise.all([
+                supabase.from("institutions").select("days_active, time_slots, lunch_slot").eq("id", instId).maybeSingle(),
+                supabase.from("faculty_settings").select("*", { count: "exact", head: true }).eq("institution_id", instId).eq("is_archived", false),
+                supabase.from("rooms").select("id").eq("institution_id", instId).eq("is_archived", false),
+                supabase.from("workloads").select("weekly_hours").eq("institution_id", instId),
+                supabase
+                    .from("generated_timetables")
+                    .select("created_at, status, matrix_data")
+                    .eq("institution_id", instId)
+                    .order("created_at", { ascending: false })
+                    .limit(1)
+                    .maybeSingle(),
+            ]);
 
-            const roomCount = rooms?.length || 0;
+            const inst = instRes.data;
+            const facultyCount = facRes.count ?? 0;
+            const roomCount = roomsRes.data?.length || 0;
+            const workloads = workloadsRes.data;
             const workloadsCount = workloads?.length || 0;
 
-            const totalCapacity = (inst?.days_active?.length || 0) * (inst?.time_slots?.length || 0) * roomCount;
+            const activeDays: string[] = Array.isArray(inst?.days_active) ? inst.days_active : [];
+            const timeSlots: number[] = Array.isArray(inst?.time_slots) ? inst.time_slots : [];
+            const rawLunch = inst?.lunch_slot;
+            const totalCapacity = activeDays.reduce((sum, d) => {
+                const lunch = rawLunch && typeof rawLunch === "object" && !Array.isArray(rawLunch)
+                    ? (rawLunch as Record<string, unknown>)[d]
+                    : rawLunch;
+                const availableSlots = typeof lunch === "number"
+                    ? timeSlots.filter((t) => t !== lunch).length
+                    : timeSlots.length;
+                return sum + availableSlots * roomCount;
+            }, 0);
+
             const totalDemand = workloads?.reduce((acc, w) => acc + (w.weekly_hours || 0), 0) || 0;
             const densityRatio = totalCapacity > 0 ? Math.round((totalDemand / totalCapacity) * 100) : 0;
 
@@ -237,17 +270,9 @@ export default function DashboardOverview() {
             let densityBg = "bg-emerald-50 dark:bg-emerald-500/10";
             let densityAlert = "";
             if (densityRatio > 85) { densityColor = "text-amber-500"; densityBg = "bg-amber-50 dark:bg-amber-500/10"; }
-            if (densityRatio > 100) { densityColor = "text-red-500"; densityBg = "bg-red-50 dark:bg-red-500/10"; densityAlert = " âš ï¸"; }
+            if (densityRatio > 100) { densityColor = "text-red-500"; densityBg = "bg-red-50 dark:bg-red-500/10"; densityAlert = " !"; }
 
-            // Get last generation metadata
-            const { data: latestTs } = await supabase
-                .from("generated_timetables")
-                .select("created_at, status, matrix_data")
-                .eq("institution_id", instId)
-                .order("created_at", { ascending: false })
-                .limit(1)
-                .single();
-
+            const latestTs = latestRes.data;
             if (latestTs) {
                 const schedule = Array.isArray(latestTs.matrix_data)
                     ? latestTs.matrix_data
@@ -260,12 +285,12 @@ export default function DashboardOverview() {
                 });
             }
 
-            setIsDbReady((facultyCount ?? 0) > 0 && roomCount > 0);
-            if ((facultyCount ?? 0) > 0 && roomCount > 0) fetchReadiness(instId);
+            setIsDbReady(facultyCount > 0 && roomCount > 0);
+            if (facultyCount > 0 && roomCount > 0) void fetchReadiness(instId);
 
             setStats([
-                { name: "Total Faculty", value: facultyCount || 0, icon: Users, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-500/10" },
-                { name: "Available Rooms", value: roomCount || 0, icon: Building, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-500/10" },
+                { name: "Total Faculty", value: facultyCount, icon: Users, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-500/10" },
+                { name: "Available Rooms", value: roomCount, icon: Building, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-500/10" },
                 { name: "Weekly Demand", value: `${totalDemand} hrs`, sub: `${workloadsCount} workload${workloadsCount !== 1 ? 's' : ''} configured`, icon: GraduationCap, color: "text-teal-500", bg: "bg-teal-50 dark:bg-teal-500/10" },
                 { name: "Grid Heatmap (Load)", value: `${densityRatio}%${densityAlert}`, icon: Database, color: densityColor, bg: densityBg },
             ]);
@@ -282,7 +307,10 @@ export default function DashboardOverview() {
 
     useEffect(() => {
         const timer = setTimeout(() => { void fetchDashboardStats(); }, 0);
-        return () => clearTimeout(timer);
+        return () => {
+            clearTimeout(timer);
+            readinessAbortRef.current?.abort();
+        };
     }, []);
 
 
@@ -426,129 +454,191 @@ export default function DashboardOverview() {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) throw new Error("Authentication missing. Please log in.");
 
-            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
+            const { data: profile, error: pErr } = await supabase.from("profiles").select("institution_id").eq("id", user.id).maybeSingle();
+            if (pErr) throw pErr;
             const instId = profile?.institution_id;
 
             if (instId) {
-                // Delete all rooms for this institution
-                await supabase.from("rooms").delete().eq("institution_id", instId);
-                // Delete all workloads for this institution
-                await supabase.from("workloads").delete().eq("institution_id", instId);
-                // Delete all faculty for this institution (covers CSV-imported faculty with no profile_id)
-                await supabase.from("faculty_settings").delete().eq("institution_id", instId);
+                const { error: wErr } = await supabase.from("workloads").delete().eq("institution_id", instId);
+                if (wErr) throw wErr;
+                const { error: fErr } = await supabase.from("faculty_settings").delete().eq("institution_id", instId);
+                if (fErr) throw fErr;
+                const { error: rErr } = await supabase.from("rooms").delete().eq("institution_id", instId);
+                if (rErr) throw rErr;
             }
 
             toast.success("Database cleared successfully", { description: "All testing records have been erased." });
-            fetchDashboardStats(); // Soft refresh instead of hard reload
+            void fetchDashboardStats();
         } catch (err: unknown) {
             console.error("Clearing Error:", err);
             toast.error("Clearing failed", { description: (err instanceof Error ? err.message : "") || "Unknown error" });
+        } finally {
+            setIsClearing(false);
         }
-        setIsClearing(false);
     };
 
     const seedDatabase = async () => {
+        const DemoPayloadSchema = z.object({
+            college_settings: z.object({
+                days_active: z.array(z.string()).min(1),
+                time_slots: z.array(z.number().int()).min(1),
+                lunch_slot: z.union([z.number().int(), z.record(z.string(), z.number().int())]),
+                max_continuous_lectures: z.number().int().positive().optional(),
+            }),
+            rooms_config: z.object({
+                rooms: z.array(z.object({
+                    id: z.string().min(1),
+                    type: z.string().min(1),
+                    capacity: z.number().int().positive(),
+                    tags: z.array(z.string()).optional(),
+                })),
+            }),
+            faculty: z.array(z.object({
+                id: z.string().min(1),
+                name: z.string().optional(),
+                max_load_hrs: z.number().int().positive(),
+                max_continuous_hrs: z.number().int().positive().optional(),
+                shift: z.array(z.number().int()).min(1),
+                blocked_slots: z.array(z.object({ day: z.string(), time: z.number().int() })).optional(),
+                class_teacher_for: z.string().nullable().optional(),
+                workload: z.array(z.object({
+                    subject: z.string().min(1),
+                    type: z.string().min(1),
+                    target_groups: z.array(z.string()),
+                    hours: z.number().int().positive(),
+                    consecutive_hours: z.number().int().positive(),
+                    required_tags: z.array(z.string()).optional(),
+                    is_online: z.boolean().optional(),
+                })),
+            })),
+        });
+
         setIsSeeding(true);
         try {
-            const payload = JSON.parse(jsonPayload);
+            let parsedRaw: unknown;
+            try {
+                parsedRaw = JSON.parse(jsonPayload);
+            } catch {
+                throw new Error("Invalid JSON syntax. Please check your payload.");
+            }
+            const parsed = DemoPayloadSchema.safeParse(parsedRaw);
+            if (!parsed.success) {
+                throw new Error(`Invalid seed payload: ${parsed.error.issues[0]?.message ?? "schema mismatch"}`);
+            }
+            const payload = parsed.data;
+
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) throw new Error("Authentication missing. Please log in.");
 
             const profileId = user.id;
-            const { data: profile } = await supabase.from("profiles").select("id, institution_id").eq("id", profileId).maybeSingle();
+            const { data: profile, error: pErr } = await supabase.from("profiles").select("id, institution_id").eq("id", profileId).maybeSingle();
+            if (pErr) throw pErr;
             let instId = profile?.institution_id;
 
-            // 1. Institutions (Upsert)
+            // 1. Institutions (Update or bootstrap via RPC)
             if (instId) {
-                await supabase.from("institutions").update({
+                const { error: uErr } = await supabase.from("institutions").update({
                     name: "ShiftSync Demo College",
                     days_active: payload.college_settings.days_active,
                     time_slots: payload.college_settings.time_slots,
                     lunch_slot: payload.college_settings.lunch_slot,
-                    max_continuous_lectures: payload.college_settings.max_continuous_lectures
+                    max_continuous_lectures: payload.college_settings.max_continuous_lectures ?? 3,
                 }).eq("id", instId);
+                if (uErr) throw uErr;
             } else {
-                const { data: instData, error: instErr } = await supabase
-                    .from("institutions")
-                    .insert({
-                        name: "ShiftSync Demo College",
-                        days_active: payload.college_settings.days_active,
-                        time_slots: payload.college_settings.time_slots,
-                        lunch_slot: payload.college_settings.lunch_slot,
-                        max_continuous_lectures: payload.college_settings.max_continuous_lectures
-                    })
-                    .select().single();
-                if (instErr) throw instErr;
-                instId = instData.id;
-            }
-
-            // Heal missing profile
-            if (!profile) {
-                await supabase.from("profiles").insert({
-                    id: profileId,
-                    full_name: "ShiftSync Admin",
-                    role: "admin",
-                    institution_id: instId
+                const { data: rpcInstId, error: rpcErr } = await supabase.rpc("bootstrap_institution_admin", {
+                    p_name: "ShiftSync Demo College",
+                    p_days_active: payload.college_settings.days_active,
+                    p_time_slots: payload.college_settings.time_slots,
+                    p_lunch_slot: typeof payload.college_settings.lunch_slot === "number"
+                        ? Object.fromEntries(payload.college_settings.days_active.map((d) => [d, payload.college_settings.lunch_slot]))
+                        : payload.college_settings.lunch_slot,
                 });
-            } else if (profile.institution_id !== instId) {
-                await supabase.from("profiles").update({ institution_id: instId }).eq("id", profileId);
+                if (rpcErr || !rpcInstId) throw new Error(rpcErr?.message ?? "Failed to create institution.");
+                instId = rpcInstId as string;
             }
 
-            // 2. Rooms
-            for (const r of payload.rooms_config.rooms) {
-                await supabase.from("rooms").insert({
+            // Deduplicate against existing active rooms & faculty to avoid duplicate seeding
+            const [{ data: existingRooms, error: erErr }, { data: existingFac, error: efErr }] = await Promise.all([
+                supabase.from("rooms").select("name").eq("institution_id", instId).eq("is_archived", false),
+                supabase.from("faculty_settings").select("name").eq("institution_id", instId).eq("is_archived", false),
+            ]);
+            if (erErr) throw erErr;
+            if (efErr) throw efErr;
+
+            const existingRoomNames = new Set((existingRooms ?? []).map((r) => String(r.name).toLowerCase()));
+            const existingFacNames = new Set((existingFac ?? []).map((f) => String(f.name ?? "").toLowerCase()));
+
+            // 2. Rooms (skip existing names)
+            const newRooms = payload.rooms_config.rooms
+                .filter((r) => !existingRoomNames.has(r.id.toLowerCase()))
+                .map((r) => ({
                     institution_id: instId,
                     name: r.id,
                     type: r.type,
                     capacity: r.capacity,
-                    tags: r.tags
-                });
+                    tags: r.tags ?? [],
+                    is_archived: false,
+                }));
+            if (newRooms.length > 0) {
+                const { error: roomInsErr } = await supabase.from("rooms").insert(newRooms);
+                if (roomInsErr) throw roomInsErr;
             }
 
-            // 3. Faculty Settings
+            // 3. Faculty Settings & 4. Workloads (skip existing faculty names)
+            let addedFac = 0;
+            let addedWorkloads = 0;
             for (const f of payload.faculty) {
+                const facName = f.name || `Faculty ${f.id}`;
+                if (existingFacNames.has(facName.toLowerCase())) continue;
+
                 const { data: facData, error: facErr } = await supabase
                     .from("faculty_settings")
                     .insert({
                         institution_id: instId,
-                        profile_id: null, // Demo faculty are not registered auth users — must not inherit admin profile
-                        name: f.name || `Faculty ${f.id}`,
+                        profile_id: null,
+                        name: facName,
+                        faculty_csv_id: f.id,
                         max_load_hrs: f.max_load_hrs,
-                        max_continuous_hrs: f.max_continuous_hrs || 3,
+                        max_continuous_hrs: f.max_continuous_hrs ?? 3,
                         shift_hours: f.shift,
-                        blocked_slots: f.blocked_slots,
-                        class_teacher_for: f.class_teacher_for
+                        blocked_slots: f.blocked_slots ?? [],
+                        class_teacher_for: f.class_teacher_for ?? null,
+                        is_archived: false,
                     })
-                    .select().single();
+                    .select("id")
+                    .single();
                 if (facErr) throw facErr;
-                const facId = facData.id;
+                addedFac++;
 
-                // 4. Workloads
-                for (const w of f.workload) {
-                    await supabase.from("workloads").insert({
+                if (f.workload.length > 0) {
+                    const workloadRows = f.workload.map((w) => ({
                         institution_id: instId,
-                        faculty_id: facId,
+                        faculty_id: facData.id,
                         subject_code: w.subject,
                         type: w.type,
                         target_groups: w.target_groups,
                         weekly_hours: w.hours,
                         consecutive_hours: w.consecutive_hours,
-                        required_tags: w.required_tags,
-                        is_online: w.is_online || false
-                    });
+                        required_tags: w.required_tags ?? [],
+                        is_online: w.is_online ?? false,
+                    }));
+                    const { error: wInsErr } = await supabase.from("workloads").insert(workloadRows);
+                    if (wInsErr) throw wInsErr;
+                    addedWorkloads += workloadRows.length;
                 }
             }
 
-
-
-            toast.success("Data seeded successfully", { description: "The SQL tables are now populated." });
-            fetchDashboardStats();
-
+            toast.success("Data seeded successfully", {
+                description: `Added ${newRooms.length} room(s), ${addedFac} faculty, and ${addedWorkloads} workload(s).`,
+            });
+            void fetchDashboardStats();
         } catch (err: unknown) {
             console.error("Seeding Error:", err);
             toast.error("Seeding failed", { description: (err instanceof Error ? err.message : "") || "Unknown error" });
+        } finally {
+            setIsSeeding(false);
         }
-        setIsSeeding(false);
     };
 
     const startGeneration = async () => {
@@ -556,7 +646,16 @@ export default function DashboardOverview() {
             toast.error("Cannot generate timetable", { description: "Your database is empty! Add at least 1 Room and 1 Faculty member to continue." });
             return;
         }
-        // Warn but do NOT block â€” ghost-room layer will handle overflows
+        let payloadToUse = currentPayload;
+        if (!payloadToUse && instId) {
+            payloadToUse = await buildDynamicPayload(instId);
+            if (payloadToUse) setCurrentPayload(payloadToUse);
+        }
+        if (!payloadToUse) {
+            toast.error("Cannot generate timetable", { description: "Unable to build solver payload from your database. Check institution settings and try again." });
+            return;
+        }
+        // Warn but do NOT block — ghost-room layer will handle overflows
         if (readiness && !readiness.ready && readiness.critical?.length > 0) {
             toast.warning("Generating with issues detected", {
                 description: `${readiness.critical.length} critical constraint(s) found. Ghost-room fallback will handle unresolvable slots. Review after generation.`,

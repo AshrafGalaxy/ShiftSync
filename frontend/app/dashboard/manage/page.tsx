@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { Database, Building, Users, BookOpen, Loader2, Archive, RotateCcw, AlertTriangle, CheckCircle2, AlertCircle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -51,8 +52,9 @@ export default function ManagePage() {
     const [workloads, setWorkloads] = useState<Workload[]>([]);
     const [assignedLoadMap, setAssignedLoadMap] = useState<Record<string, number>>({});
     const [isLoading, setIsLoading] = useState(true);
+    const [restoringId, setRestoringId] = useState<string | null>(null);
     const [institutionId, setInstitutionId] = useState<string | null>(null);
-    const supabase = createClient();
+    const [supabase] = useState(() => createClient());
 
     const fetchAll = useCallback(async () => {
         setIsLoading(true);
@@ -154,6 +156,9 @@ export default function ManagePage() {
         );
     }
 
+    const activeRooms = rooms.filter(r => !r.is_archived);
+    const activeFaculty = faculty.filter(f => !f.is_archived);
+
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <div className="flex flex-col gap-1">
@@ -169,8 +174,8 @@ export default function ManagePage() {
             {/* Summary Stats */}
             <div className="grid grid-cols-3 gap-4">
                 {[
-                    { label: "Rooms", count: rooms.length, icon: Building, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-500/10" },
-                    { label: "Faculty", count: faculty.length, icon: Users, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-500/10" },
+                    { label: "Active Rooms", count: activeRooms.length, icon: Building, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-500/10" },
+                    { label: "Active Faculty", count: activeFaculty.length, icon: Users, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-500/10" },
                     { label: "Workloads", count: workloads.length, icon: BookOpen, color: "text-teal-500", bg: "bg-teal-50 dark:bg-teal-500/10" },
                 ].map((stat) => (
                     <motion.div
@@ -184,7 +189,7 @@ export default function ManagePage() {
                         </div>
                         <div>
                             <p className="text-2xl font-bold text-slate-900 dark:text-slate-50">{stat.count}</p>
-                            <p className="text-xs text-slate-500">{stat.label} registered</p>
+                            <p className="text-xs text-slate-500">{stat.label}</p>
                         </div>
                     </motion.div>
                 ))}
@@ -195,30 +200,30 @@ export default function ManagePage() {
                 const issues: { type: "error" | "warning"; msg: string; tab?: string }[] = [];
 
                 // 1. Empty entities
-                if (rooms.filter(r => !r.is_archived).length === 0)
-                    issues.push({ type: "error", msg: "No rooms configured. The solver needs at least one physical room.", tab: "rooms" });
-                if (faculty.filter(f => !f.is_archived).length === 0)
-                    issues.push({ type: "error", msg: "No faculty configured. Add faculty profiles before generating.", tab: "faculty" });
+                if (activeRooms.length === 0)
+                    issues.push({ type: "error", msg: "No active rooms configured. The solver needs at least one physical room.", tab: "rooms" });
+                if (activeFaculty.length === 0)
+                    issues.push({ type: "error", msg: "No active faculty configured. Add faculty profiles before generating.", tab: "faculty" });
                 if (workloads.length === 0)
                     issues.push({ type: "error", msg: "No workloads configured. Nothing to schedule.", tab: "workloads" });
 
-                // 2. Orphan workloads (faculty deleted/missing)
-                const facIds = new Set(faculty.map(f => f.id));
+                // 2. Orphan workloads (faculty deleted/archived)
+                const facIds = new Set(activeFaculty.map(f => f.id));
                 const orphans = workloads.filter(w => !facIds.has(w.faculty_id));
                 if (orphans.length > 0)
-                    issues.push({ type: "error", msg: `${orphans.length} workload(s) have no assigned faculty. Re-assign or delete them.`, tab: "workloads" });
+                    issues.push({ type: "error", msg: `${orphans.length} workload(s) have no active assigned faculty. Re-assign or delete them.`, tab: "workloads" });
 
-                // 3. Overloaded faculty
+                // 3. Overloaded active faculty
                 const loadMap: Record<string, number> = {};
                 workloads.forEach(w => { loadMap[w.faculty_id] = (loadMap[w.faculty_id] || 0) + w.weekly_hours; });
-                faculty.forEach(f => {
+                activeFaculty.forEach(f => {
                     const load = loadMap[f.id] || 0;
                     if (load > f.max_load_hrs)
                         issues.push({ type: "warning", msg: `${f.full_name ?? "Faculty"} is overloaded: ${load} hrs assigned vs ${f.max_load_hrs} hrs max.`, tab: "faculty" });
                 });
 
-                // 4. Unresolvable room tags
-                const allTags = new Set(rooms.flatMap(r => r.tags || []));
+                // 4. Unresolvable room tags (active rooms only)
+                const allTags = new Set(activeRooms.flatMap(r => r.tags || []));
                 workloads.filter(w => !w.is_online).forEach(w => {
                     (w.required_tags || []).forEach(tag => {
                         if (!allTags.has(tag))
@@ -344,15 +349,25 @@ export default function ManagePage() {
                                                 <p className="text-xs text-slate-400">{r.type} · Capacity {r.capacity}</p>
                                             </div>
                                             <button
+                                                disabled={restoringId === r.id}
                                                 onClick={async () => {
-                                                    let q = createClient().from("rooms").update({ is_archived: false }).eq("id", r.id);
-                                                    if (institutionId) q = q.eq("institution_id", institutionId);
-                                                    await q;
-                                                    fetchAll();
+                                                    setRestoringId(r.id);
+                                                    try {
+                                                        let q = supabase.from("rooms").update({ is_archived: false }).eq("id", r.id);
+                                                        if (institutionId) q = q.eq("institution_id", institutionId);
+                                                        const { error } = await q;
+                                                        if (error) throw error;
+                                                        toast.success(`Restored room "${r.name}"`);
+                                                        void fetchAll();
+                                                    } catch (err) {
+                                                        toast.error("Failed to restore room: " + (err instanceof Error ? err.message : "Unknown error"));
+                                                    } finally {
+                                                        setRestoringId(null);
+                                                    }
                                                 }}
-                                                className="flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 font-medium px-3 py-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                                                className="flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 font-medium px-3 py-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors disabled:opacity-50"
                                             >
-                                                <RotateCcw className="w-3.5 h-3.5" /> Restore
+                                                {restoringId === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />} Restore
                                             </button>
                                         </div>
                                     ))}
@@ -376,15 +391,25 @@ export default function ManagePage() {
                                                 <p className="text-xs text-slate-400">Max {f.max_load_hrs} hrs/wk</p>
                                             </div>
                                             <button
+                                                disabled={restoringId === f.id}
                                                 onClick={async () => {
-                                                    let q = createClient().from("faculty_settings").update({ is_archived: false }).eq("id", f.id);
-                                                    if (institutionId) q = q.eq("institution_id", institutionId);
-                                                    await q;
-                                                    fetchAll();
+                                                    setRestoringId(f.id);
+                                                    try {
+                                                        let q = supabase.from("faculty_settings").update({ is_archived: false }).eq("id", f.id);
+                                                        if (institutionId) q = q.eq("institution_id", institutionId);
+                                                        const { error } = await q;
+                                                        if (error) throw error;
+                                                        toast.success(`Restored faculty "${f.full_name ?? "member"}"`);
+                                                        void fetchAll();
+                                                    } catch (err) {
+                                                        toast.error("Failed to restore faculty: " + (err instanceof Error ? err.message : "Unknown error"));
+                                                    } finally {
+                                                        setRestoringId(null);
+                                                    }
                                                 }}
-                                                className="flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 font-medium px-3 py-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                                                className="flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 font-medium px-3 py-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors disabled:opacity-50"
                                             >
-                                                <RotateCcw className="w-3.5 h-3.5" /> Restore
+                                                {restoringId === f.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />} Restore
                                             </button>
                                         </div>
                                     ))}

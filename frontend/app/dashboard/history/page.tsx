@@ -17,6 +17,7 @@ interface HistoryRecord {
     status: string;
     is_active?: boolean;
     error_message?: string | null;
+    optimality_score?: number | null;
     matrix_data?: {
         schedule?: unknown[];
         progress_log?: string[];
@@ -33,33 +34,65 @@ export default function HistoryPage() {
     const [selectedTimetableId, setSelectedTimetableId] = useState<string | null>(null);
     const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
     const [pendingClearAll, setPendingClearAll] = useState(false);
-    const [logsRecord, setLogsRecord] = useState<HistoryRecord | null>(null); // record whose logs are shown
+    const [logsRecord, setLogsRecord] = useState<HistoryRecord | null>(null);
+    const [isLoadingLogs, setIsLoadingLogs] = useState(false);
+    const [matrixCache, setMatrixCache] = useState<Record<string, HistoryRecord["matrix_data"]>>({});
 
     const logsEndRef = useRef<HTMLDivElement>(null);
     const router = useRouter();
-    const supabase = createClient();
+    const [supabase] = useState(() => createClient());
 
     const fetchHistory = async () => {
         setIsLoading(true);
         try {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) return;
-            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
+            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).maybeSingle();
             if (!profile?.institution_id) return;
             const { data, error } = await supabase
                 .from("generated_timetables")
-                .select("id, created_at, is_active, status, error_message, matrix_data")
+                .select("id, created_at, is_active, status, error_message, optimality_score:matrix_data->optimality_score")
                 .eq("institution_id", profile.institution_id)
                 .order("created_at", { ascending: false });
             if (error) {
-                toast.error("DB Schema Error: Ensure 'status' column exists via SQL Migration.");
+                toast.error(`Failed to load history: ${error.message}`);
                 throw error;
             }
-            if (data) setHistory(data);
+            if (data) {
+                setHistory(
+                    data.map((r) => ({
+                        id: r.id as string,
+                        created_at: r.created_at as string,
+                        is_active: Boolean(r.is_active),
+                        status: r.status as string,
+                        error_message: (r.error_message as string | null) ?? null,
+                        optimality_score: typeof r.optimality_score === "number" ? r.optimality_score : null,
+                    }))
+                );
+            }
         } catch (err) {
             console.error("History fetch error:", err);
         } finally {
             setIsLoading(false);
+        }
+    };
+
+    const openLogsModal = async (record: HistoryRecord) => {
+        setLogsRecord(record);
+        if (matrixCache[record.id] !== undefined) return;
+        setIsLoadingLogs(true);
+        try {
+            const { data, error } = await supabase
+                .from("generated_timetables")
+                .select("matrix_data")
+                .eq("id", record.id)
+                .maybeSingle();
+            if (error) throw error;
+            setMatrixCache((prev) => ({ ...prev, [record.id]: data?.matrix_data ?? null }));
+        } catch (err) {
+            toast.error("Failed to load logs: " + (err instanceof Error ? err.message : "Unknown error"));
+        } finally {
+            setIsLoadingLogs(false);
         }
     };
 
@@ -70,10 +103,10 @@ export default function HistoryPage() {
 
     // Auto-scroll logs modal to bottom when it opens
     useEffect(() => {
-        if (logsRecord) {
-            setTimeout(() => logsEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
-        }
-    }, [logsRecord]);
+        if (!logsRecord) return;
+        const t = setTimeout(() => logsEndRef.current?.scrollIntoView({ behavior: "smooth" }), 100);
+        return () => clearTimeout(t);
+    }, [logsRecord, matrixCache]);
 
     const confirmDelete = async () => {
         if (!pendingDeleteId) return;
@@ -87,33 +120,41 @@ export default function HistoryPage() {
             toast.success("Record deleted");
         } catch (err: unknown) {
             toast.error("Failed to delete: " + (err instanceof Error ? err.message : "Unknown error"));
+        } finally {
+            setIsDeletingId(null);
         }
-        setIsDeletingId(null);
     };
 
     const confirmClearAll = async () => {
-        setPendingClearAll(false);
         setIsClearingAll(true);
         try {
             const { data: { user } } = await supabase.auth.getUser();
-            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user?.id).single();
+            if (!user) throw new Error("Not authenticated");
+            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).maybeSingle();
             if (!profile?.institution_id) return;
             const { error } = await supabase.from("generated_timetables").delete().eq("institution_id", profile.institution_id);
             if (error) throw error;
             setHistory([]);
+            setMatrixCache({});
+            setPendingClearAll(false);
             toast.success("All history cleared");
         } catch (err: unknown) {
             toast.error("Failed to clear history: " + (err instanceof Error ? err.message : "Unknown error"));
+        } finally {
+            setIsClearingAll(false);
         }
-        setIsClearingAll(false);
     };
 
+    const getResolvedMatrix = (record: HistoryRecord | null) =>
+        record ? (matrixCache[record.id] ?? record.matrix_data ?? null) : null;
+
     const handleDownloadLogs = (record: HistoryRecord) => {
-        const md = Array.isArray(record.matrix_data) ? undefined : record.matrix_data;
+        const raw = getResolvedMatrix(record);
+        const md = Array.isArray(raw) ? undefined : raw;
         const logs: string[] = md?.progress_log || [];
-        const score = md?.optimality_score;
+        const score = record.optimality_score ?? md?.optimality_score;
         const text = [
-            `ShiftSync Solver Log â€” ${format(new Date(record.created_at), "MMMM do, yyyy 'at' h:mm a")}`,
+            `ShiftSync Solver Log — ${format(new Date(record.created_at), "MMMM do, yyyy 'at' h:mm a")}`,
             `Status: ${record.status}`,
             score != null ? `Optimality Score: ${score}/100` : "",
             "",
@@ -126,15 +167,17 @@ export default function HistoryPage() {
         a.href = url;
         a.download = `shiftsync_log_${record.id.slice(0, 8)}.txt`;
         a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 100);
     };
 
     const getLogs = (record: HistoryRecord | null): string[] => {
-        const md = record && !Array.isArray(record.matrix_data) ? record.matrix_data : undefined;
+        const raw = getResolvedMatrix(record);
+        const md = raw && !Array.isArray(raw) ? raw : undefined;
         return md?.progress_log || [];
     };
 
     const getSlotCount = (record: HistoryRecord | null): number => {
-        const raw = record?.matrix_data;
+        const raw = getResolvedMatrix(record);
         if (!raw) return 0;
         const arr = Array.isArray(raw) ? raw : (raw?.schedule ?? Object.values(raw ?? {}));
         return Array.isArray(arr) ? arr.length : 0;
@@ -143,13 +186,12 @@ export default function HistoryPage() {
     const setAsActive = async (recordId: string) => {
         try {
             const { data: { user } } = await supabase.auth.getUser();
-            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user!.id).single();
+            if (!user) throw new Error("Not authenticated");
+            const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).maybeSingle();
             if (!profile?.institution_id) return;
-            // Deactivate all, then activate selected
-            await supabase.from("generated_timetables").update({ is_active: false }).eq("institution_id", profile.institution_id);
-            await supabase.from("generated_timetables").update({ is_active: true }).eq("id", recordId);
+            const { error } = await supabase.rpc("set_active_timetable", { p_timetable_id: recordId });
+            if (error) throw error;
             setHistory(prev => prev.map(r => ({ ...r, is_active: r.id === recordId })));
-            // Bust timetable cache so Master Timetable reloads this version
             sessionStorage.removeItem(`tt_cache_${profile.institution_id}`);
             localStorage.setItem("force_tt_refresh", "1");
             toast.success("Active timetable updated", { description: "Faculty portals and Master Timetable will now show this version." });
@@ -161,7 +203,7 @@ export default function HistoryPage() {
     // Analytics derived from history
     const successRecords = history.filter(r => r.status === "success" || r.status === "success_with_overflow");
     const scores = successRecords
-        .map(r => (r.matrix_data && !Array.isArray(r.matrix_data) ? r.matrix_data.optimality_score : undefined))
+        .map(r => r.optimality_score ?? (r.matrix_data && !Array.isArray(r.matrix_data) ? r.matrix_data.optimality_score : undefined))
         .filter((s): s is number => s != null);
     const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
     const successRate = history.length ? Math.round((successRecords.length / history.length) * 100) : 0;
@@ -242,7 +284,12 @@ export default function HistoryPage() {
 
                     {/* Log lines */}
                     <div className="flex-1 overflow-y-auto p-5 font-mono text-xs space-y-1 custom-scrollbar">
-                        {logsRecord && getLogs(logsRecord).length === 0 ? (
+                        {isLoadingLogs ? (
+                            <div className="flex items-center justify-center h-full text-slate-400 gap-2">
+                                <Loader2 className="w-5 h-5 animate-spin text-violet-500" />
+                                Loading solver logs...
+                            </div>
+                        ) : logsRecord && getLogs(logsRecord).length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-full text-slate-600 gap-3">
                                 <ScrollText className="w-10 h-10 opacity-40" />
                                 <p className="text-sm">No logs stored for this run.</p>
@@ -370,7 +417,7 @@ export default function HistoryPage() {
                         <div className="divide-y divide-slate-100 dark:divide-slate-800">
                             {history.map((record, index) => {
                                 const logs = getLogs(record);
-                                const score = record.matrix_data && !Array.isArray(record.matrix_data) ? record.matrix_data.optimality_score : undefined;
+                                const score = record.optimality_score ?? (record.matrix_data && !Array.isArray(record.matrix_data) ? record.matrix_data.optimality_score : undefined);
                                 return (
                                     <div key={record.id} className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                                         <div className="flex items-start sm:items-center gap-4 w-full">
@@ -447,7 +494,7 @@ export default function HistoryPage() {
                                                 variant="outline"
                                                 size="sm"
                                                 className="text-xs border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-400 hover:border-violet-300 dark:hover:border-violet-700"
-                                                onClick={() => setLogsRecord(record)}
+                                                onClick={() => { void openLogsModal(record); }}
                                             >
                                                 <ScrollText className="w-3.5 h-3.5 mr-1.5" />
                                                 View Logs
