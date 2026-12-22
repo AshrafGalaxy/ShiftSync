@@ -266,3 +266,57 @@ class TestRoomCapacity:
         result = TimetableEngine(payload).generate()
         assert result["status"] == "success_with_overflow"
         assert result["schedule"][0]["needs_room_assignment"] is True
+
+
+class TestSoftObjectives:
+    def test_prefer_afternoon_objective(self):
+        """prefer_period='afternoon' with late_slot_penalty=0 places classes after lunch."""
+        from schemas.api_models import SolverPreferences
+
+        w = _workload(id="W-PM", hours=1, consec=1)
+        f = _faculty(workload=[w], max_load=10)
+        payload = _payload(rooms=[_room()], faculty=[f])
+        payload.college_settings.solver_preferences = SolverPreferences(
+            late_slot_penalty=0,
+            prefer_period="afternoon",
+            period_penalty=10,
+        )
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success"
+        assert result["schedule"][0]["time_slot"] >= 14
+
+    def test_idle_gap_penalty_compacts_day(self):
+        """High idle_gap_penalty eliminates internal gaps on a single day."""
+        from schemas.api_models import SolverPreferences
+
+        w = _workload(id="W-GAP", hours=2, consec=1)
+        f = _faculty(shift=[8, 9, 10, 11], workload=[w], max_load=10)
+        payload = _payload(rooms=[_room()], faculty=[f])
+        payload.college_settings.days_active = ["Mon"]
+        payload.college_settings.time_slots = [8, 9, 10, 11]
+        payload.college_settings.solver_preferences = SolverPreferences(
+            late_slot_penalty=0,
+            idle_gap_penalty=20,
+        )
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success"
+        times = sorted(s["time_slot"] for s in result["schedule"])
+        assert times[1] - times[0] == 1
+
+    def test_balance_daily_load_spreads_across_days(self):
+        """balance_daily_load_penalty spreads 3 classes across 3 distinct days."""
+        from schemas.api_models import SolverPreferences
+
+        w = _workload(id="W-BAL", hours=3, consec=1)
+        f = _faculty(shift=[8, 9, 10, 11], workload=[w], max_load=10)
+        payload = _payload(rooms=[_room()], faculty=[f])
+        payload.college_settings.days_active = ["Mon", "Tue", "Wed"]
+        payload.college_settings.time_slots = [8, 9, 10, 11]
+        payload.college_settings.solver_preferences = SolverPreferences(
+            late_slot_penalty=0,
+            balance_daily_load_penalty=10,
+        )
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success"
+        days_used = {s["day"] for s in result["schedule"]}
+        assert len(days_used) == 3

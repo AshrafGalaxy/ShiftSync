@@ -42,6 +42,7 @@ class TimetableEngine:
 
         # Pre-compute eligible rooms per workload (cache to avoid recomputing in loops)
         self._room_cache: Dict[str, List[str]] = {}
+        self._faculty_slot_vars: Dict[tuple, List] = {}
 
         self._log_init()
 
@@ -246,17 +247,80 @@ class TimetableEngine:
                 except ValueError:
                     pass
 
+        self._faculty_slot_vars = faculty_slot_vars
         self._log("  All hard constraints applied.")
 
     def _apply_objective(self):
         self._log("\n[STEP 3/4] Building soft objective...")
+        prefs = self.data.college_settings.solver_preferences
+        lunch_map = self.data.college_settings.lunch_slot
         late_slots = set(self.slots[len(self.slots) * 3 // 4:])
+        mid_slot = self.slots[len(self.slots) // 2] if self.slots else 12
         penalties = []
+
         for (f_id, w_id, r, d, s), var in self.variables.items():
             if r == GHOST_ROOM_ID:
-                penalties.append(var * 100)
-            elif s in late_slots:
-                penalties.append(var * 2)
+                if prefs.ghost_room_penalty > 0:
+                    penalties.append(var * prefs.ghost_room_penalty)
+                continue
+            if prefs.late_slot_penalty > 0 and s in late_slots:
+                penalties.append(var * prefs.late_slot_penalty)
+            if prefs.prefer_period and prefs.period_penalty > 0:
+                cutoff = lunch_map.get(d, mid_slot)
+                if prefs.prefer_period == "morning" and s >= cutoff:
+                    penalties.append(var * prefs.period_penalty)
+                elif prefs.prefer_period == "afternoon" and s < cutoff:
+                    penalties.append(var * prefs.period_penalty)
+
+        # Optional linear idle-gap compactness penalty per faculty per day
+        if prefs.idle_gap_penalty > 0:
+            for f in self.data.faculty:
+                for d in self.days:
+                    daily_lunch = lunch_map.get(d)
+                    active_slots = [s for s in self.slots if s != daily_lunch]
+                    n = len(active_slots)
+                    if n < 3:
+                        continue
+                    busy = []
+                    for s in active_slots:
+                        svars = self._faculty_slot_vars.get((f.id, d, s), [])
+                        b = self.model.NewBoolVar(f"busy_{f.id}_{d}_{s}")
+                        if svars:
+                            self.model.Add(b == sum(svars))
+                        else:
+                            self.model.Add(b == 0)
+                        busy.append(b)
+                    # prefix_any[i]: any class at or before index i
+                    prefix_any = [self.model.NewBoolVar(f"pre_{f.id}_{d}_{i}") for i in range(n)]
+                    self.model.Add(prefix_any[0] == busy[0])
+                    for i in range(1, n):
+                        self.model.AddMaxEquality(prefix_any[i], [prefix_any[i - 1], busy[i]])
+                    # suffix_any[i]: any class at or after index i
+                    suffix_any = [self.model.NewBoolVar(f"suf_{f.id}_{d}_{i}") for i in range(n)]
+                    self.model.Add(suffix_any[n - 1] == busy[n - 1])
+                    for i in range(n - 2, -1, -1):
+                        self.model.AddMaxEquality(suffix_any[i], [suffix_any[i + 1], busy[i]])
+                    for i in range(1, n - 1):
+                        gap = self.model.NewBoolVar(f"gap_{f.id}_{d}_{i}")
+                        self.model.Add(gap >= prefix_any[i - 1] + suffix_any[i + 1] - busy[i] - 1)
+                        penalties.append(gap * prefs.idle_gap_penalty)
+
+        # Optional daily load-balance penalty (minimize peak teaching hours/day per faculty)
+        if prefs.balance_daily_load_penalty > 0 and self.days:
+            max_possible_day = len(self.slots)
+            for f in self.data.faculty:
+                if not f.workload:
+                    continue
+                peak = self.model.NewIntVar(0, max_possible_day, f"peak_{f.id}")
+                for d in self.days:
+                    dvars = [
+                        v for s in self.slots
+                        for v in self._faculty_slot_vars.get((f.id, d, s), [])
+                    ]
+                    if dvars:
+                        self.model.Add(peak >= sum(dvars))
+                penalties.append(peak * prefs.balance_daily_load_penalty)
+
         if penalties:
             self.model.Minimize(sum(penalties))
         self._log(f"  {len(penalties)} soft penalty terms.")

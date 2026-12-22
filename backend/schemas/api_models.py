@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, field_validator
-from typing import List, Optional, Union, Dict, Any
+from typing import List, Optional, Union, Dict, Any, Literal
 
 # --- Shared Enumerations / Logic ---
 
@@ -18,6 +18,15 @@ class CustomRule(BaseModel):
     action_type: str = Field(..., description="e.g. 'RESTRICT_TIME', 'FORCE_ROOM'")
     action_value: Any = Field(..., description="e.g. ['08:00', '09:00'] for morning only restrictions")
 
+class SolverPreferences(BaseModel):
+    ghost_room_penalty: int = Field(100, ge=0)
+    late_slot_penalty: int = Field(2, ge=0)
+    idle_gap_penalty: int = Field(0, ge=0)
+    prefer_period: Optional[Literal["morning", "afternoon"]] = None
+    period_penalty: int = Field(2, ge=0)
+    balance_daily_load_penalty: int = Field(0, ge=0)
+
+
 # --- College Global Settings ---
 
 class CollegeSettings(BaseModel):
@@ -29,6 +38,7 @@ class CollegeSettings(BaseModel):
         default_factory=dict,
         description="Optional map of target group name to student count for room capacity checks.",
     )
+    solver_preferences: SolverPreferences = Field(default_factory=SolverPreferences)
 
 # --- Specialized Infrastructure Setup ---
 
