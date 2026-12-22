@@ -14,27 +14,29 @@ import { Loader2, Building, Archive, RotateCcw, Trash2 } from "lucide-react";
 
 interface RoomGridProps {
     data: Room[];
+    institutionId: string | null;
     onDataChange: () => void;
 }
 
-export default function RoomGrid({ data, onDataChange }: RoomGridProps) {
+export default function RoomGrid({ data, institutionId, onDataChange }: RoomGridProps) {
     const [editingRoom, setEditingRoom] = useState<Room | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [archivingId, setArchivingId] = useState<string | null>(null);
     const supabase = createClient();
 
     const handleDelete = async (id: string) => {
-        const { error } = await supabase.from("rooms").delete().eq("id", id);
+        let q = supabase.from("rooms").delete().eq("id", id);
+        if (institutionId) q = q.eq("institution_id", institutionId);
+        const { error } = await q;
         if (error) { toast.error("Delete failed", { description: error.message }); return; }
         onDataChange();
     };
 
     const handleArchive = async (id: string, currentState: boolean) => {
         setArchivingId(id);
-        const { error } = await supabase
-            .from("rooms")
-            .update({ is_archived: !currentState })
-            .eq("id", id);
+        let q = supabase.from("rooms").update({ is_archived: !currentState }).eq("id", id);
+        if (institutionId) q = q.eq("institution_id", institutionId);
+        const { error } = await q;
         if (error) { toast.error("Archive failed", { description: error.message }); }
         setArchivingId(null);
         onDataChange();
@@ -48,7 +50,7 @@ export default function RoomGrid({ data, onDataChange }: RoomGridProps) {
         if (!editingRoom) return;
         setIsSaving(true);
         try {
-            const { error } = await supabase
+            let q = supabase
                 .from("rooms")
                 .update({
                     name: editingRoom.name,
@@ -57,6 +59,8 @@ export default function RoomGrid({ data, onDataChange }: RoomGridProps) {
                     tags: editingRoom.tags,
                 })
                 .eq("id", editingRoom.id);
+            if (institutionId) q = q.eq("institution_id", institutionId);
+            const { error } = await q;
             if (error) throw error;
             setEditingRoom(null);
             onDataChange();

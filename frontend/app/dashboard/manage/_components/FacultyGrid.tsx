@@ -14,12 +14,13 @@ import { Loader2, Users, AlertTriangle, Archive, RotateCcw, Trash2 } from "lucid
 
 interface FacultyGridProps {
     data: Faculty[];
+    institutionId: string | null;
     onDataChange: () => void;
     workloads?: { faculty_id: string; weekly_hours: number }[];
     assignedLoadMap?: Record<string, number>;
 }
 
-export default function FacultyGrid({ data, onDataChange, workloads = [], assignedLoadMap }: FacultyGridProps) {
+export default function FacultyGrid({ data, institutionId, onDataChange, workloads = [], assignedLoadMap }: FacultyGridProps) {
     const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [archivingId, setArchivingId] = useState<string | null>(null);
@@ -30,17 +31,18 @@ export default function FacultyGrid({ data, onDataChange, workloads = [], assign
     workloads.forEach(w => { assignedMap[w.faculty_id] = (assignedMap[w.faculty_id] || 0) + w.weekly_hours; });
 
     const handleDelete = async (id: string) => {
-        const { error } = await supabase.from("faculty_settings").delete().eq("id", id);
+        let q = supabase.from("faculty_settings").delete().eq("id", id);
+        if (institutionId) q = q.eq("institution_id", institutionId);
+        const { error } = await q;
         if (error) { toast.error("Delete failed", { description: error.message }); return; }
         onDataChange();
     };
 
     const handleArchive = async (id: string, currentState: boolean) => {
         setArchivingId(id);
-        const { error } = await supabase
-            .from("faculty_settings")
-            .update({ is_archived: !currentState })
-            .eq("id", id);
+        let q = supabase.from("faculty_settings").update({ is_archived: !currentState }).eq("id", id);
+        if (institutionId) q = q.eq("institution_id", institutionId);
+        const { error } = await q;
         if (error) { toast.error("Archive failed", { description: error.message }); }
         setArchivingId(null);
         onDataChange();
@@ -54,7 +56,7 @@ export default function FacultyGrid({ data, onDataChange, workloads = [], assign
         if (!editingFaculty) return;
         setIsSaving(true);
         try {
-            const { error } = await supabase
+            let q = supabase
                 .from("faculty_settings")
                 .update({
                     max_load_hrs: Number(editingFaculty.max_load_hrs),
@@ -63,6 +65,8 @@ export default function FacultyGrid({ data, onDataChange, workloads = [], assign
                     class_teacher_for: editingFaculty.class_teacher_for || null,
                 })
                 .eq("id", editingFaculty.id);
+            if (institutionId) q = q.eq("institution_id", institutionId);
+            const { error } = await q;
 
             if (error) throw error;
             setEditingFaculty(null);

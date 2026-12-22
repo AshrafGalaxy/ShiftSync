@@ -14,10 +14,11 @@ import { Loader2, BookOpen, Wifi, Filter } from "lucide-react";
 
 interface WorkloadGridProps {
     data: Workload[];
+    institutionId: string | null;
     onDataChange: () => void;
 }
 
-export default function WorkloadGrid({ data, onDataChange }: WorkloadGridProps) {
+export default function WorkloadGrid({ data, institutionId, onDataChange }: WorkloadGridProps) {
     const [editingWorkload, setEditingWorkload] = useState<Workload | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [typeFilter, setTypeFilter] = useState<string>("All");
@@ -29,7 +30,9 @@ export default function WorkloadGrid({ data, onDataChange }: WorkloadGridProps) 
     );
 
     const handleDelete = async (id: string) => {
-        const { error } = await supabase.from("workloads").delete().eq("id", id);
+        let q = supabase.from("workloads").delete().eq("id", id);
+        if (institutionId) q = q.eq("institution_id", institutionId);
+        const { error } = await q;
         if (error) { toast.error("Delete failed", { description: error.message }); return; }
         onDataChange();
     };
@@ -42,7 +45,7 @@ export default function WorkloadGrid({ data, onDataChange }: WorkloadGridProps) 
         if (!editingWorkload) return;
         setIsSaving(true);
         try {
-            const { error } = await supabase
+            let q = supabase
                 .from("workloads")
                 .update({
                     subject_code: editingWorkload.subject_code,
@@ -54,6 +57,8 @@ export default function WorkloadGrid({ data, onDataChange }: WorkloadGridProps) 
                     is_online: editingWorkload.is_online,
                 })
                 .eq("id", editingWorkload.id);
+            if (institutionId) q = q.eq("institution_id", institutionId);
+            const { error } = await q;
 
             if (error) throw error;
             setEditingWorkload(null);

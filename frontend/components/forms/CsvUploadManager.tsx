@@ -23,7 +23,7 @@ type ColDef = {
 const SCHEMA: Record<"rooms" | "faculty" | "workloads", ColDef[]> = {
   rooms: [
     { key: "room_id",  label: "room_id",  type: "string",  required: true,  hint: "e.g. D201" },
-    { key: "type",     label: "type",     type: "enum",    required: true,  hint: "theory | lab", options: ["theory", "lab"] },
+    { key: "type",     label: "type",     type: "enum",    required: true,  hint: "theory | lab | seminar", options: ["theory", "lab", "seminar", "practical"] },
     { key: "capacity", label: "capacity", type: "integer", required: true,  hint: "e.g. 60" },
     { key: "tags",     label: "tags",     type: "semisep", required: false, hint: "Projector;Lab (use ; as separator)" },
   ],
@@ -45,6 +45,7 @@ const SCHEMA: Record<"rooms" | "faculty" | "workloads", ColDef[]> = {
     { key: "consecutive_hours", label: "consecutive_hours", type: "integer", required: false, hint: "Must divide weekly_hours evenly" },
     { key: "is_online",         label: "is_online",         type: "boolean", required: false, hint: "true or false" },
     { key: "required_room_tags",label: "required_room_tags",type: "semisep", required: false, hint: "Linux_Lab;Projector (use ;)" },
+    { key: "min_room_capacity", label: "min_room_capacity", type: "integer", required: false, hint: "Optional min seats (e.g. 60)" },
   ],
 };
 
@@ -68,17 +69,76 @@ const MOCK_DATA: Record<"rooms" | "faculty" | "workloads", Record<string, string
 };
 
 // ─── Row validator ────────────────────────────────────────────────────────────
-function validateRow(row: Record<string, string>, schema: ColDef[]): Record<string, string> {
+function parseStrictPositiveInt(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const n = Number.parseInt(trimmed, 10);
+  return n > 0 ? n : null;
+}
+
+function validateRow(
+  row: Record<string, string>,
+  schema: ColDef[],
+  uploadType: "rooms" | "faculty" | "workloads",
+  seenFacultyIds?: Set<string>
+): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const col of schema) {
     const val = (row[col.key] ?? "").trim();
     if (col.required && !val) { errors[col.key] = "Required"; continue; }
     if (!val) continue;
-    if (col.type === "integer" && isNaN(parseInt(val))) errors[col.key] = "Must be a number";
+    if (col.type === "integer") {
+      if (!/^-?\d+$/.test(val)) {
+        errors[col.key] = "Must be an integer";
+      } else {
+        const n = Number.parseInt(val, 10);
+        if (["capacity", "max_load_hrs", "max_continuous_hrs", "weekly_hours", "consecutive_hours", "min_room_capacity"].includes(col.key) && n <= 0) {
+          errors[col.key] = "Must be > 0";
+        }
+        if ((col.key === "shift_start" || col.key === "shift_end") && (n < 0 || n > 23)) {
+          errors[col.key] = "Must be 0–23";
+        }
+      }
+    }
     if (col.type === "boolean" && !["true", "false"].includes(val.toLowerCase())) errors[col.key] = "Must be true or false";
     if (col.type === "enum" && col.options && !col.options.map(o => o.toLowerCase()).includes(val.toLowerCase()))
       errors[col.key] = `Must be: ${col.options.join(" | ")}`;
   }
+
+  if (uploadType === "faculty") {
+    const fid = (row.faculty_id ?? "").trim();
+    if (fid && seenFacultyIds) {
+      if (seenFacultyIds.has(fid)) {
+        errors.faculty_id = "Duplicate faculty_id in CSV";
+      } else {
+        seenFacultyIds.add(fid);
+      }
+    }
+    const startRaw = (row.shift_start ?? "").trim();
+    const endRaw = (row.shift_end ?? "").trim();
+    if (startRaw && endRaw && !errors.shift_start && !errors.shift_end) {
+      const start = Number.parseInt(startRaw, 10);
+      const end = Number.parseInt(endRaw, 10);
+      if (start >= end) {
+        errors.shift_end = "Must be > shift_start";
+      }
+    }
+  }
+
+  if (uploadType === "workloads") {
+    const weeklyRaw = (row.weekly_hours ?? "").trim();
+    const consecRaw = (row.consecutive_hours ?? "").trim();
+    if (weeklyRaw && consecRaw && !errors.weekly_hours && !errors.consecutive_hours) {
+      const weekly = Number.parseInt(weeklyRaw, 10);
+      const consec = Number.parseInt(consecRaw, 10);
+      if (consec > weekly) {
+        errors.consecutive_hours = "Must be <= weekly_hours";
+      } else if (consec > 0 && weekly % consec !== 0) {
+        errors.consecutive_hours = "Must divide weekly_hours evenly";
+      }
+    }
+  }
+
   return errors;
 }
 
@@ -103,6 +163,7 @@ function normaliseWorkloadType(raw: string): string {
 function normaliseRoomType(raw: string): string {
   const v = raw.trim().toLowerCase();
   if (v === "practical" || v === "lab") return "lab";
+  if (v === "seminar") return "seminar";
   return "theory";
 }
 
@@ -233,6 +294,7 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
   const [stage, setStage]           = useState<Stage>("idle");
   const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
   const [rowErrors, setRowErrors]   = useState<Record<string, string>[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
   const supabase = createClient();
 
   const schema = SCHEMA[uploadType];
@@ -262,23 +324,44 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
   };
 
   // Step 1: parse file → validate → show preview
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = "";
-
+  const parseCsvFile = (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".csv") && file.type && !file.type.includes("csv") && !file.type.includes("text")) {
+      toast.error("Please select a .csv file.");
+      return;
+    }
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
         const rows = results.data as Record<string, string>[];
-        const errors = rows.map(row => validateRow(row, schema));
+        if (!rows.length) {
+          toast.error("CSV file is empty.");
+          return;
+        }
+        const seenFacultyIds = uploadType === "faculty" ? new Set<string>() : undefined;
+        const errors = rows.map(row => validateRow(row, schema, uploadType, seenFacultyIds));
         setParsedRows(rows);
         setRowErrors(errors);
         setStage("previewing");
       },
       error: (err) => toast.error("CSV parse error", { description: err.message }),
     });
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    parseCsvFile(file);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    parseCsvFile(file);
   };
 
   // Step 2: confirm → insert to Supabase
@@ -306,36 +389,63 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
     const instId = profile.institution_id;
 
     if (uploadType === "rooms") {
-      const payloads = data.filter(r => r.room_id?.trim()).map(row => ({
-        institution_id: instId,
-        name:      String(row.room_id).trim(),
-        // Normalise room type: practical → lab (solver uses lowercase 'theory'/'lab')
-        type:      normaliseRoomType(row.type || "theory"),
-        capacity:  parseInt(row.capacity) || 30,
-        tags:      row.tags ? String(row.tags).split(";").map(t => t.trim()).filter(Boolean) : [],
-        is_archived: false,
-      }));
+      const payloads = data.filter(r => r.room_id?.trim()).map(row => {
+        const cap = parseStrictPositiveInt(row.capacity ?? "");
+        if (!cap) throw new Error(`Invalid capacity for room "${row.room_id}".`);
+        return {
+          institution_id: instId,
+          name:      String(row.room_id).trim(),
+          type:      normaliseRoomType(row.type || "theory"),
+          capacity:  cap,
+          tags:      row.tags ? String(row.tags).split(";").map(t => t.trim()).filter(Boolean) : [],
+          is_archived: false,
+        };
+      });
       if (!payloads.length) throw new Error("No valid room rows found.");
       const { error } = await supabase.from("rooms").insert(payloads);
       if (error) throw new Error(error.message);
-      toast.success(`✅ Imported ${payloads.length} rooms`);
+      toast.success(`Imported ${payloads.length} rooms`);
     }
 
     if (uploadType === "faculty") {
+      const { data: existingFac, error: exErr } = await supabase
+        .from("faculty_settings")
+        .select("faculty_csv_id")
+        .eq("institution_id", instId)
+        .eq("is_archived", false);
+      if (exErr) throw new Error(exErr.message);
+      const existingCsvIds = new Set(
+        (existingFac ?? []).map((f) => f.faculty_csv_id).filter(Boolean) as string[]
+      );
+
+      const seenInBatch = new Set<string>();
       const payloads = data.filter(r => r.faculty_id?.trim()).map(row => {
-        const start = parseInt(row.shift_start) || 8;
-        const end   = parseInt(row.shift_end)   || 16;
+        const csvId = String(row.faculty_id).trim();
+        if (seenInBatch.has(csvId)) throw new Error(`Duplicate faculty_id "${csvId}" in CSV.`);
+        if (existingCsvIds.has(csvId)) throw new Error(`faculty_id "${csvId}" already exists in active faculty.`);
+        seenInBatch.add(csvId);
+
+        const start = row.shift_start?.trim() ? Number.parseInt(row.shift_start.trim(), 10) : 8;
+        const end = row.shift_end?.trim() ? Number.parseInt(row.shift_end.trim(), 10) : 16;
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > 23 || start >= end) {
+          throw new Error(`Invalid shift hours (${start}–${end}) for faculty "${csvId}".`);
+        }
+
+        const maxLoad = parseStrictPositiveInt(row.max_load_hrs ?? "");
+        if (!maxLoad) throw new Error(`Invalid max_load_hrs for faculty "${csvId}".`);
+
+        const maxCont = row.max_continuous_hrs?.trim() ? parseStrictPositiveInt(row.max_continuous_hrs) : 3;
+        if (!maxCont) throw new Error(`Invalid max_continuous_hrs for faculty "${csvId}".`);
+
         const shift: number[] = [];
         for (let i = start; i <= end; i++) shift.push(i);
         return {
           institution_id:    instId,
-          // CSV faculty are NOT registered auth users — profile_id MUST be null.
-          // Setting profile_id = user.id (admin) caused unique constraint violations.
           profile_id:        null,
           name:              String(row.name || row.faculty_id).trim(),
-          faculty_csv_id:    String(row.faculty_id).trim(),
-          max_load_hrs:      parseInt(row.max_load_hrs) || 16,
-          max_continuous_hrs:parseInt(row.max_continuous_hrs) || 3,
+          faculty_csv_id:    csvId,
+          max_load_hrs:      maxLoad,
+          max_continuous_hrs:maxCont,
           shift_hours:       shift,
           class_teacher_for: row.class_teacher_for?.trim() || null,
           blocked_slots:     [],
@@ -345,16 +455,17 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
       if (!payloads.length) throw new Error("No valid faculty rows found.");
       const { error } = await supabase.from("faculty_settings").insert(payloads);
       if (error) throw new Error(error.message);
-      toast.success(`✅ Imported ${payloads.length} faculty members`);
+      toast.success(`Imported ${payloads.length} faculty members`);
     }
 
     if (uploadType === "workloads") {
       const { data: fData, error: fErr } = await supabase
         .from("faculty_settings")
         .select("id, faculty_csv_id, blocked_slots")
-        .eq("institution_id", instId);
+        .eq("institution_id", instId)
+        .eq("is_archived", false);
       if (fErr || !fData?.length)
-        throw new Error("No faculty found. Upload Faculty CSV first.");
+        throw new Error("No active faculty found. Upload Faculty CSV first.");
 
       const facultyMap: Record<string, string> = {};
       fData.forEach(f => {
@@ -370,26 +481,38 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
           if (!facultyMap[id]) { skipped.push(id); return false; }
           return true;
         })
-        .map(row => ({
-          institution_id:    instId,
-          faculty_id:        facultyMap[row.faculty_id.trim()],
-          subject_code:      String(row.subject_code || "").trim(),
-          // Normalise type: practical/Practical/lab/LAB → 'Lab', theory → 'Theory', tutorial → 'Tutorial'
-          type:              normaliseWorkloadType(row.event_type || "Theory"),
-          target_groups:     row.target_groups ? String(row.target_groups).split(";").map(t => t.trim()).filter(Boolean) : [],
-          weekly_hours:      parseInt(row.weekly_hours) || 1,
-          consecutive_hours: parseInt(row.consecutive_hours) || 1,
-          is_online:         String(row.is_online).toLowerCase() === "true",
-          required_tags:     row.required_room_tags ? String(row.required_room_tags).split(";").map(t => t.trim()).filter(Boolean) : [],
-        }));
+        .map(row => {
+          const weekly = parseStrictPositiveInt(row.weekly_hours ?? "");
+          if (!weekly) throw new Error(`Invalid weekly_hours for "${row.subject_code}".`);
+          const consec = row.consecutive_hours?.trim() ? parseStrictPositiveInt(row.consecutive_hours) : 1;
+          if (!consec || consec > weekly || weekly % consec !== 0) {
+            throw new Error(`Invalid consecutive_hours (${consec}) for "${row.subject_code}" (${weekly} weekly).`);
+          }
+          const minCap = row.min_room_capacity?.trim() ? parseStrictPositiveInt(row.min_room_capacity) : null;
+          if (row.min_room_capacity?.trim() && !minCap) {
+            throw new Error(`Invalid min_room_capacity for "${row.subject_code}".`);
+          }
+          return {
+            institution_id:    instId,
+            faculty_id:        facultyMap[row.faculty_id.trim()],
+            subject_code:      String(row.subject_code || "").trim(),
+            type:              normaliseWorkloadType(row.event_type || "Theory"),
+            target_groups:     row.target_groups ? String(row.target_groups).split(";").map(t => t.trim()).filter(Boolean) : [],
+            weekly_hours:      weekly,
+            consecutive_hours: consec,
+            is_online:         String(row.is_online).toLowerCase() === "true",
+            required_tags:     row.required_room_tags ? String(row.required_room_tags).split(";").map(t => t.trim()).filter(Boolean) : [],
+            min_room_capacity: minCap,
+          };
+        });
 
       if (!payloads.length)
-        throw new Error(skipped.length ? `No matching faculty IDs: ${skipped.join(", ")}. Upload Faculty CSV first.` : "No valid workload rows.");
+        throw new Error(skipped.length ? `No matching active faculty IDs: ${skipped.join(", ")}. Upload Faculty CSV first.` : "No valid workload rows.");
       const { error } = await supabase.from("workloads").insert(payloads);
       if (error) throw new Error(error.message);
       skipped.length
         ? toast.warning(`Imported ${payloads.length} workloads. Skipped: ${skipped.join(", ")}`)
-        : toast.success(`✅ Imported ${payloads.length} workloads`);
+        : toast.success(`Imported ${payloads.length} workloads`);
     }
   };
 
@@ -447,7 +570,16 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
 
       {/* Upload zone / action area */}
       {stage === "idle" && (
-        <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-6 text-center hover:border-blue-400 dark:hover:border-blue-500 transition-colors">
+        <div
+          onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(true); }}
+          onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragging(false); }}
+          onDrop={handleDrop}
+          className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
+            isDragging
+              ? "border-blue-500 bg-blue-50/50 dark:bg-blue-900/20"
+              : "border-slate-300 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500"
+          }`}
+        >
           <input type="file" accept=".csv" className="hidden" id="csv-upload" onChange={handleFileSelect} />
           <label htmlFor="csv-upload" className="cursor-pointer flex flex-col items-center gap-2.5">
             <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">

@@ -13,6 +13,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/utils/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -152,20 +153,29 @@ function AdminFacultyDirectory() {
             if (!profile?.institution_id) return;
 
             // Fetch all faculty for this institution using institution_id directly
-            const { data: allFacData } = await supabase
-                .from("faculty_settings")
-                .select("id, name, profile_id, shift_hours, max_load_hrs, class_teacher_for, profiles(id, full_name, role)")
-                .eq("institution_id", profile.institution_id)
-                .eq("is_archived", false);
+            // Colleague names come from get_institution_colleagues() because profiles_self blocks cross-user reads
+            const [allFacRes, colleaguesRes, workloadRes] = await Promise.all([
+                supabase
+                    .from("faculty_settings")
+                    .select("id, name, profile_id, shift_hours, max_load_hrs, class_teacher_for")
+                    .eq("institution_id", profile.institution_id)
+                    .eq("is_archived", false),
+                supabase.rpc("get_institution_colleagues"),
+                supabase
+                    .from("workloads")
+                    .select("faculty_id")
+                    .eq("institution_id", profile.institution_id),
+            ]);
 
-            const { data: workloadData } = await supabase.from("workloads").select("faculty_id");
+            const colleagueMap = new Map<string, { id: string; full_name: string | null; role: string }>();
+            const colleagueRows = (colleaguesRes.data ?? []) as Array<{ id: string; full_name: string | null; role: string }>;
+            colleagueRows.forEach((c) => colleagueMap.set(c.id, c));
 
             const wMap: Record<string, number> = {};
-            (workloadData ?? []).forEach((w: { faculty_id: string }) => { wMap[w.faculty_id] = (wMap[w.faculty_id] || 0) + 1; });
+            (workloadRes.data ?? []).forEach((w: { faculty_id: string }) => { wMap[w.faculty_id] = (wMap[w.faculty_id] || 0) + 1; });
 
-            const enriched: FacultyRecord[] = (allFacData ?? []).map((f) => {
-                const rawProf = Array.isArray(f.profiles) ? f.profiles[0] : f.profiles;
-                const prof = rawProf as { role?: string | null; full_name?: string | null; id?: string | null } | null | undefined;
+            const enriched: FacultyRecord[] = (allFacRes.data ?? []).map((f) => {
+                const prof = f.profile_id ? colleagueMap.get(f.profile_id) : undefined;
                 return {
                     ...f,
                     profiles: {
@@ -201,10 +211,15 @@ function AdminFacultyDirectory() {
     }, [supabase]);
 
     const loadGeneration = async (genId: string) => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data: prof } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
+        if (!prof?.institution_id) return;
         const { data } = await supabase
             .from("generated_timetables")
             .select("matrix_data")
             .eq("id", genId)
+            .eq("institution_id", prof.institution_id)
             .single();
         setAllSlots(extractSlots(data?.matrix_data));
     };
@@ -423,7 +438,7 @@ function AdminFacultyDirectory() {
                                                                 {s ? (
                                                                     <div className={`h-full rounded-lg p-1.5 flex flex-col justify-between ${
                                                                         s.is_online ? "bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800"
-                                                                        : s.type === "Practical" ? "bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800"
+                                                                        : s.type === "Lab" || s.type === "Practical" ? "bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800"
                                                                         : "bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800"
                                                                     }`}>
                                                                         <p className="font-bold text-[10px] text-slate-800 dark:text-slate-100 truncate leading-tight">{s.subject}</p>
@@ -511,6 +526,7 @@ function FacultyPersonalPortal({
                     .from("faculty_settings")
                     .select("id, shift_hours, max_load_hrs")
                     .eq("id", overrideAsId)
+                    .eq("institution_id", prof.institution_id)
                     .single();
                 fac = facById ?? null;
             } else {
@@ -518,37 +534,61 @@ function FacultyPersonalPortal({
                     .from("faculty_settings")
                     .select("id, shift_hours, max_load_hrs")
                     .eq("profile_id", profile.id)
+                    .eq("institution_id", prof.institution_id)
+                    .eq("is_archived", false)
                     .maybeSingle();
                 fac = facByProfile ?? null;
             }
             setFacultySetting(fac ?? null);
 
-            // Fetch all generation versions
-            const { data: gens } = await supabase
-                .from("generated_timetables")
-                .select("id, created_at, status, is_active")
-                .eq("institution_id", prof.institution_id)
-                .in("status", ["success", "success_with_overflow"])
-                .order("created_at", { ascending: false })
-                .limit(10);
-            setGenerations(gens ?? []);
+            // Fetch all generation versions + colleague directory (safe RPC for names)
+            const [gensRes, colleaguesRes] = await Promise.all([
+                supabase
+                    .from("generated_timetables")
+                    .select("id, created_at, status, is_active")
+                    .eq("institution_id", prof.institution_id)
+                    .in("status", ["success", "success_with_overflow"])
+                    .order("created_at", { ascending: false })
+                    .limit(10),
+                supabase.rpc("get_institution_colleagues"),
+            ]);
+            const gens = gensRes.data ?? [];
+            setGenerations(gens);
 
-            const activeGen = (gens ?? []).find((g: { is_active?: boolean; id: string }) => g.is_active) ?? (gens ?? [])[0];
+            const colleagueMap = new Map<string, { id: string; full_name: string | null; role: string }>();
+            ((colleaguesRes.data ?? []) as Array<{ id: string; full_name: string | null; role: string }>).forEach((c) => {
+                colleagueMap.set(c.id, c);
+            });
+
+            const activeGen = gens.find((g: { is_active?: boolean; id: string }) => g.is_active) ?? gens[0];
             if (activeGen && fac?.id) {
                 setSelectedGenId(activeGen.id);
-                // Pass faculty name for fallback matching (solver uses shortcode, not UUID)
-                const displayName = overrideName ?? undefined;
-                await loadSlots(activeGen.id, fac.id, displayName);
+                const displayName = overrideName ?? profile.full_name ?? undefined;
+                await loadSlots(activeGen.id, fac.id, displayName, prof.institution_id);
             }
 
-            // Inbound substitute requests
+            // Inbound substitute requests (scoped to institution + current user)
             const { data: inbound } = await supabase
                 .from("substitute_requests")
-                .select("id, subject_code, room, day, time_slot, status, created_at, requester:profiles!substitute_requests_requester_id_fkey(full_name)")
+                .select("id, requester_id, subject_code, room, day, time_slot, status, created_at")
+                .eq("institution_id", prof.institution_id)
                 .eq("substitute_id", profile.id)
                 .eq("status", "pending")
                 .order("created_at", { ascending: false });
-            setInboundRequests((inbound ?? []) as unknown as SubRequest[]);
+            setInboundRequests(
+                (inbound ?? []).map((row) => ({
+                    id: row.id,
+                    subject_code: row.subject_code,
+                    room: row.room,
+                    day: row.day,
+                    time_slot: Number(row.time_slot),
+                    status: row.status,
+                    created_at: row.created_at,
+                    requester: {
+                        full_name: colleagueMap.get(row.requester_id)?.full_name ?? "A colleague",
+                    },
+                }))
+            );
 
             // Notifications
             const { data: notifs } = await supabase.from("notifications").select("*").eq("recipient_id", profile.id).order("created_at", { ascending: false }).limit(10);
@@ -556,10 +596,13 @@ function FacultyPersonalPortal({
         } finally {
             setIsLoading(false);
         }
-    }, [supabase, profile.id]);
+    }, [supabase, profile.id, profile.full_name, overrideAsId, overrideName]);
 
-    const loadSlots = async (genId: string, facId: string, facName?: string) => {
-        const { data } = await supabase.from("generated_timetables").select("matrix_data").eq("id", genId).single();
+    const loadSlots = async (genId: string, facId: string, facName?: string, instId?: string) => {
+        const scopedInstId = instId ?? institutionId;
+        let query = supabase.from("generated_timetables").select("matrix_data").eq("id", genId);
+        if (scopedInstId) query = query.eq("institution_id", scopedInstId);
+        const { data } = await query.single();
         const allExtracted = extractSlots(data?.matrix_data);
 
         // The solver stores faculty_id as the payload shortcode (e.g. "F001"),
@@ -576,7 +619,7 @@ function FacultyPersonalPortal({
 
     const handleGenChange = async (genId: string) => {
         setSelectedGenId(genId);
-        if (facultySetting?.id) await loadSlots(genId, facultySetting.id, overrideName);
+        if (facultySetting?.id) await loadSlots(genId, facultySetting.id, overrideName ?? profile.full_name);
     };
 
     useEffect(() => {
@@ -598,43 +641,102 @@ function FacultyPersonalPortal({
         if (!selectedSlot || !institutionId) return;
         setIsSearchingSub(true);
         try {
-            // Fetch all non-archived faculty in the SAME institution, excluding self
-            const { data: allFac } = await supabase
-                .from("faculty_settings")
-                .select("id, name, shift_hours, max_load_hrs, profiles(id, full_name, email)")
-                .eq("institution_id", institutionId)
-                .eq("is_archived", false)
-                .neq("id", facultySetting?.id ?? "");
+            const targetHour = Number(selectedSlot.time_slot);
+            const targetDay = selectedSlot.day;
+
+            // Fetch active faculty, colleague names (safe RPC), and active timetable in parallel
+            const [allFacRes, colleaguesRes, activeTTRes] = await Promise.all([
+                supabase
+                    .from("faculty_settings")
+                    .select("id, name, profile_id, shift_hours, max_load_hrs, blocked_slots")
+                    .eq("institution_id", institutionId)
+                    .eq("is_archived", false)
+                    .neq("id", facultySetting?.id ?? ""),
+                supabase.rpc("get_institution_colleagues"),
+                supabase
+                    .from("generated_timetables")
+                    .select("matrix_data")
+                    .eq("institution_id", institutionId)
+                    .eq("is_active", true)
+                    .maybeSingle(),
+            ]);
+
+            if (allFacRes.error) throw allFacRes.error;
+
+            const colleagueMap = new Map<string, { id: string; full_name: string | null; role: string }>();
+            ((colleaguesRes.data ?? []) as Array<{ id: string; full_name: string | null; role: string }>).forEach((c) => {
+                colleagueMap.set(c.id, c);
+            });
+
+            const activeSlots = extractSlots(activeTTRes.data?.matrix_data);
+            const busyKeys = new Set<string>();
+            const loadByFac = new Map<string, number>();
+
+            for (const s of activeSlots) {
+                const fidKey = s.faculty_id;
+                const nameKey = (s.faculty_name ?? "").toLowerCase().trim();
+                if (fidKey) loadByFac.set(fidKey, (loadByFac.get(fidKey) ?? 0) + 1);
+                if (s.day === targetDay && Number(s.time_slot) === targetHour) {
+                    if (fidKey) busyKeys.add(`id:${fidKey}`);
+                    if (nameKey) busyKeys.add(`name:${nameKey}`);
+                }
+            }
 
             type SubCandidateRow = {
                 id: string;
                 name?: string | null;
+                profile_id?: string | null;
                 shift_hours?: number[] | null;
                 max_load_hrs?: number | null;
-                profiles?: Array<{ id?: string | null; role?: string | null; full_name?: string | null; email?: string | null }> | { id?: string | null; role?: string | null; full_name?: string | null; email?: string | null } | null;
+                blocked_slots?: Array<{ day?: string; time?: number; slot?: number }> | null;
             };
-            const candidates = ((allFac ?? []) as SubCandidateRow[]).filter((f) => {
-                const hours: number[] = f.shift_hours ?? [];
-                // Check if faculty is available at the requested time slot
-                return hours.includes(Number(selectedSlot.time_slot));
-            }).map((f) => {
-                const prof = Array.isArray(f.profiles) ? f.profiles[0] : f.profiles;
-                return {
-                    faculty_id: f.id, // DB UUID (faculty_settings.id)
-                    name: (prof?.role === "faculty" && prof?.full_name)
+
+            const candidates = ((allFacRes.data ?? []) as SubCandidateRow[])
+                .filter((f) => {
+                    const hours: number[] = f.shift_hours ?? [];
+                    if (!hours.includes(targetHour)) return false;
+
+                    // Exclude blocked slots
+                    const blocked = Array.isArray(f.blocked_slots) ? f.blocked_slots : [];
+                    const isBlocked = blocked.some(
+                        (b) => b && b.day === targetDay && Number(b.time ?? b.slot) === targetHour
+                    );
+                    if (isBlocked) return false;
+
+                    // Exclude anyone already teaching at targetDay/targetHour
+                    const prof = f.profile_id ? colleagueMap.get(f.profile_id) : undefined;
+                    const displayName = (prof?.role === "faculty" && prof?.full_name)
                         ? prof.full_name
-                        : (f.name ?? "Unknown Faculty"),
-                    // Demo faculty have no profile → use placeholder email for display
-                    email: prof?.email ?? "",
-                    profile_id: prof?.id ?? null, // may be null for demo/CSV faculty
-                    current_load: f.max_load_hrs ?? 0,
-                    status: "Available & On Shift",
-                };
-            });
+                        : (f.name ?? "");
+                    if (busyKeys.has(`id:${f.id}`) || (displayName && busyKeys.has(`name:${displayName.toLowerCase().trim()}`))) {
+                        return false;
+                    }
+
+                    // Exclude anyone already at or above max weekly load
+                    const currentLoad = loadByFac.get(f.id) ?? 0;
+                    const maxLoad = f.max_load_hrs ?? 0;
+                    if (maxLoad > 0 && currentLoad >= maxLoad) return false;
+
+                    return true;
+                })
+                .map((f) => {
+                    const prof = f.profile_id ? colleagueMap.get(f.profile_id) : undefined;
+                    const currentLoad = loadByFac.get(f.id) ?? 0;
+                    return {
+                        faculty_id: f.id,
+                        name: (prof?.role === "faculty" && prof?.full_name)
+                            ? prof.full_name
+                            : (f.name ?? "Unknown Faculty"),
+                        email: "",
+                        profile_id: f.profile_id ?? null,
+                        current_load: currentLoad,
+                        status: `Free & on shift (${currentLoad}/${f.max_load_hrs ?? 0}h)`,
+                    };
+                });
 
             if (candidates.length === 0) {
                 toast.info("No substitutes available", {
-                    description: `No other faculty are scheduled during ${selectedSlot.day} at ${formatTime(selectedSlot.time_slot)}.`
+                    description: `No free faculty on shift (and under weekly cap) during ${targetDay} at ${formatTime(targetHour)}.`
                 });
             }
             setSubstitutes(candidates);
@@ -648,35 +750,31 @@ function FacultyPersonalPortal({
     const sendRequest = async (candidate: SubstituteCandidate) => {
         if (!selectedSlot || !institutionId) return;
         setSendingRequestTo(candidate.faculty_id);
+        const senderName = overrideName ?? profile.full_name ?? "A colleague";
         try {
             const { data: reqRecord, error: reqErr } = await supabase.from("substitute_requests").insert({
                 institution_id: institutionId,
                 requester_id: profile.id,
-                // substitute_id → profiles.id (null for demo faculty with no auth account)
                 substitute_id: candidate.profile_id ?? null,
-                // substitute_faculty_id → faculty_settings.id (always set — the canonical reference)
                 substitute_faculty_id: candidate.faculty_id,
                 subject_code: selectedSlot.subject, room: selectedSlot.room, day: selectedSlot.day,
-                time_slot: selectedSlot.time_slot, status: "pending",
+                time_slot: Number(selectedSlot.time_slot), status: "pending",
             }).select().single();
             if (reqErr) throw reqErr;
 
-
             // In-app notification — only if substitute has a real auth profile
             if (candidate.profile_id) {
-                await supabase.from("notifications").insert({
+                const { error: nErr } = await supabase.from("notifications").insert({
                     recipient_id: candidate.profile_id, sender_id: profile.id, type: "substitute_request",
-                    message: `${overrideName ?? profile.full_name} is requesting you to substitute for "${selectedSlot.subject}" on ${selectedSlot.day} at ${formatTime(selectedSlot.time_slot)}.`,
-                    metadata: { request_id: reqRecord.id, subject_code: selectedSlot.subject, room: selectedSlot.room, day: selectedSlot.day, time_slot: selectedSlot.time_slot }, is_read: false,
+                    message: `${senderName} is requesting you to substitute for "${selectedSlot.subject}" on ${selectedSlot.day} at ${formatTime(selectedSlot.time_slot)}.`,
+                    metadata: { request_id: reqRecord.id, subject_code: selectedSlot.subject, room: selectedSlot.room, day: selectedSlot.day, time_slot: Number(selectedSlot.time_slot) }, is_read: false,
                 });
-            } else {
-                toast.info(`Note: ${candidate.name} has no app account — in-app notification skipped.`, { duration: 3000 });
-            }
+                if (nErr) {
+                    toast.warning(`Request saved, but in-app notification failed: ${nErr.message}`);
+                }
 
-
-            // Email notification to the substitute candidate (server resolves verified email)
-            if (candidate.profile_id) {
-                await fetch("/api/email", {
+                // Email notification to the substitute candidate (server resolves verified email)
+                const emailRes = await fetch("/api/email", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -684,7 +782,7 @@ function FacultyPersonalPortal({
                         subject: `Substitute Request — ${selectedSlot.subject} (${selectedSlot.day})`,
                         type: "substitute_request",
                         payload: {
-                            requesterName: profile.full_name ?? "A colleague",
+                            requesterName: senderName,
                             subject: selectedSlot.subject,
                             day: selectedSlot.day,
                             timeSlot: formatTime(selectedSlot.time_slot),
@@ -693,6 +791,11 @@ function FacultyPersonalPortal({
                         },
                     }),
                 });
+                if (!emailRes.ok) {
+                    toast.warning("Request saved, but email notification could not be sent.");
+                }
+            } else {
+                toast.info(`Note: ${candidate.name} has no app account — in-app and email notifications skipped.`, { duration: 3000 });
             }
 
             setSentRequests(prev => new Set([...prev, candidate.faculty_id]));
@@ -704,53 +807,99 @@ function FacultyPersonalPortal({
     const respondToRequest = async (requestId: string, accept: boolean) => {
         setRespondingTo(requestId);
         try {
-            await supabase.from("substitute_requests").update({ status: accept ? "accepted" : "declined" }).eq("id", requestId);
-            const req = inboundRequests.find(r => r.id === requestId);
-            if (req) {
-                const { data: reqRecord } = await supabase.from("substitute_requests").select("requester_id").eq("id", requestId).single();
-                if (reqRecord?.requester_id) {
-                    // In-app notification
-                    await supabase.from("notifications").insert({
-                        recipient_id: reqRecord.requester_id, sender_id: profile.id,
-                        type: accept ? "substitute_accepted" : "substitute_declined",
-                        message: `${profile.full_name} has ${accept ? "accepted" : "declined"} your substitution request for "${req.subject_code}" on ${req.day} at ${formatTime(req.time_slot)}.`,
-                        metadata: { request_id: requestId }, is_read: false,
-                    });
+            const { data: updatedReq, error: updErr } = await supabase
+                .from("substitute_requests")
+                .update({ status: accept ? "accepted" : "declined" })
+                .eq("id", requestId)
+                .eq("substitute_id", profile.id)
+                .eq("status", "pending")
+                .select("id, requester_id, institution_id, subject_code, room, day, time_slot")
+                .single();
 
-                    // Email notification to requester (server resolves verified email)
-                    await fetch("/api/email", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            recipientProfileId: reqRecord.requester_id,
-                            subject: `Substitute ${accept ? "Accepted" : "Declined"} — ${req.subject_code} (${req.day})`,
-                            type: accept ? "substitute_accepted" : "substitute_declined",
-                            payload: {
-                                substituteName: profile.full_name ?? "Your substitute",
-                                subject: req.subject_code,
-                                day: req.day,
-                                timeSlot: formatTime(req.time_slot),
-                                room: req.room ?? "TBD",
-                            },
-                        }),
-                    });
+            if (updErr || !updatedReq) {
+                throw new Error(updErr?.message ?? "Request is no longer pending or unavailable.");
+            }
+
+            const req = inboundRequests.find(r => r.id === requestId);
+            if (updatedReq.requester_id) {
+                // In-app notification
+                const { error: nErr } = await supabase.from("notifications").insert({
+                    recipient_id: updatedReq.requester_id, sender_id: profile.id,
+                    type: accept ? "substitute_accepted" : "substitute_declined",
+                    message: `${profile.full_name} has ${accept ? "accepted" : "declined"} your substitution request for "${updatedReq.subject_code}" on ${updatedReq.day} at ${formatTime(Number(updatedReq.time_slot))}.`,
+                    metadata: { request_id: requestId }, is_read: false,
+                });
+                if (nErr) {
+                    toast.warning(`Response saved, but notification failed: ${nErr.message}`);
+                }
+
+                // Email notification to requester (server resolves verified email)
+                const emailRes = await fetch("/api/email", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        recipientProfileId: updatedReq.requester_id,
+                        subject: `Substitute ${accept ? "Accepted" : "Declined"} — ${updatedReq.subject_code} (${updatedReq.day})`,
+                        type: accept ? "substitute_accepted" : "substitute_declined",
+                        payload: {
+                            substituteName: profile.full_name ?? "Your substitute",
+                            subject: updatedReq.subject_code,
+                            day: updatedReq.day,
+                            timeSlot: formatTime(Number(updatedReq.time_slot)),
+                            room: updatedReq.room ?? "TBD",
+                        },
+                    }),
+                });
+                if (!emailRes.ok) {
+                    toast.warning("Response saved, but email notification could not be sent.");
                 }
             }
-            // Insert substitution overlay row on accept
-            if (accept && req && institutionId) {
-                await supabase.from("substitutions").insert({
+
+            // Insert substitution overlay row on accept with full relational fields
+            if (accept && institutionId) {
+                const [{ data: origFac }, { data: activeTT }] = await Promise.all([
+                    supabase
+                        .from("faculty_settings")
+                        .select("id")
+                        .eq("institution_id", institutionId)
+                        .eq("profile_id", updatedReq.requester_id)
+                        .maybeSingle(),
+                    supabase
+                        .from("generated_timetables")
+                        .select("id, matrix_data")
+                        .eq("institution_id", institutionId)
+                        .eq("is_active", true)
+                        .maybeSingle(),
+                ]);
+
+                const ttSlots = extractSlots(activeTT?.matrix_data);
+                const matchedSlot = ttSlots.find(
+                    (s) =>
+                        s.day === updatedReq.day &&
+                        Number(s.time_slot) === Number(updatedReq.time_slot) &&
+                        s.subject === updatedReq.subject_code
+                );
+                const resolvedDivision = matchedSlot?.division
+                    ?? (matchedSlot?.target_groups?.length ? matchedSlot.target_groups.join(", ") : null);
+
+                const { error: subErr } = await supabase.from("substitutions").insert({
                     institution_id: institutionId,
-                    day: req.day,
-                    time_slot: String(req.time_slot),
-                    room: req.room ?? "",
-                    subject_code: req.subject_code,
-                    original_faculty_name: req.requester?.full_name ?? "",
+                    timetable_id: activeTT?.id ?? null,
+                    day: updatedReq.day,
+                    time_slot: Number(updatedReq.time_slot),
+                    room: updatedReq.room ?? "",
+                    subject_code: updatedReq.subject_code,
+                    division: resolvedDivision,
+                    original_faculty_id: origFac?.id ?? null,
+                    original_faculty_name: req?.requester?.full_name ?? "",
                     substitute_faculty_id: facultySetting?.id ?? null,
                     substitute_faculty_name: profile.full_name ?? "",
                     substitute_request_id: requestId,
                     status: "active",
                 });
+                if (subErr) throw new Error(`Substitution overlay failed: ${subErr.message}`);
             }
+
             setInboundRequests(prev => prev.filter(r => r.id !== requestId));
             toast.success(accept ? "Request accepted" : "Request declined");
         } catch (err: unknown) { toast.error("Response failed: " + (err instanceof Error ? err.message : "Unknown error")); }
@@ -916,7 +1065,7 @@ function FacultyPersonalPortal({
                                                                 {s ? (
                                                                     <div className={`h-full rounded-lg p-1.5 flex flex-col justify-between cursor-pointer hover:opacity-90 transition-opacity ${
                                                                         s.is_online ? "bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800"
-                                                                        : s.type === "Practical" ? "bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800"
+                                                                        : s.type === "Lab" || s.type === "Practical" ? "bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800"
                                                                         : "bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800"
                                                                     }`} onClick={() => { setSelectedSlot(s); setIsAbsentModalOpen(true); setSubstitutes([]); setSentRequests(new Set()); }}>
                                                                         <p className="font-bold text-[10px] text-slate-800 dark:text-slate-100 truncate leading-tight">{s.subject}</p>
@@ -1049,6 +1198,7 @@ function FacultyPersonalPortal({
 // ══════════════════════════════════════════════════════════════════════════
 export default function FacultyPage() {
     const supabase = createClient();
+    const router = useRouter();
     const [profile, setProfile] = useState<{ id: string; full_name: string; role: string } | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
@@ -1060,6 +1210,11 @@ export default function FacultyPage() {
         supabase.auth.getUser().then(({ data: { user } }) => {
             if (!user) { setIsLoading(false); return; }
             supabase.from("profiles").select("id, full_name, role, institution_id").eq("id", user.id).single().then(async ({ data }) => {
+                if (data?.role === "student") {
+                    router.replace("/dashboard/student");
+                    setIsLoading(false);
+                    return;
+                }
                 setProfile(data ?? null);
                 // If admin, pre-load faculty list for the simulate dropdown
                 if (data?.role === "admin" && data?.institution_id) {
@@ -1074,7 +1229,7 @@ export default function FacultyPage() {
                 setIsLoading(false);
             });
         });
-    }, [supabase]);
+    }, [supabase, router]);
 
     if (isLoading) return (
         <div className="h-[60vh] flex items-center justify-center gap-3 text-slate-500">
@@ -1083,6 +1238,10 @@ export default function FacultyPage() {
     );
 
     if (!profile) return <div className="text-center py-20 text-slate-400">Not authenticated.</div>;
+
+    if (profile.role === "student") {
+        return <div className="text-center py-20 text-slate-400">Redirecting to your schedule...</div>;
+    }
 
     // Faculty users → their own portal
     if (profile.role !== "admin") {

@@ -144,7 +144,7 @@ export default function GuidePage() {
                                     <strong className="block text-emerald-700 dark:text-emerald-400">Correct Naming</strong>
                                     Parent: <code>SY-CSDS-A</code> <br />
                                     Child: <code>SY-CSDS-A-B1</code> or <code>SY-CSDS-A (B1)</code> <br />
-                                    <em>(Because &quot;SY-CSDS-A&quot; is inside the child text, the solver locks them together.)</em>
+                                    <em>(The solver matches whole token boundaries, so &quot;SY-CSDS-A-B1&quot; links to parent &quot;SY-CSDS-A&quot;.)</em>
                                 </div>
                             </li>
                         </ul>
@@ -162,7 +162,7 @@ export default function GuidePage() {
                 <CardContent className="space-y-4 text-slate-600 dark:text-slate-300">
                     <p>When mass-importing data via CSV on the Overview page, your Excel files must adhere to strict formatting rules:</p>
                     <ul className="list-disc pl-5 space-y-2">
-                        <li><strong>Arrays &amp; Lists:</strong> Any field that accepts multiple items (like <code>required_tags</code> for Rooms or <code>target_groups</code> for Workloads) must be separated by the pipe character <code>|</code>.</li>
+                        <li><strong>Arrays &amp; Lists:</strong> Any field that accepts multiple items (like <code>tags</code> for Rooms, <code>required_room_tags</code>, or <code>target_groups</code> for Workloads) must be separated by the semicolon character <code>;</code>.</li>
                         <li><strong>Tags:</strong> Ensure room tags exactly match the required tags in a faculty workload. A classroom cannot host an event unless it holds 100% of the tags requested.</li>
                         <li><strong>Empty Fields:</strong> Leave empty cells blank. The ingestion engine will automatically convert them to empty arrays or default values.</li>
                     </ul>
@@ -180,7 +180,7 @@ export default function GuidePage() {
                         <div className="flex items-center gap-2 font-semibold"><CheckCircle2 className="w-5 h-5 text-emerald-500" />Lab Continuity (Consecutive Hours)</div>
                     </AccordionTrigger>
                     <AccordionContent className="px-4 pb-4 pt-2 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/20">
-                        <p>If a Workload is assigned <strong>Consecutive Hours &gt; 1</strong> (e.g., a 2-hour Practical Lab):</p>
+                        <p>If a Workload is assigned <strong>Consecutive Hours &gt; 1</strong> (e.g., a 2-hour Lab):</p>
                         <ul className="list-disc pl-5 mt-2 space-y-1">
                             <li>It mathematically cannot be fragmented. It will be scheduled as a single, unbroken block.</li>
                             <li>The block strictly stays inside the exact same <strong>Room</strong> with the exact same <strong>Teacher</strong>.</li>
@@ -219,7 +219,7 @@ export default function GuidePage() {
                     <AccordionContent className="px-4 pb-4 pt-2 text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/20">
                         <ul className="list-disc pl-5 mt-2 space-y-1">
                             <li>If a faculty requires 4 hours of Theory, the solver assigns exactly 4 one-hour blocks across the week.</li>
-                            <li>If a faculty requires 4 hours of Practical (2-hr consecutive), the solver assigns exactly 2 two-hour blocks.</li>
+                            <li>If a faculty requires 4 hours of Lab (2-hr consecutive), the solver assigns exactly 2 two-hour blocks.</li>
                         </ul>
                     </AccordionContent>
                 </AccordionItem>

@@ -70,36 +70,48 @@ export default function ManagePage() {
             const instId = profile.institution_id;
             setInstitutionId(instId);
 
-            const [roomsRes, facultyRes, workloadsRes] = await Promise.all([
+            const [roomsRes, facultyRes, workloadsRes, colleaguesRes] = await Promise.all([
                 supabase.from("rooms").select("*").eq("institution_id", instId).order("name"),
                 supabase
                     .from("faculty_settings")
-                    .select("*, name, profiles(full_name, role)")
+                    .select("*, name")
                     .eq("institution_id", instId)
                     .order("created_at"),
                 supabase
                     .from("workloads")
-                    .select("*, faculty_settings(name, profiles(full_name))")
+                    .select("*, faculty_settings(name, profile_id)")
+                    .eq("institution_id", instId)
                     .order("subject_code"),
+                supabase.rpc("get_institution_colleagues"),
             ]);
+
+            const colleagueMap = new Map<string, { id: string; full_name: string | null; role: string }>();
+            ((colleaguesRes.data ?? []) as Array<{ id: string; full_name: string | null; role: string }>).forEach((c) => {
+                colleagueMap.set(c.id, c);
+            });
 
             setRooms(roomsRes.data || []);
             setFaculty(
-                (facultyRes.data || []).map((f: Faculty & { name?: string; profiles?: { role?: string; full_name?: string } | null }) => ({
-                    ...f,
-                    // Only use profiles.full_name for real registered faculty users; use faculty_settings.name for CSV/demo faculty
-                    full_name: (f.profiles?.role === "faculty" && f.profiles?.full_name)
-                        ? f.profiles.full_name
-                        : (f.name ?? "Unknown"),
-                }))
+                (facultyRes.data || []).map((f: Faculty & { name?: string | null }) => {
+                    const prof = f.profile_id ? colleagueMap.get(f.profile_id) : undefined;
+                    return {
+                        ...f,
+                        full_name: (prof?.role === "faculty" && prof?.full_name)
+                            ? prof.full_name
+                            : (f.name ?? "Unknown"),
+                    };
+                })
             );
             setWorkloads(
-                (workloadsRes.data || []).map((w: Workload & { faculty_settings?: { name?: string; profiles?: { role?: string; full_name?: string } | null } | null }) => ({
-                    ...w,
-                    faculty_name: (w.faculty_settings?.profiles?.role === "faculty" && w.faculty_settings?.profiles?.full_name)
-                        ? w.faculty_settings.profiles.full_name
-                        : (w.faculty_settings?.name ?? "Unknown"),
-                }))
+                (workloadsRes.data || []).map((w: Workload & { faculty_settings?: { name?: string | null; profile_id?: string | null } | null }) => {
+                    const prof = w.faculty_settings?.profile_id ? colleagueMap.get(w.faculty_settings.profile_id) : undefined;
+                    return {
+                        ...w,
+                        faculty_name: (prof?.role === "faculty" && prof?.full_name)
+                            ? prof.full_name
+                            : (w.faculty_settings?.name ?? "Unknown"),
+                    };
+                })
             );
 
             // Fetch active timetable for assigned load computation
@@ -290,6 +302,7 @@ export default function ManagePage() {
                 <TabsContent value="rooms" className="mt-4">
                     <RoomGrid
                         data={rooms}
+                        institutionId={institutionId}
                         onDataChange={fetchAll}
                     />
                 </TabsContent>
@@ -297,6 +310,7 @@ export default function ManagePage() {
                 <TabsContent value="faculty" className="mt-4">
                     <FacultyGrid
                         data={faculty}
+                        institutionId={institutionId}
                         onDataChange={fetchAll}
                         workloads={workloads}
                         assignedLoadMap={assignedLoadMap}
@@ -306,6 +320,7 @@ export default function ManagePage() {
                 <TabsContent value="workloads" className="mt-4">
                     <WorkloadGrid
                         data={workloads}
+                        institutionId={institutionId}
                         onDataChange={fetchAll}
                     />
                 </TabsContent>
@@ -330,7 +345,9 @@ export default function ManagePage() {
                                             </div>
                                             <button
                                                 onClick={async () => {
-                                                    await createClient().from("rooms").update({ is_archived: false }).eq("id", r.id);
+                                                    let q = createClient().from("rooms").update({ is_archived: false }).eq("id", r.id);
+                                                    if (institutionId) q = q.eq("institution_id", institutionId);
+                                                    await q;
                                                     fetchAll();
                                                 }}
                                                 className="flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 font-medium px-3 py-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
@@ -360,7 +377,9 @@ export default function ManagePage() {
                                             </div>
                                             <button
                                                 onClick={async () => {
-                                                    await createClient().from("faculty_settings").update({ is_archived: false }).eq("id", f.id);
+                                                    let q = createClient().from("faculty_settings").update({ is_archived: false }).eq("id", f.id);
+                                                    if (institutionId) q = q.eq("institution_id", institutionId);
+                                                    await q;
                                                     fetchAll();
                                                 }}
                                                 className="flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 font-medium px-3 py-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
