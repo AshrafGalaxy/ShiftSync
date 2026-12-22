@@ -2,7 +2,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from services.schedule_utils import RESERVED_ROOM_IDS, dedupe_target_groups, normalize_day
+from services.schedule_utils import RESERVED_ROOM_IDS, day_prefix_key, dedupe_target_groups, normalize_day
 
 # --- Dynamic Custom Rules Engine ---
 
@@ -83,11 +83,12 @@ class CollegeSettings(BaseModel):
         seen = set()
         for day in v:
             norm = normalize_day(day)
+            key = day_prefix_key(day)
             if not norm:
                 raise ValueError("days_active cannot contain empty day names.")
-            if norm in seen:
+            if key in seen:
                 raise ValueError(f"Duplicate active day '{day}' in days_active.")
-            seen.add(norm)
+            seen.add(key)
         return v
 
 
