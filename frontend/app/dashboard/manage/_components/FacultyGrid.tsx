@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, Users, AlertTriangle, Archive, RotateCcw, Trash2 } from "lucide-react";
+import { Loader2, Users, AlertTriangle, Archive, RotateCcw, Trash2, Edit2 } from "lucide-react";
 
 interface FacultyGridProps {
     data: Faculty[];
@@ -37,6 +37,7 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
         if (institutionId) q = q.eq("institution_id", institutionId);
         const { error } = await q;
         if (error) { toast.error("Delete failed", { description: error.message }); return; }
+        toast.success("Faculty member deleted.");
         onDataChange();
     };
 
@@ -46,6 +47,7 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
         if (institutionId) q = q.eq("institution_id", institutionId);
         const { error } = await q;
         if (error) { toast.error("Archive failed", { description: error.message }); }
+        else { toast.success(currentState ? "Faculty restored." : "Faculty archived."); }
         setArchivingId(null);
         onDataChange();
     };
@@ -56,13 +58,28 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
 
     const handleSave = async () => {
         if (!editingFaculty) return;
+        const maxLoad = Number(editingFaculty.max_load_hrs);
+        const maxCont = Number(editingFaculty.max_continuous_hrs);
+        if (!Number.isInteger(maxLoad) || maxLoad < 1) {
+            toast.warning("Max weekly load must be at least 1 hour.");
+            return;
+        }
+        if (!Number.isInteger(maxCont) || maxCont < 1 || maxCont > 8) {
+            toast.warning("Continuous hours limit must be between 1 and 8.");
+            return;
+        }
+        const invalidShift = (editingFaculty.shift_hours || []).some((h) => !Number.isInteger(h) || h < 0 || h > 23);
+        if (invalidShift) {
+            toast.warning("Shift hours must be whole numbers between 0 and 23.");
+            return;
+        }
         setIsSaving(true);
         try {
             let q = supabase
                 .from("faculty_settings")
                 .update({
-                    max_load_hrs: Number(editingFaculty.max_load_hrs),
-                    max_continuous_hrs: Number(editingFaculty.max_continuous_hrs),
+                    max_load_hrs: maxLoad,
+                    max_continuous_hrs: maxCont,
                     shift_hours: editingFaculty.shift_hours,
                     class_teacher_for: editingFaculty.class_teacher_for || null,
                 })
@@ -71,6 +88,7 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
             const { error } = await q;
 
             if (error) throw error;
+            toast.success("Faculty settings updated.");
             setEditingFaculty(null);
             onDataChange();
         } catch (err: unknown) {
@@ -170,13 +188,14 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
     const customActions = (row: Faculty) => (
         <div className="flex items-center justify-end gap-1">
             {!row.is_archived && (
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50" onClick={() => handleEdit(row)} title="Edit">
-                    <Users className="w-3.5 h-3.5" />
+                <Button size="sm" variant="ghost" aria-label={`Edit ${row.full_name ?? "faculty"}`} className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50" onClick={() => handleEdit(row)} title="Edit">
+                    <Edit2 className="w-3.5 h-3.5" />
                 </Button>
             )}
             <Button
                 size="sm" variant="ghost"
-                className={`h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity ${ row.is_archived ? "text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50" : "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50" }`}
+                aria-label={`${row.is_archived ? "Restore" : "Archive"} ${row.full_name ?? "faculty"}`}
+                className={`h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity ${ row.is_archived ? "text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50" : "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50" }`}
                 onClick={() => handleArchive(row.id, !!row.is_archived)}
                 disabled={archivingId === row.id}
                 title={row.is_archived ? "Restore" : "Archive"}

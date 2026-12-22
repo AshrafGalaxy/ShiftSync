@@ -483,6 +483,8 @@ function FacultyPersonalPortal({
 
     const [facultySetting, setFacultySetting] = useState<{ id: string; shift_hours: number[]; max_load_hrs: number } | null>(null);
     const [allSlots, setAllSlots] = useState<TimetableSlot[]>([]);
+    const [activeDays, setActiveDays] = useState<string[]>(DAYS);
+    const [activeHours, setActiveHours] = useState<number[]>(ALL_SLOTS);
     const [todayDay, setTodayDay] = useState("Mon");
     const [isWeekend, setIsWeekend] = useState(false);
     const [activeTab, setActiveTab] = useState<"today" | "week">("today");
@@ -518,6 +520,27 @@ function FacultyPersonalPortal({
             const { data: prof } = await supabase.from("profiles").select("institution_id").eq("id", profile.id).single();
             if (!prof?.institution_id) return;
             setInstitutionId(prof.institution_id);
+
+            // Derive days & operating hours dynamically from institutions
+            const { data: inst } = await supabase
+                .from("institutions")
+                .select("days_active, time_slots")
+                .eq("id", prof.institution_id)
+                .maybeSingle();
+            const instDays: string[] = Array.isArray(inst?.days_active) && inst.days_active.length > 0
+                ? inst.days_active
+                : DAYS;
+            const instHours: number[] = Array.isArray(inst?.time_slots) && inst.time_slots.length > 0
+                ? [...inst.time_slots].map(Number).filter(Number.isFinite).sort((a, b) => a - b)
+                : ALL_SLOTS;
+            setActiveDays(instDays);
+            setActiveHours(instHours);
+
+            const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+            const todayLabel = weekdayNames[jsDay] ?? "Mon";
+            const dayActive = instDays.includes(todayLabel);
+            setIsWeekend(!dayActive);
+            setTodayDay(dayActive ? todayLabel : (instDays[0] ?? "Mon"));
 
             // If admin is simulating a specific faculty, fetch by faculty_settings.id directly
             let fac: { id: string; shift_hours: number[]; max_load_hrs: number } | null = null;
@@ -926,7 +949,7 @@ function FacultyPersonalPortal({
 
     // Full week slot map
     const weekMap: Record<string, Record<number, TimetableSlot>> = {};
-    DAYS.forEach(d => { weekMap[d] = {}; });
+    activeDays.forEach(d => { weekMap[d] = {}; });
     allSlots.forEach(s => { if (weekMap[s.day]) weekMap[s.day][s.time_slot] = s; });
 
     return (
@@ -1049,7 +1072,7 @@ function FacultyPersonalPortal({
                                         <thead>
                                             <tr className="border-b border-slate-100 dark:border-slate-800">
                                                 <th className="w-20 py-3 px-4 text-left text-slate-400 font-medium">Time</th>
-                                                {DAYS.map(d => (
+                                                {activeDays.map(d => (
                                                     <th key={d} className={`py-3 px-2 text-center font-semibold ${d === todayDay ? "text-blue-600 dark:text-blue-400" : "text-slate-600 dark:text-slate-400"}`}>
                                                         {d}{d === todayDay && <span className="ml-1 text-[9px] bg-blue-100 dark:bg-blue-900/30 text-blue-600 px-1 rounded">Today</span>}
                                                     </th>
@@ -1057,10 +1080,10 @@ function FacultyPersonalPortal({
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {ALL_SLOTS.map(slot => (
+                                            {activeHours.map(slot => (
                                                 <tr key={slot} className="border-t border-slate-100 dark:border-slate-800/50">
                                                     <td className="py-1.5 px-4 text-slate-400 font-mono text-[10px]">{formatTime(slot)}</td>
-                                                    {DAYS.map(day => {
+                                                    {activeDays.map(day => {
                                                         const s = weekMap[day]?.[slot];
                                                         return (
                                                             <td key={day} className="px-1 py-1 h-14">
@@ -1307,6 +1330,7 @@ export default function FacultyPage() {
                     </div>
                     <div className="p-4 bg-white dark:bg-slate-950">
                         <FacultyPersonalPortal
+                            key={previewFaculty.id}
                             profile={profile}
                             overrideAsId={previewFaculty.id}
                             overrideName={previewFaculty.name}

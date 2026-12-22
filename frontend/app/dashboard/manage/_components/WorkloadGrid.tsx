@@ -25,15 +25,14 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
     const supabase = createClient();
 
     const TYPE_FILTERS = ["All", "Theory", "Lab", "Tutorial"];
-    const filteredData = typeFilter === "All" ? data : data.filter(w =>
-        typeFilter === "Online" ? w.is_online : w.type === typeFilter
-    );
+    const filteredData = typeFilter === "All" ? data : data.filter(w => w.type === typeFilter);
 
     const handleDelete = async (id: string) => {
         let q = supabase.from("workloads").delete().eq("id", id);
         if (institutionId) q = q.eq("institution_id", institutionId);
         const { error } = await q;
         if (error) { toast.error("Delete failed", { description: error.message }); return; }
+        toast.success("Workload deleted.");
         onDataChange();
     };
 
@@ -43,16 +42,27 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
 
     const handleSave = async () => {
         if (!editingWorkload) return;
+        const trimmedSubject = editingWorkload.subject_code.trim();
+        if (!trimmedSubject) {
+            toast.warning("Subject code is required.");
+            return;
+        }
+        const weekly = Number(editingWorkload.weekly_hours);
+        const consec = Number(editingWorkload.consecutive_hours);
+        if (!Number.isInteger(weekly) || weekly < 1 || !Number.isInteger(consec) || consec < 1 || consec > weekly || weekly % consec !== 0) {
+            toast.warning("Weekly hours must be a positive multiple of consecutive hours.");
+            return;
+        }
         setIsSaving(true);
         try {
             let q = supabase
                 .from("workloads")
                 .update({
-                    subject_code: editingWorkload.subject_code,
+                    subject_code: trimmedSubject,
                     type: editingWorkload.type,
                     target_groups: editingWorkload.target_groups,
-                    weekly_hours: Number(editingWorkload.weekly_hours),
-                    consecutive_hours: Number(editingWorkload.consecutive_hours),
+                    weekly_hours: weekly,
+                    consecutive_hours: consec,
                     required_tags: editingWorkload.required_tags,
                     is_online: editingWorkload.is_online,
                 })
@@ -61,6 +71,7 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
             const { error } = await q;
 
             if (error) throw error;
+            toast.success(`Updated workload "${trimmedSubject}".`);
             setEditingWorkload(null);
             onDataChange();
         } catch (err: unknown) {
@@ -176,7 +187,7 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
                         {f}
                         {f !== "All" && (
                             <span className="ml-1.5 opacity-60">
-                                ({f === "Online" ? data.filter(w => w.is_online).length : data.filter(w => w.type === f).length})
+                                ({data.filter(w => w.type === f).length})
                             </span>
                         )}
                     </button>
@@ -302,7 +313,7 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
                         <Button variant="ghost" onClick={() => setEditingWorkload(null)}>Cancel</Button>
                         <Button
                             onClick={handleSave}
-                            disabled={isSaving || (!!editingWorkload && editingWorkload.weekly_hours % editingWorkload.consecutive_hours !== 0)}
+                            disabled={isSaving || (!!editingWorkload && (editingWorkload.consecutive_hours > editingWorkload.weekly_hours || editingWorkload.weekly_hours % editingWorkload.consecutive_hours !== 0))}
                             className="bg-blue-600 hover:bg-blue-700 text-white"
                         >
                             {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}

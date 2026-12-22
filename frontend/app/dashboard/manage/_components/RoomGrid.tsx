@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogD
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Loader2, Building, Archive, RotateCcw, Trash2 } from "lucide-react";
+import { Loader2, Building, Archive, RotateCcw, Trash2, Edit2, AlertTriangle } from "lucide-react";
 
 interface RoomGridProps {
     data: Room[];
@@ -20,6 +20,8 @@ interface RoomGridProps {
 
 export default function RoomGrid({ data, institutionId, onDataChange }: RoomGridProps) {
     const [editingRoom, setEditingRoom] = useState<Room | null>(null);
+    const [pendingDeleteRoom, setPendingDeleteRoom] = useState<Room | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [archivingId, setArchivingId] = useState<string | null>(null);
     const supabase = createClient();
@@ -29,6 +31,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
         if (institutionId) q = q.eq("institution_id", institutionId);
         const { error } = await q;
         if (error) { toast.error("Delete failed", { description: error.message }); return; }
+        toast.success("Room deleted permanently.");
         onDataChange();
     };
 
@@ -38,6 +41,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
         if (institutionId) q = q.eq("institution_id", institutionId);
         const { error } = await q;
         if (error) { toast.error("Archive failed", { description: error.message }); }
+        else { toast.success(currentState ? "Room restored." : "Room archived."); }
         setArchivingId(null);
         onDataChange();
     };
@@ -48,20 +52,31 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
 
     const handleSave = async () => {
         if (!editingRoom) return;
+        const trimmedName = editingRoom.name.trim();
+        if (!trimmedName) {
+            toast.warning("Room name is required.");
+            return;
+        }
+        const parsedCap = Number(editingRoom.capacity);
+        if (!Number.isInteger(parsedCap) || parsedCap <= 0) {
+            toast.warning("Capacity must be a positive whole number.");
+            return;
+        }
         setIsSaving(true);
         try {
             let q = supabase
                 .from("rooms")
                 .update({
-                    name: editingRoom.name,
+                    name: trimmedName,
                     type: editingRoom.type,
-                    capacity: Number(editingRoom.capacity),
+                    capacity: parsedCap,
                     tags: editingRoom.tags,
                 })
                 .eq("id", editingRoom.id);
             if (institutionId) q = q.eq("institution_id", institutionId);
             const { error } = await q;
             if (error) throw error;
+            toast.success(`Updated room "${trimmedName}".`);
             setEditingRoom(null);
             onDataChange();
         } catch (err: unknown) {
@@ -133,21 +148,23 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                 <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50"
+                    className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50"
                     onClick={() => handleEdit(row)}
                     title="Edit"
+                    aria-label={`Edit room ${row.name}`}
                 >
-                    <Building className="w-3.5 h-3.5" />
+                    <Edit2 className="w-3.5 h-3.5" />
                 </Button>
             )}
             {/* Archive/Unarchive toggle */}
             <Button
                 size="sm"
                 variant="ghost"
-                className={`h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity ${row.is_archived ? "text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50" : "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50"}`}
+                className={`h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity ${row.is_archived ? "text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50" : "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50"}`}
                 onClick={() => handleArchive(row.id, !!row.is_archived)}
                 disabled={archivingId === row.id}
                 title={row.is_archived ? "Restore" : "Archive"}
+                aria-label={`${row.is_archived ? "Restore" : "Archive"} room ${row.name}`}
             >
                 {archivingId === row.id
                     ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -160,9 +177,10 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                 <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50"
-                    onClick={() => { if (confirm("Permanently delete this archived room?")) handleDelete(row.id); }}
+                    className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50"
+                    onClick={() => setPendingDeleteRoom(row)}
                     title="Permanently Delete"
+                    aria-label={`Permanently delete room ${row.name}`}
                 >
                     <Trash2 className="w-3.5 h-3.5" />
                 </Button>
@@ -182,6 +200,41 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                 customActions={customActions}
             />
 
+            {/* Permanent Delete Confirmation Modal */}
+            <Dialog open={!!pendingDeleteRoom} onOpenChange={(open) => { if (!open && !isDeleting) setPendingDeleteRoom(null); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-red-600">
+                            <AlertTriangle className="w-4 h-4" />
+                            Permanently Delete Room?
+                        </DialogTitle>
+                        <DialogDescription>
+                            Deleting <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingDeleteRoom?.name}</span> cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="ghost" disabled={isDeleting} onClick={() => setPendingDeleteRoom(null)}>Cancel</Button>
+                        <Button
+                            variant="destructive"
+                            disabled={isDeleting}
+                            onClick={async () => {
+                                if (!pendingDeleteRoom) return;
+                                setIsDeleting(true);
+                                try {
+                                    await handleDelete(pendingDeleteRoom.id);
+                                    setPendingDeleteRoom(null);
+                                } finally {
+                                    setIsDeleting(false);
+                                }
+                            }}
+                        >
+                            {isDeleting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                            Permanently Delete
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             {/* Edit Modal */}
             <Dialog open={!!editingRoom} onOpenChange={(open) => !open && setEditingRoom(null)}>
                 <DialogContent className="sm:max-w-md">
@@ -200,7 +253,15 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                             </div>
                             <div className="space-y-1.5">
                                 <Label>Room Type</Label>
-                                <Input value={editingRoom.type} onChange={(e) => setEditingRoom({ ...editingRoom, type: e.target.value })} placeholder="e.g. Laboratory, Classroom" />
+                                <select
+                                    className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                    value={editingRoom.type.toLowerCase()}
+                                    onChange={(e) => setEditingRoom({ ...editingRoom, type: e.target.value })}
+                                >
+                                    <option value="theory">Theory (Classroom)</option>
+                                    <option value="lab">Laboratory</option>
+                                    <option value="seminar">Seminar Hall</option>
+                                </select>
                             </div>
                             <div className="space-y-1.5">
                                 <Label>Capacity</Label>

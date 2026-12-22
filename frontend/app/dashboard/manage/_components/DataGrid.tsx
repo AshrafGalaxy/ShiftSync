@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { Search, Trash2, Edit2, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 
 interface Column<T> {
     key: string;
@@ -38,6 +37,11 @@ export function DataGrid<T extends { id: string }>({
     const [page, setPage] = useState(1);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+    const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => () => {
+        if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+    }, []);
 
     const filtered = useMemo(() => {
         if (!search.trim()) return data;
@@ -53,20 +57,24 @@ export function DataGrid<T extends { id: string }>({
     }, [data, search, searchKeys]);
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-    const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
+    const safePage = Math.min(page, totalPages);
+    const paginated = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
     const handleDeleteClick = (id: string) => {
         if (confirmDeleteId === id) {
-            // Second click = confirmed
-            handleDeleteConfirm(id);
+            void handleDeleteConfirm(id);
         } else {
             setConfirmDeleteId(id);
-            // Auto-reset confirmation after 4 seconds
-            setTimeout(() => setConfirmDeleteId(null), 4000);
+            if (confirmTimerRef.current) clearTimeout(confirmTimerRef.current);
+            confirmTimerRef.current = setTimeout(() => setConfirmDeleteId(null), 4000);
         }
     };
 
     const handleDeleteConfirm = async (id: string) => {
+        if (confirmTimerRef.current) {
+            clearTimeout(confirmTimerRef.current);
+            confirmTimerRef.current = null;
+        }
         setDeletingId(id);
         setConfirmDeleteId(null);
         await onDelete(id);
@@ -140,8 +148,8 @@ export function DataGrid<T extends { id: string }>({
                                                     </div>
                                                 ) : (
                                                     <>
-                                                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50" onClick={() => onEdit(row)} disabled={isDeleting} title="Edit record"><Edit2 className="w-3.5 h-3.5" /></Button>
-                                                        <Button size="sm" variant="ghost" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50" onClick={() => handleDeleteClick(row.id)} disabled={isDeleting} title="Delete record">
+                                                        <Button size="sm" variant="ghost" aria-label="Edit record" className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50" onClick={() => onEdit(row)} disabled={isDeleting} title="Edit record"><Edit2 className="w-3.5 h-3.5" /></Button>
+                                                        <Button size="sm" variant="ghost" aria-label="Delete record" className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50" onClick={() => handleDeleteClick(row.id)} disabled={isDeleting} title="Delete record">
                                                             {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                                                         </Button>
                                                     </>
@@ -160,24 +168,26 @@ export function DataGrid<T extends { id: string }>({
             {/* Pagination */}
             {filtered.length > pageSize && (
                 <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-                    <span>Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filtered.length)} of {filtered.length}</span>
+                    <span>Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filtered.length)} of {filtered.length}</span>
                     <div className="flex items-center gap-1">
                         <Button
                             size="sm"
                             variant="ghost"
                             className="h-7 w-7 p-0"
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
-                            disabled={page === 1}
+                            aria-label="Previous page"
+                            onClick={() => setPage(() => Math.max(1, safePage - 1))}
+                            disabled={safePage === 1}
                         >
                             <ChevronLeft className="w-4 h-4" />
                         </Button>
-                        <span className="px-2 font-medium text-slate-700 dark:text-slate-300">{page} / {totalPages}</span>
+                        <span className="px-2 font-medium text-slate-700 dark:text-slate-300">{safePage} / {totalPages}</span>
                         <Button
                             size="sm"
                             variant="ghost"
                             className="h-7 w-7 p-0"
-                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                            disabled={page === totalPages}
+                            aria-label="Next page"
+                            onClick={() => setPage(() => Math.min(totalPages, safePage + 1))}
+                            disabled={safePage === totalPages}
                         >
                             <ChevronRight className="w-4 h-4" />
                         </Button>

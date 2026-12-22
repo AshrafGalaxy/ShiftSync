@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,7 +22,7 @@ import {
 
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 
 // ── Nav structure (role-gated) ──────────────────────────────────────────
@@ -86,6 +86,27 @@ export function Sidebar({
     const isAdmin = userRole === "admin";
     const homeHref = isFaculty ? "/dashboard/faculty" : isStudent ? "/dashboard/student" : "/dashboard";
     const initials = (userName || "U").split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+
+    // Keyboard shortcuts: Cmd/Ctrl + 1..6 (role-gated)
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+            const target = e.target as HTMLElement | null;
+            if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) {
+                return;
+            }
+            const digit = Number(e.key);
+            if (!Number.isInteger(digit) || digit < 1 || digit > 6) return;
+            const match = ADMIN_LINKS.find(
+                (l) => typeof l.kbd === "string" && l.kbd.endsWith(String(digit))
+            );
+            if (!match || !match.href || !match.roles?.includes(userRole)) return;
+            e.preventDefault();
+            router.push(match.href);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [router, userRole]);
 
     const sidebarVariants = {
         open: { x: 0, opacity: 1 },
@@ -191,7 +212,6 @@ export function Sidebar({
                             <div className="p-4 border-t border-slate-800 shrink-0 space-y-3">
                                 <div className="flex items-center gap-3">
                                     <Avatar className="w-9 h-9 border border-slate-700 shrink-0">
-                                        <AvatarImage src="" />
                                         <AvatarFallback className="bg-gradient-to-r from-teal-500 to-emerald-500 text-white text-xs font-semibold">
                                             {initials}
                                         </AvatarFallback>
