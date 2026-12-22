@@ -133,7 +133,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Logic tests
-        run: node --test tests/logic.test.mjs
+        run: node --test tests/*.test.mjs
 
       - name: Production build
         env:
