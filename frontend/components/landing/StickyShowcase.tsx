@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from "framer-motion";
 import {
   Upload,
@@ -11,7 +11,6 @@ import {
   FileSpreadsheet,
   CalendarRange,
   FileText,
-  ChevronRight,
 } from "lucide-react";
 
 // ─── Section definitions ──────────────────────────────────────────────────────

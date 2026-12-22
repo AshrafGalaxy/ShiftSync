@@ -1,7 +1,7 @@
 "use client";
 import { toast } from "sonner";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Plus, Loader2, Server, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,9 +15,9 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
     const [tags, setTags] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [existingRooms, setExistingRooms] = useState<Array<{ id: string; name: string; type: string; capacity: number; tags?: string[] }>>([]);
-    const supabase = createClient();
+    const [supabase] = useState(() => createClient());
 
-    const fetchRooms = async () => {
+    const fetchRooms = useCallback(async () => {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return;
         const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
@@ -30,12 +30,12 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
                 .order("created_at", { ascending: false });
             if (data) setExistingRooms(data);
         }
-    };
+    }, [supabase]);
 
     useEffect(() => {
         const timer = setTimeout(() => { void fetchRooms(); }, 0);
         return () => clearTimeout(timer);
-    }, []);
+    }, [fetchRooms]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

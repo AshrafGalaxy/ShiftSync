@@ -510,9 +510,11 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
         throw new Error(skipped.length ? `No matching active faculty IDs: ${skipped.join(", ")}. Upload Faculty CSV first.` : "No valid workload rows.");
       const { error } = await supabase.from("workloads").insert(payloads);
       if (error) throw new Error(error.message);
-      skipped.length
-        ? toast.warning(`Imported ${payloads.length} workloads. Skipped: ${skipped.join(", ")}`)
-        : toast.success(`Imported ${payloads.length} workloads`);
+      if (skipped.length) {
+        toast.warning(`Imported ${payloads.length} workloads. Skipped: ${skipped.join(", ")}`);
+      } else {
+        toast.success(`Imported ${payloads.length} workloads`);
+      }
     }
   };
 

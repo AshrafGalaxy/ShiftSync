@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { Trash2, AlertTriangle, Loader2, CalendarDays, ExternalLink, Clock, History, TriangleAlert, ScrollText, Download, CheckCircle2, Star, TrendingUp, TrendingDown, LayoutGrid } from "lucide-react";
@@ -42,7 +42,7 @@ export default function HistoryPage() {
     const router = useRouter();
     const [supabase] = useState(() => createClient());
 
-    const fetchHistory = async () => {
+    const fetchHistory = useCallback(async () => {
         setIsLoading(true);
         try {
             const { data: { user } } = await supabase.auth.getUser();
@@ -75,7 +75,7 @@ export default function HistoryPage() {
         } finally {
             setIsLoading(false);
         }
-    };
+    }, [supabase]);
 
     const openLogsModal = async (record: HistoryRecord) => {
         setLogsRecord(record);
@@ -99,7 +99,7 @@ export default function HistoryPage() {
     useEffect(() => {
         const timer = setTimeout(() => { void fetchHistory(); }, 0);
         return () => clearTimeout(timer);
-    }, []);
+    }, [fetchHistory]);
 
     // Auto-scroll logs modal to bottom when it opens
     useEffect(() => {

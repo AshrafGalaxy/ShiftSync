@@ -143,6 +143,20 @@ function AdminFacultyDirectory() {
     const [searchQuery, setSearchQuery] = useState("");
     const [viewingFaculty, setViewingFaculty] = useState<FacultyRecord | null>(null);
 
+    const loadGeneration = useCallback(async (genId: string) => {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data: prof } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
+        if (!prof?.institution_id) return;
+        const { data } = await supabase
+            .from("generated_timetables")
+            .select("matrix_data")
+            .eq("id", genId)
+            .eq("institution_id", prof.institution_id)
+            .single();
+        setAllSlots(extractSlots(data?.matrix_data));
+    }, [supabase]);
+
     const fetchData = useCallback(async () => {
         setIsLoading(true);
         try {
@@ -208,21 +222,7 @@ function AdminFacultyDirectory() {
         } finally {
             setIsLoading(false);
         }
-    }, [supabase]);
-
-    const loadGeneration = async (genId: string) => {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
-        const { data: prof } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
-        if (!prof?.institution_id) return;
-        const { data } = await supabase
-            .from("generated_timetables")
-            .select("matrix_data")
-            .eq("id", genId)
-            .eq("institution_id", prof.institution_id)
-            .single();
-        setAllSlots(extractSlots(data?.matrix_data));
-    };
+    }, [supabase, loadGeneration]);
 
     useEffect(() => {
         const timer = setTimeout(() => { void fetchData(); }, 0);
@@ -505,9 +505,24 @@ function FacultyPersonalPortal({
     const [inboundRequests, setInboundRequests] = useState<SubRequest[]>([]);
     const [respondingTo, setRespondingTo] = useState<string | null>(null);
 
-    // Generation versions
-    const [generations, setGenerations] = useState<GenerationRecord[]>([]);
-    const [selectedGenId, setSelectedGenId] = useState<string>("");
+    const loadSlots = useCallback(async (genId: string, facId: string, facName?: string, instId?: string) => {
+        const scopedInstId = instId ?? institutionId;
+        let query = supabase.from("generated_timetables").select("matrix_data").eq("id", genId);
+        if (scopedInstId) query = query.eq("institution_id", scopedInstId);
+        const { data } = await query.single();
+        const allExtracted = extractSlots(data?.matrix_data);
+
+        // The solver stores faculty_id as the payload shortcode (e.g. "F001"),
+        // NOT the DB UUID. Match by UUID first; if nothing found, fall back to
+        // matching by faculty_name (which is set from the preset's f.name field).
+        let slots = allExtracted.filter(s => s.faculty_id === facId);
+        if (slots.length === 0 && facName) {
+            slots = allExtracted.filter(
+                s => (s.faculty_name ?? "").toLowerCase().trim() === facName.toLowerCase().trim()
+            );
+        }
+        setAllSlots(slots);
+    }, [supabase, institutionId]);
 
     const fetchData = useCallback(async () => {
         setIsLoading(true);
@@ -577,7 +592,6 @@ function FacultyPersonalPortal({
                 supabase.rpc("get_institution_colleagues"),
             ]);
             const gens = gensRes.data ?? [];
-            setGenerations(gens);
 
             const colleagueMap = new Map<string, { id: string; full_name: string | null; role: string }>();
             ((colleaguesRes.data ?? []) as Array<{ id: string; full_name: string | null; role: string }>).forEach((c) => {
@@ -586,7 +600,6 @@ function FacultyPersonalPortal({
 
             const activeGen = gens.find((g: { is_active?: boolean; id: string }) => g.is_active) ?? gens[0];
             if (activeGen && fac?.id) {
-                setSelectedGenId(activeGen.id);
                 const displayName = overrideName ?? profile.full_name ?? undefined;
                 await loadSlots(activeGen.id, fac.id, displayName, prof.institution_id);
             }
@@ -620,31 +633,7 @@ function FacultyPersonalPortal({
         } finally {
             setIsLoading(false);
         }
-    }, [supabase, profile.id, profile.full_name, overrideAsId, overrideName]);
-
-    const loadSlots = async (genId: string, facId: string, facName?: string, instId?: string) => {
-        const scopedInstId = instId ?? institutionId;
-        let query = supabase.from("generated_timetables").select("matrix_data").eq("id", genId);
-        if (scopedInstId) query = query.eq("institution_id", scopedInstId);
-        const { data } = await query.single();
-        const allExtracted = extractSlots(data?.matrix_data);
-
-        // The solver stores faculty_id as the payload shortcode (e.g. "F001"),
-        // NOT the DB UUID. Match by UUID first; if nothing found, fall back to
-        // matching by faculty_name (which is set from the preset's f.name field).
-        let slots = allExtracted.filter(s => s.faculty_id === facId);
-        if (slots.length === 0 && facName) {
-            slots = allExtracted.filter(
-                s => (s.faculty_name ?? "").toLowerCase().trim() === facName.toLowerCase().trim()
-            );
-        }
-        setAllSlots(slots);
-    };
-
-    const handleGenChange = async (genId: string) => {
-        setSelectedGenId(genId);
-        if (facultySetting?.id) await loadSlots(genId, facultySetting.id, overrideName ?? profile.full_name);
-    };
+    }, [supabase, profile.id, profile.full_name, overrideAsId, overrideName, loadSlots]);
 
     useEffect(() => {
         const timer = setTimeout(() => { void fetchData(); }, 0);

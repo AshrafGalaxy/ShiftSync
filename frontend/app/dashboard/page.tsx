@@ -1,19 +1,18 @@
-﻿"use client";
+"use client";
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import { Play, FileText, CheckCircle2, Clock, Users, Building, GraduationCap, Database, Loader2, RefreshCcw, AlertOctagon, Download, Settings, UploadCloud, FlaskConical, BookOpen, ChevronRight, BarChart3, AlertCircle, ScrollText, AlertTriangle, XCircle } from "lucide-react";
+import { motion } from "framer-motion";
+import { Play, CheckCircle2, Clock, Users, Building, GraduationCap, Database, Loader2, RefreshCcw, AlertOctagon, Download, Settings, UploadCloud, FlaskConical, BookOpen, ChevronRight, BarChart3, AlertCircle, ScrollText, AlertTriangle, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { createClient } from "@/utils/supabase/client";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { SolverLoadingGear } from "@/components/ui/svg-illustrations";
 
 import RoomForm from "@/components/forms/RoomForm";
 import FacultyForm from "@/components/forms/FacultyForm";
@@ -27,7 +26,6 @@ import SolverConsoleModal from "@/components/SolverConsoleModal";
 
 export default function DashboardOverview() {
     const [isMounted, setIsMounted] = useState(false);
-    const [isGenerating, setIsGenerating] = useState(false);
     const [isSolverModalOpen, setIsSolverModalOpen] = useState(false);
     const readinessSeqRef = useRef(0);
     const readinessAbortRef = useRef<AbortController | null>(null);
@@ -42,7 +40,6 @@ export default function DashboardOverview() {
     }
     const [readiness, setReadiness] = useState<{ ready: boolean; score: number; critical: ReadinessIssue[]; warnings: ReadinessIssue[]; total_issues: number } | null>(null);
     const [currentPayload, setCurrentPayload] = useState<Record<string, unknown> | null>(null);
-    const [generationStep, setGenerationStep] = useState(0);
     const [isDbReady, setIsDbReady] = useState<boolean>(false);
     const [lastRunLogs, setLastRunLogs] = useState<string[]>([]);
     const [lastRunScore, setLastRunScore] = useState<number | null>(null);
@@ -306,8 +303,13 @@ export default function DashboardOverview() {
         }
     };
 
+    const fetchStatsRef = useRef<() => Promise<void>>(async () => {});
     useEffect(() => {
-        const timer = setTimeout(() => { void fetchDashboardStats(); }, 0);
+        fetchStatsRef.current = fetchDashboardStats;
+    });
+
+    useEffect(() => {
+        const timer = setTimeout(() => { void fetchStatsRef.current(); }, 0);
         return () => {
             clearTimeout(timer);
             readinessAbortRef.current?.abort();
@@ -883,15 +885,11 @@ export default function DashboardOverview() {
                 </CardHeader>
 
                 <CardContent className="pt-0 pb-5 px-6">
-                    <AnimatePresence mode="wait">
-                        {!isGenerating ? (
-                            <motion.div
-                                key="idle"
-                                initial={{ opacity: 0, y: 6 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -6 }}
-                                className="space-y-3"
-                            >
+                    <motion.div
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="space-y-3"
+                    >
                                 {/* Premium centered CTA — not full-width */}
                                 <div className="flex justify-center py-1">
                                     <Button
@@ -1024,53 +1022,6 @@ export default function DashboardOverview() {
                                     </div>
                                 )}
                             </motion.div>
-                        ) : (
-                            <motion.div
-                                key="generating"
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className="flex items-center gap-5 bg-slate-50 dark:bg-slate-900/50 p-5 rounded-xl border border-blue-100 dark:border-blue-900/30"
-                            >
-                                <div className="relative w-16 h-16 flex justify-center items-center shrink-0">
-                                    {generationStep < 3 ? (
-                                        <SolverLoadingGear className="w-full h-full drop-shadow-lg" />
-                                    ) : (
-                                        <motion.div
-                                            initial={{ scale: 0 }}
-                                            animate={{ scale: 1 }}
-                                            className="w-14 h-14 bg-teal-500 rounded-full flex justify-center items-center shadow-lg shadow-teal-500/30"
-                                        >
-                                            <CheckCircle2 className="w-7 h-7 text-white" />
-                                        </motion.div>
-                                    )}
-                                </div>
-                                <div className="space-y-2 flex-1 min-w-0">
-                                    <h3 className="font-semibold text-base text-slate-900 dark:text-slate-50">
-                                        {generationStep === 0 && "Validating Geometry..."}
-                                        {generationStep === 1 && "Booting Engine..."}
-                                        {generationStep === 2 && "Synthesizing Timetable..."}
-                                        {generationStep === 3 && "Finalizing Matrix..."}
-                                        {generationStep === 4 && "Synchronization Complete!"}
-                                    </h3>
-                                    <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2 overflow-hidden">
-                                        <motion.div
-                                            className={`h-full ${generationStep >= 3 ? "bg-teal-500" : "bg-gradient-to-r from-blue-500 to-indigo-500"}`}
-                                            initial={{ width: "0%" }}
-                                            animate={{ width: ["10%","40%","70%","90%","100%"][generationStep] ?? "100%" }}
-                                            transition={{ duration: 0.5 }}
-                                        />
-                                    </div>
-                                    <p className="text-xs text-slate-500 font-mono truncate">
-                                        {generationStep === 0 && "> Validating workloads & constraints..."}
-                                        {generationStep === 1 && "> Initializing CP-SAT Solver..."}
-                                        {generationStep === 2 && "> Resolving room/teacher conflicts..."}
-                                        {generationStep === 3 && "> Distributing lunch breaks & gaps..."}
-                                        {generationStep >= 4 && "> Saving to database..."}
-                                    </p>
-                                </div>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
                 </CardContent>
 
             </Card>

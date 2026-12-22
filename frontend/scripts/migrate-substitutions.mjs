@@ -1,7 +1,6 @@
 // Run: node scripts/migrate-substitutions.mjs
 import { createClient } from "@supabase/supabase-js";
 import * as dotenv from "dotenv";
-import { readFileSync } from "fs";
 import path from "path";
 
 dotenv.config({ path: path.resolve(process.cwd(), ".env.local") });
