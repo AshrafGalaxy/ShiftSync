@@ -77,24 +77,35 @@ export default function DashboardOverview() {
 
     
     const buildDynamicPayload = async (instId: string) => {
-        const { data: inst } = await supabase.from("institutions").select("*").eq("id", instId).single();
-        const { data: rooms } = await supabase.from("rooms").select("*").eq("institution_id", instId).eq("is_archived", false);
-        const { data: facSettings } = await supabase.from("faculty_settings").select("*").eq("institution_id", instId).eq("is_archived", false);
-        
+        const [{ data: inst }, { data: rooms }, { data: facSettings }, { data: allWorkloads }] = await Promise.all([
+            supabase.from("institutions").select("*").eq("id", instId).single(),
+            supabase.from("rooms").select("*").eq("institution_id", instId).eq("is_archived", false),
+            supabase.from("faculty_settings").select("*").eq("institution_id", instId).eq("is_archived", false),
+            supabase.from("workloads").select("*").eq("institution_id", instId),
+        ]);
+
         if (!facSettings || facSettings.length === 0) return null;
 
-        const mappedFaculties = await Promise.all(facSettings.map(async (facSetting) => {
-            const { data: workloads } = await supabase.from("workloads").select("*").eq("faculty_id", facSetting.id);
+        // Single bulk query grouped client-side (eliminates N+1)
+        const workloadsByFaculty = new Map<string, typeof allWorkloads>();
+        (allWorkloads || []).forEach((w) => {
+            const list = workloadsByFaculty.get(w.faculty_id) ?? [];
+            list.push(w);
+            workloadsByFaculty.set(w.faculty_id, list);
+        });
+
+        const mappedFaculties = facSettings.map((facSetting) => {
+            const workloads = workloadsByFaculty.get(facSetting.id) ?? [];
             const realName = facSetting.name || facSetting.faculty_csv_id || `Faculty ${facSetting.id.slice(0, 8)}`;
             return {
                 id: facSetting.id,
                 name: realName,
                 shift: (!facSetting.shift_hours || facSetting.shift_hours.length === 0) ? (inst?.time_slots || []) : facSetting.shift_hours,
                 max_load_hrs: facSetting.max_load_hrs,
-                max_continuous_hrs: facSetting.max_continuous_hrs || 3,
+                max_continuous_hrs: facSetting.max_continuous_hrs || inst?.max_continuous_lectures || 3,
                 blocked_slots: (facSetting.blocked_slots || []).filter((s: { day?: string; time?: number }) => s.day && s.time !== undefined),
                 class_teacher_for: facSetting.class_teacher_for,
-                workload: (workloads || []).map(w => ({
+                workload: workloads.map(w => ({
                     id: w.id,
                     type: w.type || "Theory",
                     subject: w.subject_code || "Unknown Subject",
@@ -102,54 +113,79 @@ export default function DashboardOverview() {
                     hours: w.weekly_hours || 1,
                     consecutive_hours: w.consecutive_hours || 1,
                     required_tags: Array.isArray(w.required_tags) ? w.required_tags : [],
-                    is_online: w.is_online || false
-                }))
+                    min_room_capacity: typeof w.min_room_capacity === "number" && w.min_room_capacity > 0 ? w.min_room_capacity : null,
+                    is_online: w.is_online || false,
+                })),
             };
-        }));
+        });
 
         let customRules: Array<Record<string, unknown>> = [];
         const storedPins = localStorage.getItem(`pinned_classes_${instId}`);
         if (storedPins) {
             try {
                 const pins = JSON.parse(storedPins);
-                customRules = pins.map((pin: string, index: number) => {
-                    const parts = pin.split("|");
-                    const w_id = parts[0];
-                    return {
-                        id: `PIN_${index}`,
-                        condition_field: "workload_id",
-                        condition_operator: "EQUALS",
-                        condition_value: w_id,
-                        action_type: "FORCE_PIN",
-                        action_value: `${parts[1]}|${parts[2]}|${parts[3]}`
-                    };
-                });
-            } catch (e) {}
+                if (Array.isArray(pins)) {
+                    customRules = pins.map((pin: string, index: number) => {
+                        let wId = "";
+                        let room = "";
+                        let day = "";
+                        let slot = "";
+                        if (pin.startsWith("[")) {
+                            const parsed = JSON.parse(pin) as [string, string, string, number];
+                            [wId, room, day] = parsed;
+                            slot = String(parsed[3]);
+                        } else {
+                            const parts = pin.split("|");
+                            [wId, room, day, slot] = parts;
+                        }
+                        return {
+                            id: `PIN_${index}`,
+                            condition_field: "workload_id",
+                            condition_operator: "EQUALS",
+                            condition_value: wId,
+                            action_type: "FORCE_PIN",
+                            action_value: `${room}|${day}|${slot}`,
+                        };
+                    }).filter((r) => Boolean(r.condition_value));
+                }
+            } catch {
+                // ignore malformed stored pins
+            }
         }
 
         const lunchMap: Record<string, number> = {};
         const rawLunch = inst?.lunch_slot;
-        if (rawLunch && typeof rawLunch === 'object' && !Array.isArray(rawLunch)) {
+        if (rawLunch && typeof rawLunch === "object" && !Array.isArray(rawLunch)) {
             Object.assign(lunchMap, rawLunch);
         } else {
-            const lunchHour = typeof rawLunch === 'number' ? rawLunch : 13;
+            const lunchHour = typeof rawLunch === "number" ? rawLunch : 13;
             (inst?.days_active || []).forEach((day: string) => { lunchMap[day] = lunchHour; });
         }
         (inst?.days_active || []).forEach((day: string) => {
             if (!(day in lunchMap)) lunchMap[day] = 13;
         });
 
+        const rawPrefs = (inst?.solver_preferences && typeof inst.solver_preferences === "object" && !Array.isArray(inst.solver_preferences))
+            ? inst.solver_preferences
+            : {};
+        const rawGroupSizes = (inst?.group_sizes && typeof inst.group_sizes === "object" && !Array.isArray(inst.group_sizes))
+            ? inst.group_sizes
+            : {};
+
         return {
             college_settings: {
                 days_active: inst?.days_active || [],
                 time_slots: inst?.time_slots || [],
                 lunch_slot: lunchMap,
-                custom_rules: customRules
+                max_continuous_lectures: inst?.max_continuous_lectures ?? 3,
+                group_sizes: rawGroupSizes,
+                solver_preferences: rawPrefs,
+                custom_rules: customRules,
             },
             rooms_config: {
-                rooms: rooms?.map(r => ({ id: r.name, type: r.type, capacity: r.capacity, tags: r.tags })) || []
+                rooms: rooms?.map(r => ({ id: r.name, type: r.type, capacity: r.capacity, tags: r.tags })) || [],
             },
-            faculty: mappedFaculties
+            faculty: mappedFaculties,
         };
     };
 
@@ -352,11 +388,27 @@ export default function DashboardOverview() {
             const { data: inst } = await supabase.from("institutions").select("*").eq("id", exportInstId).single();
             const { data: rooms } = await supabase.from("rooms").select("*").eq("institution_id", exportInstId);
             const lunchMap: Record<string, number> = {};
-            (inst?.days_active || []).forEach((d: string) => { lunchMap[d] = inst?.lunch_slot ?? 13; });
+            const rawLunch = inst?.lunch_slot;
+            if (rawLunch && typeof rawLunch === "object" && !Array.isArray(rawLunch)) {
+                (inst?.days_active || []).forEach((d: string) => {
+                    const val = (rawLunch as Record<string, unknown>)[d];
+                    lunchMap[d] = typeof val === "number" ? val : 13;
+                });
+            } else {
+                const defaultLunch = typeof rawLunch === "number" ? rawLunch : 13;
+                (inst?.days_active || []).forEach((d: string) => { lunchMap[d] = defaultLunch; });
+            }
             const dynamicPayload = {
-                college_settings: { days_active: inst?.days_active, time_slots: inst?.time_slots, lunch_slot: lunchMap, custom_rules: [] },
+                college_settings: {
+                    days_active: inst?.days_active || [],
+                    time_slots: inst?.time_slots || [],
+                    lunch_slot: lunchMap,
+                    group_sizes: (inst?.group_sizes && typeof inst.group_sizes === "object" && !Array.isArray(inst.group_sizes)) ? inst.group_sizes : {},
+                    solver_preferences: (inst?.solver_preferences && typeof inst.solver_preferences === "object" && !Array.isArray(inst.solver_preferences)) ? inst.solver_preferences : {},
+                    custom_rules: [],
+                },
                 rooms_config: { rooms: rooms?.map(r => ({ id: r.name, type: r.type, capacity: r.capacity, tags: r.tags })) || [] },
-                faculty: []
+                faculty: [],
             };
             const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dynamicPayload, null, 2));
             const a = document.createElement('a');

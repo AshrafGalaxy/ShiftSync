@@ -97,27 +97,28 @@ export async function POST(req: NextRequest) {
             return NextResponse.json(detail, { status: pythonRes.status });
         }
 
-        // 2. Save successful generation
-        const { error: insertErr } = await supabase.from("generated_timetables").insert({
-            institution_id: instId,
-            is_active: true,
-            matrix_data: {
-                ...data,
-                progress_log: data.progress_log || [],
-                optimality_score: data.optimality_score ?? null,
-            },
-            status: data.status || "success",
-        });
+        // 2. Atomically deactivate previous active rows and publish the new timetable
+        const { data: publishedId, error: publishErr } = await supabase.rpc(
+            "publish_generated_timetable",
+            {
+                p_matrix_data: {
+                    ...data,
+                    progress_log: data.progress_log || [],
+                    optimality_score: data.optimality_score ?? null,
+                },
+                p_status: data.status || "success",
+            }
+        );
 
-        if (insertErr) {
-            console.error("[generate] Database insert error:", insertErr.message);
+        if (publishErr) {
+            console.error("[generate] Publish RPC error:", publishErr.message);
             return NextResponse.json(
                 { error: "Failed to save generated timetable." },
                 { status: 500 }
             );
         }
 
-        return NextResponse.json(data);
+        return NextResponse.json({ ...data, timetable_id: publishedId });
     } catch (err: unknown) {
         console.error("[generate] Proxy error:", err);
         return NextResponse.json({ error: "Timetable generation failed." }, { status: 500 });

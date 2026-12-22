@@ -55,9 +55,9 @@ export function Sidebar({
     isOpen,
     onToggle,
     institutionName = "ShiftSync",
-    userEmail = "admin@institution.edu",
-    userRole = "admin",
-    userName = "Admin",
+    userEmail = "",
+    userRole = "user",
+    userName = "User",
 }: SidebarProps) {
     const pathname = usePathname();
     const router = useRouter();
@@ -69,7 +69,10 @@ export function Sidebar({
     };
 
     const isFaculty = userRole === "faculty";
-    const initials = userName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
+    const isStudent = userRole === "student";
+    const isAdmin = userRole === "admin";
+    const homeHref = isFaculty ? "/dashboard/faculty" : isStudent ? "/dashboard/student" : "/dashboard";
+    const initials = (userName || "U").split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2);
 
     const sidebarVariants = {
         open: { x: 0, opacity: 1 },
@@ -101,7 +104,7 @@ export function Sidebar({
                         >
                             {/* Logo header */}
                             <div className="p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
-                                <Link href={isFaculty ? "/dashboard/faculty" : "/dashboard"} className="flex items-center gap-2.5">
+                                <Link href={homeHref} className="flex items-center gap-2.5">
                                     <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center shrink-0">
                                         <Cpu className="w-4 h-4 text-white" />
                                     </div>
@@ -187,10 +190,18 @@ export function Sidebar({
                                                 className={`text-[9px] px-1.5 py-0 h-4 shrink-0 font-bold ${
                                                     isFaculty
                                                         ? "bg-blue-500/20 text-blue-300 border-blue-500/30"
-                                                        : "bg-violet-500/20 text-violet-300 border-violet-500/30"
+                                                        : isStudent
+                                                            ? "bg-sky-500/20 text-sky-300 border-sky-500/30"
+                                                            : "bg-violet-500/20 text-violet-300 border-violet-500/30"
                                                 }`}
                                             >
-                                                {isFaculty ? <><GraduationCap className="w-2.5 h-2.5 mr-0.5 inline" />FACULTY</> : <><Shield className="w-2.5 h-2.5 mr-0.5 inline" />ADMIN</>}
+                                                {isFaculty
+                                                    ? <><GraduationCap className="w-2.5 h-2.5 mr-0.5 inline" />FACULTY</>
+                                                    : isStudent
+                                                        ? <><GraduationCap className="w-2.5 h-2.5 mr-0.5 inline" />STUDENT</>
+                                                        : isAdmin
+                                                            ? <><Shield className="w-2.5 h-2.5 mr-0.5 inline" />ADMIN</>
+                                                            : "USER"}
                                             </Badge>
                                         </div>
                                         <p className="text-[11px] text-slate-500 truncate">{userEmail}</p>

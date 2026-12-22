@@ -14,17 +14,24 @@ import { Sidebar } from "@/components/Sidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-// Admin-only routes — faculty gets redirected away from these
+// Admin-only routes — faculty and students get redirected away from these
 const ADMIN_ONLY_ROUTES = [
-    "/dashboard",
     "/dashboard/resources",
     "/dashboard/history",
     "/dashboard/manage",
 ];
 
+function isAdminOnlyRoute(pathname: string): boolean {
+    if (pathname === "/dashboard") return true;
+    return ADMIN_ONLY_ROUTES.some(
+        (route) => pathname === route || pathname.startsWith(`${route}/`)
+    );
+}
+
 const pageMetaMap: Record<string, { title: string; sub: string }> = {
     "/dashboard":           { title: "Overview",            sub: "AI engine, data ingestion & system health" },
     "/dashboard/timetable": { title: "Master Timetable",    sub: "View and export the generated schedule" },
+    "/dashboard/student":   { title: "My Schedule",         sub: "Your batch timetable" },
     "/dashboard/resources": { title: "Resource Heatmap",    sub: "Room and faculty utilisation analysis" },
     "/dashboard/history":   { title: "Generation History",  sub: "All past timetable runs and results" },
     "/dashboard/faculty":   { title: "Faculty",             sub: "Faculty profiles and workload overview" },
@@ -36,9 +43,9 @@ const pageMetaMap: Record<string, { title: string; sub: string }> = {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     const [isSidebarOpen, setSidebarOpen] = useState(true);
     const [institutionName, setInstitutionName] = useState("ShiftSync");
-    const [userEmail, setUserEmail] = useState("admin@institution.edu");
-    const [userRole, setUserRole] = useState<string>("admin");
-    const [userName, setUserName] = useState<string>("Admin");
+    const [userEmail, setUserEmail] = useState("");
+    const [userRole, setUserRole] = useState<string>("user");
+    const [userName, setUserName] = useState<string>("User");
     const [notifications, setNotifications] = useState<{id: string; type: "error"|"warning"|"success"; title: string; body: string; ts?: string; link?: string}[]>([]);
     const [notifOpen, setNotifOpen] = useState(false);
     const [notifRead, setNotifRead] = useState(false);
@@ -58,7 +65,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) { router.push("/login"); return; }
 
-            setUserEmail(user.email || "admin@institution.edu");
+            setUserEmail(user.email || "");
 
             const { data: profile } = await supabase
                 .from("profiles")
@@ -67,13 +74,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 .single();
 
             if (profile) {
-                const role = profile.role ?? "admin";
+                const role = profile.role ?? "user";
                 setUserRole(role);
-                setUserName(profile.full_name ?? "User");
+                setUserName(profile.full_name || "User");
 
-                // Faculty redirect: if on an admin-only page, send to faculty portal
-                if (role === "faculty" && ADMIN_ONLY_ROUTES.includes(pathname)) {
+                // Role-based route gating (prefix-safe)
+                if (role === "faculty" && (isAdminOnlyRoute(pathname) || pathname === "/dashboard/student" || pathname.startsWith("/dashboard/student/"))) {
                     router.replace("/dashboard/faculty");
+                    return;
+                }
+                if (role === "student" && (isAdminOnlyRoute(pathname) || pathname === "/dashboard/faculty" || pathname.startsWith("/dashboard/faculty/"))) {
+                    router.replace("/dashboard/student");
                     return;
                 }
 
@@ -179,7 +190,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
                         <div className="hidden md:flex items-center gap-1.5 min-w-0">
                             <Link
-                                href={userRole === "faculty" ? "/dashboard/faculty" : "/dashboard"}
+                                href={
+                                    userRole === "faculty"
+                                        ? "/dashboard/faculty"
+                                        : userRole === "student"
+                                            ? "/dashboard/student"
+                                            : "/dashboard"
+                                }
                                 className="text-sm font-semibold text-slate-400 dark:text-slate-500 hover:text-violet-600 dark:hover:text-violet-400 transition-colors shrink-0"
                             >
                                 ShiftSync
