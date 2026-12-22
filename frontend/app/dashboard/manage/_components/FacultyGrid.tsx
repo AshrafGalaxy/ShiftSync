@@ -22,6 +22,8 @@ interface FacultyGridProps {
 
 export default function FacultyGrid({ data, institutionId, onDataChange, workloads = [], assignedLoadMap }: FacultyGridProps) {
     const [editingFaculty, setEditingFaculty] = useState<Faculty | null>(null);
+    const [pendingDeleteFaculty, setPendingDeleteFaculty] = useState<Faculty | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [archivingId, setArchivingId] = useState<string | null>(null);
     const supabase = createClient();
@@ -182,7 +184,14 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
                 {archivingId === row.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : row.is_archived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
             </Button>
             {row.is_archived && (
-                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50" onClick={() => handleDelete(row.id)} title="Permanently Delete">
+                <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50"
+                    onClick={() => setPendingDeleteFaculty(row)}
+                    title="Permanently Delete"
+                    aria-label={`Permanently delete ${row.full_name ?? "faculty"}`}
+                >
                     <Trash2 className="w-3.5 h-3.5" />
                 </Button>
             )}
@@ -200,6 +209,41 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
                 emptyMessage="No faculty configured yet. Add faculty in the Overview tab."
                 customActions={customActions}
             />
+
+            {/* Permanent Delete Confirmation Modal */}
+            <Dialog open={!!pendingDeleteFaculty} onOpenChange={(open) => { if (!open && !isDeleting) setPendingDeleteFaculty(null); }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-red-600">
+                            <AlertTriangle className="w-4 h-4" />
+                            Permanently Delete Faculty?
+                        </DialogTitle>
+                        <DialogDescription>
+                            Deleting <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingDeleteFaculty?.full_name ?? "this faculty member"}</span> will permanently remove their profile and cascade-delete all workloads assigned to them. This cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                        <Button variant="ghost" disabled={isDeleting} onClick={() => setPendingDeleteFaculty(null)}>Cancel</Button>
+                        <Button
+                            variant="destructive"
+                            disabled={isDeleting}
+                            onClick={async () => {
+                                if (!pendingDeleteFaculty) return;
+                                setIsDeleting(true);
+                                try {
+                                    await handleDelete(pendingDeleteFaculty.id);
+                                    setPendingDeleteFaculty(null);
+                                } finally {
+                                    setIsDeleting(false);
+                                }
+                            }}
+                        >
+                            {isDeleting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                            Permanently Delete
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             {/* Edit Modal */}
             <Dialog open={!!editingFaculty} onOpenChange={(open) => !open && setEditingFaculty(null)}>

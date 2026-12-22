@@ -12,6 +12,7 @@ import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SolverLoadingGear } from "@/components/ui/svg-illustrations";
 
 import RoomForm from "@/components/forms/RoomForm";
@@ -405,6 +406,7 @@ export default function DashboardOverview() {
     // JSON parsing bypass code left unchanged below 
     const [isSeeding, setIsSeeding] = useState(false);
     const [isClearing, setIsClearing] = useState(false);
+    const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
     const exportTemplate = async () => {
         try {
@@ -468,6 +470,7 @@ export default function DashboardOverview() {
             }
 
             toast.success("Database cleared successfully", { description: "All testing records have been erased." });
+            setConfirmClearOpen(false);
             void fetchDashboardStats();
         } catch (err: unknown) {
             console.error("Clearing Error:", err);
@@ -695,7 +698,7 @@ export default function DashboardOverview() {
                         Export JSON
                     </Button>
                     <Button
-                        onClick={clearDatabase}
+                        onClick={() => setConfirmClearOpen(true)}
                         disabled={isSeeding || isClearing}
                         variant="outline"
                         size="sm"
@@ -707,7 +710,30 @@ export default function DashboardOverview() {
                 </div>
             </div>
 
-            {/* â”€â”€ Last-Generation Summary Strip â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+            <Dialog open={confirmClearOpen} onOpenChange={(o) => { if (!isClearing) setConfirmClearOpen(o); }}>
+                <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2 text-red-600">
+                            <AlertTriangle className="w-5 h-5" />
+                            Clear Institution Data?
+                        </DialogTitle>
+                        <DialogDescription>
+                            This permanently deletes all workloads, faculty records, and rooms for this institution (active and archived). Generated history is preserved, and this action cannot be undone.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-0">
+                        <Button variant="outline" disabled={isClearing} onClick={() => setConfirmClearOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button variant="destructive" disabled={isClearing} onClick={() => { void clearDatabase(); }}>
+                            {isClearing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                            Permanently Clear All Data
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* ── Last-Generation Summary Strip ─────────────────────────── */}
             {lastGenSummary && (
                 <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
                     {/* Status badge */}
@@ -740,11 +766,11 @@ export default function DashboardOverview() {
                     )}
                     <span className="text-xs text-slate-500">{lastGenSummary.slots} slots scheduled</span>
                     <span className="text-xs text-slate-400 ml-auto">{lastGenSummary.date}</span>
-                    <button onClick={() => router.push('/dashboard/history')} className="text-[10px] font-semibold text-violet-600 dark:text-violet-400 hover:underline shrink-0">View History â†’</button>
+                    <button onClick={() => router.push('/dashboard/history')} className="text-[10px] font-semibold text-violet-600 dark:text-violet-400 hover:underline shrink-0">View History →</button>
                 </div>
             )}
 
-            {/* â”€â”€ AI Solver Engine Card â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+            {/* ── AI Solver Engine Card ───────────────────────────────────── */}
             <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-md relative overflow-hidden transition-all duration-300 hover:shadow-lg hover:border-violet-200 dark:hover:border-violet-800/40">
                 {/* Ambient glow */}
                 <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-violet-500/6 to-transparent blur-[80px] rounded-full pointer-events-none" />
@@ -817,7 +843,7 @@ export default function DashboardOverview() {
                                     </div>
                                 </div>
 
-                                {/* Issues list â€” wraps on mobile */}
+                                {/* Issues list — wraps on mobile */}
                                 {!readiness.ready && readiness.critical && readiness.critical.length > 0 && (
                                     <div className="mt-3 space-y-1.5">
                                         {readiness.critical.map((iss, i: number) => (
@@ -866,7 +892,7 @@ export default function DashboardOverview() {
                                 exit={{ opacity: 0, y: -6 }}
                                 className="space-y-3"
                             >
-                                {/* Premium centered CTA â€” not full-width */}
+                                {/* Premium centered CTA — not full-width */}
                                 <div className="flex justify-center py-1">
                                     <Button
                                         onClick={startGeneration}
@@ -887,7 +913,7 @@ export default function DashboardOverview() {
                                     </Button>
                                 </div>
 
-                                {/* Smart Suggestions â€” from readiness data */}
+                                {/* Smart Suggestions — from readiness data */}
                                 {readiness && readiness.warnings && readiness.warnings.length > 0 && (
                                     <div className="rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-900/10 overflow-hidden">
                                         <div className="flex items-center gap-1.5 px-3 py-2 border-b border-amber-200/60 dark:border-amber-800/30">
@@ -928,7 +954,7 @@ export default function DashboardOverview() {
                                     <span className="text-blue-500 dark:text-blue-400 font-medium">Pinned slots stay fixed on shuffle</span>
                                 </div>
 
-                                {/* â”€â”€ Inline Live / Last Log Panel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+                                {/* ── Inline Live / Last Log Panel ────────────────────────── */}
                                 {(isLiveStreaming || lastRunLogs.length > 0) && (
                                     <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
                                         {/* panel header */}
@@ -980,7 +1006,7 @@ export default function DashboardOverview() {
                                                 onClick={() => setShowAllLogs(p => !p)}
                                                 className="w-full py-1.5 text-[10px] font-mono text-slate-600 hover:text-slate-400 hover:bg-slate-900/60 transition-colors border-t border-slate-800"
                                             >
-                                                {showAllLogs ? 'â–² Collapse' : `â–¼ Show all ${lastRunLogs.length} lines`}
+                                                {showAllLogs ? '▲ Collapse' : `▼ Show all ${lastRunLogs.length} lines`}
                                             </button>
                                         )}
 
@@ -1049,7 +1075,7 @@ export default function DashboardOverview() {
 
             </Card>
 
-            {/* â”€â”€ KPI Cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+            {/* ── KPI Cards ─────────────────────────────────────────────────────── */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {stats.map((stat) => {
                     const numVal = typeof stat.value === 'number' ? stat.value : parseFloat(String(stat.value));
@@ -1096,9 +1122,11 @@ export default function DashboardOverview() {
                                             <p className="text-[11px] text-slate-400 mt-0.5">{stat.sub}</p>
                                         )}
                                         <p className={`text-[11px] font-medium mt-1.5 flex items-center gap-1 ${status.color}`}>
-                                            {numVal === 0
-                                                ? <><AlertCircle className="w-3 h-3" />{status.label}</>
-                                                : <><CheckCircle2 className="w-3 h-3" />{status.label}</>}
+                                            {status.label === "Over capacity" || status.label === "High load"
+                                                ? <><AlertTriangle className="w-3 h-3" />{status.label}</>
+                                                : status.label === "Not configured"
+                                                    ? <><AlertCircle className="w-3 h-3" />{status.label}</>
+                                                    : <><CheckCircle2 className="w-3 h-3" />{status.label}</>}
                                         </p>
                                         {/* Completion bar for Weekly Demand card */}
                                         {stat.name === "Weekly Demand" && lastGenSummary && lastGenSummary.slots > 0 && numVal > 0 && (
@@ -1123,7 +1151,7 @@ export default function DashboardOverview() {
                 })}
             </div>
 
-            {/* Constraint Templates â€” Phase 31 */}
+            {/* Constraint Templates — Phase 31 */}
             {instId && (
                 <TemplateManager
                     institutionId={instId}
@@ -1142,7 +1170,7 @@ export default function DashboardOverview() {
                         </CardHeader>
                         <CardContent>
                             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                                {/* â”€â”€ Startup-grade tab navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+                                {/* ── Startup-grade tab navigation ─────────────────────────── */}
                                 <TabsList className="w-full h-auto p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto flex-nowrap whitespace-nowrap flex gap-0.5 mb-5">
                                     {[
                                         { value: "global", icon: <Settings className="w-3.5 h-3.5" />, label: "Global Settings", activeClass: "data-[state=active]:from-blue-600 data-[state=active]:to-indigo-600" },
@@ -1170,7 +1198,7 @@ export default function DashboardOverview() {
                                     ))}
                                 </TabsList>
 
-                                {/* â”€â”€ Form content areas â€” consistent min-height prevents layout jump â”€â”€ */}
+                                {/* ── Form content areas — consistent min-height prevents layout jump ── */}
                                 <TabsContent value="global" className="mt-0">
                                     <div className="min-h-[420px]">
                                         <InstitutionForm onSuccess={() => { toast.success("Global constraints saved!"); fetchDashboardStats(); }} />
@@ -1280,7 +1308,7 @@ export default function DashboardOverview() {
 
             </div>
 
-            {/* Conflict Refiner Modal â€” Phase 34 */}
+            {/* Conflict Refiner Modal — Phase 34 */}
             <ConflictRefinerModal
                 open={!!conflictDiagnosis}
                 diagnosis={conflictDiagnosis}
@@ -1334,7 +1362,7 @@ export default function DashboardOverview() {
                     setLastRunLogs(logs);
                     setLastRunScore(score);
                     setShowAllLogs(false);
-                    setIsLiveStreaming(false); // switch panel from live â†’ last trace
+                    setIsLiveStreaming(false); // switch panel from live → last trace
                     setLastGenerationDate(new Date().toLocaleString());
                 }}
                 onSuccess={() => {
