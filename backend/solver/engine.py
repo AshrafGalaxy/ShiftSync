@@ -233,22 +233,107 @@ class TimetableEngine:
                     if wvars:
                         self.model.Add(sum(wvars) <= fatigue_limit)
 
-        # HC-9: Custom pin rules
+        # HC-9: Custom rules (FORCE_PIN, RESTRICT_TIME, FORCE_ROOM)
         for rule in getattr(self.data.college_settings, "custom_rules", []):
-            if getattr(rule, "action_type", "") == "FORCE_PIN":
+            action_type = str(getattr(rule, "action_type", "")).upper()
+            action_val = getattr(rule, "action_value", None)
+            if action_type == "FORCE_PIN":
                 w_id_target = getattr(rule, "condition_value", "")
                 try:
-                    r_t, d_t, s_t = getattr(rule, "action_value", "||").split("|")
+                    r_t, d_t, s_t = str(action_val or "||").split("|")
                     s_int = int(s_t)
                     pin_vars = [v for (fi, wi, r, d, s), v in self.variables.items()
                                 if w_id_target in wi and r == r_t and d == d_t and s == s_int]
                     if pin_vars:
                         self.model.Add(sum(pin_vars) == 1)
                 except ValueError:
-                    pass
+                    self._log(f"  [WARN] Ignoring malformed FORCE_PIN rule: {getattr(rule, 'id', '?')}")
+            elif action_type == "RESTRICT_TIME":
+                restricted = self._parse_restricted_slots(action_val)
+                if not restricted:
+                    self._log(f"  [WARN] Ignoring malformed RESTRICT_TIME rule: {getattr(rule, 'id', '?')}")
+                    continue
+                for (fi, wi, r, d, s), v in self.variables.items():
+                    f = self.faculty_map[fi]
+                    w = next((item for item in f.workload if item.id == wi), None)
+                    if not w or not self._rule_matches_workload(rule, fi, w):
+                        continue
+                    for offset in range(w.consecutive_hours):
+                        t = s + offset
+                        if (None, t) in restricted or (d.lower(), t) in restricted:
+                            self.model.Add(v == 0)
+                            break
+            elif action_type == "FORCE_ROOM":
+                target_room = str(action_val or "").strip()
+                if not target_room:
+                    self._log(f"  [WARN] Ignoring malformed FORCE_ROOM rule: {getattr(rule, 'id', '?')}")
+                    continue
+                for (fi, wi, r, d, s), v in self.variables.items():
+                    f = self.faculty_map[fi]
+                    w = next((item for item in f.workload if item.id == wi), None)
+                    if not w or not self._rule_matches_workload(rule, fi, w):
+                        continue
+                    if r != target_room:
+                        self.model.Add(v == 0)
 
         self._faculty_slot_vars = faculty_slot_vars
         self._log("  All hard constraints applied.")
+
+    @staticmethod
+    def _rule_matches_workload(rule, faculty_id: str, workload) -> bool:
+        field = str(getattr(rule, "condition_field", "")).strip().lower()
+        op = str(getattr(rule, "condition_operator", "EQUALS")).strip().upper()
+        needle = str(getattr(rule, "condition_value", "")).strip().lower()
+        if not needle:
+            return False
+
+        if field == "subject":
+            values = [str(workload.subject).lower()]
+        elif field == "faculty_id":
+            values = [str(faculty_id).lower()]
+        elif field in ("target_group", "target_groups"):
+            values = [str(tg).lower() for tg in workload.target_groups]
+        elif field == "workload_id":
+            values = [str(workload.id).lower()]
+        elif field == "type":
+            values = [str(workload.type).lower()]
+        else:
+            return False
+
+        if op == "CONTAINS":
+            return any(needle in val for val in values)
+        return any(val == needle for val in values)
+
+    @staticmethod
+    def _parse_restricted_slots(action_value: Any) -> set:
+        restricted = set()
+        items = action_value if isinstance(action_value, list) else [action_value]
+        for item in items:
+            if item is None:
+                continue
+            if isinstance(item, int):
+                restricted.add((None, item))
+            elif isinstance(item, dict):
+                try:
+                    t = int(str(item["time"]).split(":")[0])
+                    day = str(item["day"]).strip().lower() if item.get("day") else None
+                    restricted.add((day, t))
+                except (KeyError, ValueError):
+                    continue
+            elif isinstance(item, str):
+                raw = item.strip()
+                if "|" in raw:
+                    parts = raw.split("|", 1)
+                    try:
+                        restricted.add((parts[0].strip().lower(), int(parts[1].split(":")[0])))
+                    except ValueError:
+                        continue
+                else:
+                    try:
+                        restricted.add((None, int(raw.split(":")[0])))
+                    except ValueError:
+                        continue
+        return restricted
 
     def _apply_objective(self):
         self._log("\n[STEP 3/4] Building soft objective...")

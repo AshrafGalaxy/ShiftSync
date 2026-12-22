@@ -320,3 +320,66 @@ class TestSoftObjectives:
         assert result["status"] == "success"
         days_used = {s["day"] for s in result["schedule"]}
         assert len(days_used) == 3
+
+
+class TestCustomRules:
+    def test_restrict_time_blocks_hours(self):
+        """RESTRICT_TIME blocks matching workloads from listed hours."""
+        from schemas.api_models import CustomRule
+
+        w = _workload(id="W-RT", subject="CS101", hours=2, consec=1)
+        f = _faculty(shift=[8, 9, 10], workload=[w], max_load=10)
+        rule = CustomRule(
+            id="R-NO-MORNING",
+            condition_field="subject",
+            condition_operator="EQUALS",
+            condition_value="CS101",
+            action_type="RESTRICT_TIME",
+            action_value=["08:00", "09:00"],
+        )
+        payload = _payload(rooms=[_room()], faculty=[f])
+        payload.college_settings.days_active = ["Mon", "Tue"]
+        payload.college_settings.time_slots = [8, 9, 10]
+        payload.college_settings.custom_rules = [rule]
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success"
+        assert all(s["time_slot"] == 10 for s in result["schedule"])
+
+    def test_force_room_assigns_requested_room(self):
+        """FORCE_ROOM locks matching workloads to the specified room."""
+        from schemas.api_models import CustomRule
+
+        w = _workload(id="W-FR", subject="AI201", hours=2, consec=1)
+        f = _faculty(workload=[w], max_load=10)
+        rule = CustomRule(
+            id="R-ROOM",
+            condition_field="subject",
+            condition_operator="CONTAINS",
+            condition_value="AI20",
+            action_type="FORCE_ROOM",
+            action_value="R2",
+        )
+        payload = _payload(rooms=[_room(id="R1"), _room(id="R2")], faculty=[f])
+        payload.college_settings.custom_rules = [rule]
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success"
+        assert all(s["room"] == "R2" for s in result["schedule"])
+
+    def test_malformed_rule_does_not_crash(self):
+        """Malformed custom rule payloads are ignored cleanly with warning log."""
+        from schemas.api_models import CustomRule
+
+        w = _workload(id="W-BAD", hours=1, consec=1)
+        f = _faculty(workload=[w], max_load=10)
+        bad_rule = CustomRule(
+            id="R-BAD",
+            condition_field="subject",
+            condition_operator="EQUALS",
+            condition_value="MATH",
+            action_type="RESTRICT_TIME",
+            action_value=["not-a-time"],
+        )
+        payload = _payload(rooms=[_room()], faculty=[f])
+        payload.college_settings.custom_rules = [bad_rule]
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "success"
