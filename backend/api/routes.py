@@ -1,3 +1,4 @@
+import anyio
 from fastapi import APIRouter, HTTPException
 from schemas.api_models import GenerationPayload
 from services.validator import validate_input_payload
@@ -37,7 +38,7 @@ async def generate_timetable(payload: GenerationPayload) -> Dict[str, Any]:
     # ── Step 2: Engine execution ──────────────────────────────────────────────
     try:
         engine = TimetableEngine(data=payload)
-        result = engine.generate()
+        result = await anyio.to_thread.run_sync(engine.generate)
 
         if result["status"] == "model_invalid":
             raise HTTPException(

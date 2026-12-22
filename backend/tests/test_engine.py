@@ -383,3 +383,43 @@ class TestCustomRules:
         payload.college_settings.custom_rules = [bad_rule]
         result = TimetableEngine(payload).generate()
         assert result["status"] == "success"
+
+
+class TestSolverExecutionParams:
+    def test_reproducible_with_seed_and_single_worker(self):
+        """Identical random_seed with num_search_workers=1 yields identical schedule."""
+        from schemas.api_models import SolverPreferences
+
+        def run_once():
+            w = _workload(id="W-SEED", hours=3, consec=1)
+            f = _faculty(workload=[w], max_load=10)
+            payload = _payload(rooms=[_room(id="R1"), _room(id="R2")], faculty=[f])
+            payload.college_settings.solver_preferences = SolverPreferences(
+                max_time_seconds=10.0,
+                num_search_workers=1,
+                random_seed=42,
+            )
+            res = TimetableEngine(payload).generate()
+            assert res["status"] == "success"
+            return sorted((s["day"], s["time_slot"], s["room"]) for s in res["schedule"])
+
+        assert run_once() == run_once()
+
+    def test_generate_endpoint_accepts_solver_prefs(self):
+        """POST /api/v1/generate offloads solving cleanly and honors SolverPreferences."""
+        from fastapi.testclient import TestClient
+        from main import app
+        from schemas.api_models import SolverPreferences
+
+        w = _workload(id="W-API", hours=2, consec=1)
+        f = _faculty(workload=[w], max_load=10)
+        payload = _payload(rooms=[_room()], faculty=[f])
+        payload.college_settings.solver_preferences = SolverPreferences(
+            max_time_seconds=10.0,
+            num_search_workers=1,
+            random_seed=7,
+        )
+        client = TestClient(app)
+        res = client.post("/api/v1/generate", json=payload.model_dump())
+        assert res.status_code == 200
+        assert res.json()["status"] == "success"

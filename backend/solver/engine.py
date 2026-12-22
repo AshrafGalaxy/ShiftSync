@@ -422,10 +422,17 @@ class TimetableEngine:
         self._apply_hard_constraints()
         self._apply_objective()
 
-        self._log("\n[STEP 4/4] Running CP-SAT solver (30s limit, 4 workers)...")
+        prefs = self.data.college_settings.solver_preferences
+        seed_note = f", seed={prefs.random_seed}" if prefs.random_seed is not None else ""
+        self._log(
+            f"\n[STEP 4/4] Running CP-SAT solver ({prefs.max_time_seconds:g}s limit, "
+            f"{prefs.num_search_workers} workers{seed_note})..."
+        )
         solver = cp_model.CpSolver()
-        solver.parameters.max_time_in_seconds = 30.0
-        solver.parameters.num_search_workers = 4
+        solver.parameters.max_time_in_seconds = float(prefs.max_time_seconds)
+        solver.parameters.num_search_workers = int(prefs.num_search_workers)
+        if prefs.random_seed is not None:
+            solver.parameters.random_seed = int(prefs.random_seed)
         status = solver.Solve(self.model)
         elapsed = round(time.time() - t0, 2)
 

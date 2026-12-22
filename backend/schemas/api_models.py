@@ -25,6 +25,9 @@ class SolverPreferences(BaseModel):
     prefer_period: Optional[Literal["morning", "afternoon"]] = None
     period_penalty: int = Field(2, ge=0)
     balance_daily_load_penalty: int = Field(0, ge=0)
+    max_time_seconds: float = Field(30.0, gt=0, le=300.0)
+    num_search_workers: int = Field(4, ge=1, le=32)
+    random_seed: Optional[int] = Field(None, ge=0)
 
 
 # --- College Global Settings ---
