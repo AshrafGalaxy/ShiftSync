@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import {
     Filter, Download, Maximize2, Minimize2, Loader2, CalendarDays,
     FileSpreadsheet, Calendar as CalendarIcon, Printer, ChevronDown,
-    ChevronRight, Lock, Unlock, Send, AlertTriangle, X, Users, Search
+    ChevronRight, Lock, Unlock, Send, AlertTriangle, X, Users, Search, Mail
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
@@ -148,6 +148,10 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [pinnedClasses, setPinnedClasses] = useState<string[]>([]);
     const [instId, setInstId] = useState<string | null>(null);
+    const [instName, setInstName] = useState<string>("your institution");
+    const [timezone, setTimezone] = useState<string>("Asia/Kolkata");
+    const [userRole, setUserRole] = useState<string>("user");
+    const [isNotifying, setIsNotifying] = useState(false);
     const [lunchSlot, setLunchSlot] = useState<number | Record<string, number>>(13);
     const [overflowCount, setOverflowCount] = useState<number>(0);
     const [overflowBannerDismissed, setOverflowBannerDismissed] = useState(false);
@@ -182,22 +186,25 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                 const { data: { user } } = await supabase.auth.getUser();
                 if (!user) throw new Error("Not logged in");
 
-                const { data: profile } = await supabase.from("profiles").select("institution_id").eq("id", user.id).single();
+                const { data: profile } = await supabase.from("profiles").select("institution_id, role").eq("id", user.id).maybeSingle();
                 if (!profile?.institution_id) throw new Error("No institution");
                 if (cancelled) return;
                 setInstId(profile.institution_id);
+                setUserRole(profile.role ?? "user");
 
                 const { data: instData } = await supabase
                     .from("institutions")
-                    .select("lunch_slot, days_active, time_slots")
+                    .select("name, timezone, lunch_slot, days_active, time_slots")
                     .eq("id", profile.institution_id)
-                    .single();
+                    .maybeSingle();
 
                 const resolvedLunch = instData?.lunch_slot ?? 13;
                 const resolvedDays = instData?.days_active?.length ? instData.days_active : DAYS;
                 const resolvedTimes = instData?.time_slots?.length ? instData.time_slots : TIMES;
 
                 if (!cancelled) {
+                    if (instData?.name) setInstName(instData.name);
+                    if (instData?.timezone) setTimezone(instData.timezone);
                     setLunchSlot(resolvedLunch);
                     setDays(resolvedDays);
                     setTimes(resolvedTimes);
@@ -466,7 +473,8 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
             return `${y}${m}${d}`;
         };
 
-        let icsContent = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ShiftSync//Timetable Generator//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\n";
+        const safeTz = timezone || "UTC";
+        let icsContent = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//ShiftSync//Timetable Generator//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-TIMEZONE:${escapeIcsText(safeTz)}\r\n`;
 
         visibleSlots.forEach((slot, index) => {
             const offset = dayOffsets[slot.day];
@@ -478,8 +486,8 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
             const uid = `shiftsync_${Date.now()}_${index}@shiftsync.local`;
 
             icsContent += "BEGIN:VEVENT\r\n";
-            icsContent += `DTSTART:${dateStr}T${startTime}\r\n`;
-            icsContent += `DTEND:${dateStr}T${endTime}\r\n`;
+            icsContent += `DTSTART;TZID=${safeTz}:${dateStr}T${startTime}\r\n`;
+            icsContent += `DTEND;TZID=${safeTz}:${dateStr}T${endTime}\r\n`;
             icsContent += "RRULE:FREQ=WEEKLY\r\n";
             icsContent += `SUMMARY:${escapeIcsText(`[${slot.type.toUpperCase()}] ${slot.subject}`)}\r\n`;
             icsContent += `LOCATION:${escapeIcsText(slot.room)}\r\n`;
@@ -623,6 +631,66 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
         }
     };
 
+    const notifyFacultyOptIn = async () => {
+        if (userRole !== "admin" || !instId || isNotifying) return;
+        setIsNotifying(true);
+        const toastId = toast.loading("Sending opt-in timetable notifications...");
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            if (!user) throw new Error("Not authenticated");
+
+            const { data: colleagues, error: colErr } = await supabase.rpc("get_institution_colleagues");
+            if (colErr) throw colErr;
+
+            const facultyUsers = ((colleagues ?? []) as Array<{ id: string; full_name: string | null; role: string }>)
+                .filter((c) => c.role === "faculty");
+
+            if (facultyUsers.length === 0) {
+                toast.info("No linked faculty accounts found to notify.", { id: toastId });
+                return;
+            }
+
+            let emailed = 0;
+            let failed = 0;
+            for (const fac of facultyUsers) {
+                await supabase.from("notifications").insert({
+                    recipient_id: fac.id,
+                    sender_id: user.id,
+                    type: "timetable_generated",
+                    message: `A new timetable has been published for ${instName}. Check your schedule in the Faculty Portal.`,
+                    metadata: { institution_id: instId },
+                    is_read: false,
+                });
+
+                const res = await fetch("/api/email", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        recipientProfileId: fac.id,
+                        subject: `New Timetable Published — ${instName}`,
+                        type: "timetable_generated",
+                        payload: { institutionName: instName },
+                    }),
+                });
+                if (res.ok) emailed++;
+                else failed++;
+            }
+
+            if (failed === 0) {
+                toast.success(`Notified ${emailed} faculty member(s).`, { id: toastId });
+            } else {
+                toast.warning(`In-app alerts sent; ${emailed} email(s) delivered, ${failed} skipped/rate-limited.`, { id: toastId });
+            }
+        } catch (err) {
+            toast.error("Failed to notify faculty", {
+                id: toastId,
+                description: err instanceof Error ? err.message : "Unknown error",
+            });
+        } finally {
+            setIsNotifying(false);
+        }
+    };
+
     const toggleFullscreen = () => {
         if (!document.fullscreenElement) {
             gridRef.current?.requestFullscreen().catch(err => {
@@ -715,6 +783,19 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                             <DropdownMenuItem onClick={pushToGoogleCalendar} className="cursor-pointer text-purple-600 focus:text-purple-600 focus:bg-purple-50 dark:focus:bg-purple-950/50">
                                 <Send className="w-4 h-4 mr-2" />Push to Google Calendar
                             </DropdownMenuItem>
+                            {userRole === "admin" && !targetId && (
+                                <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuLabel className="text-xs">Distribution (Opt-In)</DropdownMenuLabel>
+                                    <DropdownMenuItem
+                                        disabled={isNotifying || slots.length === 0}
+                                        onClick={() => { void notifyFacultyOptIn(); }}
+                                        className="cursor-pointer text-blue-600 focus:text-blue-600 focus:bg-blue-50 dark:focus:bg-blue-950/50"
+                                    >
+                                        <Mail className="w-4 h-4 mr-2" />Notify Faculty via Email
+                                    </DropdownMenuItem>
+                                </>
+                            )}
                             <DropdownMenuSeparator />
                             <DropdownMenuLabel className="text-xs">Printable</DropdownMenuLabel>
                             <DropdownMenuItem onClick={exportToPDF} className="cursor-pointer text-orange-600 focus:text-orange-600 focus:bg-orange-50 dark:focus:bg-orange-950/50">
