@@ -1,0 +1,52 @@
+name: Bug Report
+description: Report reproducible unexpected behavior or a regression.
+title: "fix: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Provide clear reproduction steps so the issue can be isolated and verified cleanly.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component / Scope
+      options:
+        - web
+        - api
+        - solver
+        - db
+        - deps
+        - repo
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem Summary
+      description: What is broken and why does it matter?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs Actual Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      placeholder: |
+        - [ ] Root cause fixed
+        - [ ] Regression test added and passing
+    validations:
+      required: true

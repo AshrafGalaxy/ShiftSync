@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture Audit and Benchmarks
+    url: https://github.com/AshrafGalaxy/ShiftSync/blob/main/docs/architecture_audit.md
+    about: Check verified implementation status and known gaps before opening an issue.

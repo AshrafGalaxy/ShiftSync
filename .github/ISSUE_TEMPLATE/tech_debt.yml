@@ -1,0 +1,43 @@
+name: Engineering / Tech Debt
+description: Track refactoring, dependency upgrades, linting, testing, or hygiene work.
+title: "chore: "
+labels: ["tech-debt"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component / Scope
+      options:
+        - web
+        - api
+        - solver
+        - db
+        - deps
+        - ci
+        - repo
+    validations:
+      required: true
+  - type: textarea
+    id: background
+    attributes:
+      label: Background
+      description: Current state, evidence, or audit finding.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope of Work
+      placeholder: |
+        - [ ] Task 1
+        - [ ] Task 2
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification Plan
+      placeholder: |
+        - Commands and checks required to verify completion.
+    validations:
+      required: true

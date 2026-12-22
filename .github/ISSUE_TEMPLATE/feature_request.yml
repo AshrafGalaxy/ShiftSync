@@ -1,0 +1,47 @@
+name: Feature / Enhancement
+description: Propose a new capability or architectural improvement.
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Component / Scope
+      options:
+        - web
+        - api
+        - solver
+        - db
+        - ci
+        - docs
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context & Motivation
+      description: Why is this needed and what gap does it address?
+    validations:
+      required: true
+  - type: textarea
+    id: design
+    attributes:
+      label: Proposed Technical Design
+      description: Key files, schema/API changes, constraints, and backward-compatibility notes.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      placeholder: |
+        - [ ] Implementation complete
+        - [ ] Unit/integration tests passing
+        - [ ] Documentation updated if needed
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks / Edge Cases
+      description: Potential trade-offs or backwards-compatibility considerations.
