@@ -15,7 +15,7 @@
      - `db`: Supabase schema, SQL migrations, RLS policies
      - `deps`: Dependency bumps (`requirements.txt`, `package.json`, lockfiles)
      - `repo`: Tooling and config (`.gitignore`, `.githooks/`, `.vscode/`, `scripts/`, `start_servers.bat`)
-   - **Subject length:** Maximum **50 characters**, imperative mood, simple, generalized, no trailing period.
+   - **Subject length:** Maximum **50 characters**, imperative mood, simple, generalized, no trailing period, and **no version numbers** (keep version numbers inside the commit body only).
    - **Blank line (line 2):** Always separate the subject from the body.
    - **Body (line 3+, flexible length, no line cap):** Standard engineering commit format scaled to the change:
      - Start with a concise context paragraph explaining **why** the change was made.
