@@ -16,7 +16,8 @@ ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 def clean_line(raw: str) -> str:
     text = ANSI_RE.sub("", raw)
     text = text.replace("\r", "").replace("\n", "")
-    text = "".join(ch for ch in text if 32 <= ord(ch) <= 126)
+    # Preserve printable UTF-8 text while stripping control characters
+    text = "".join(ch for ch in text if ch.isprintable())
     return text.strip()
 
 

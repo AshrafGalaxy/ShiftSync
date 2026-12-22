@@ -4,14 +4,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from services.schedule_utils import RESERVED_ROOM_IDS, dedupe_target_groups, normalize_day
 
-# --- Shared Enumerations / Logic ---
-
-class SubjectType(str):
-    THEORY = "Theory"
-    LAB = "Lab"
-    TUTORIAL = "Tutorial"
-
-
 # --- Dynamic Custom Rules Engine ---
 
 RuleField = Literal["subject", "faculty_id", "target_group", "target_groups", "workload_id", "type"]

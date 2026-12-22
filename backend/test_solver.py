@@ -13,7 +13,13 @@ payload = {
     "college_settings": {
         "days_active": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
         "time_slots": [8, 9, 10, 11, 12, 13, 14, 15],
-        "lunch_slot": 12,
+        "lunch_slot": {
+            "Monday": 12,
+            "Tuesday": 12,
+            "Wednesday": 12,
+            "Thursday": 12,
+            "Friday": 12,
+        },
         "custom_rules": []
     },
     "faculty": [
@@ -80,22 +86,27 @@ payload = {
     ]
 }
 
-data = json.dumps(payload).encode('utf-8')
-req = urllib.request.Request(
-    'http://localhost:8000/api/v1/generate',
-    data=data,
-    headers={'Content-Type': 'application/json'},
-    method='POST'
-)
+def main() -> None:
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        "http://localhost:8000/api/v1/generate",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
 
-try:
-    with urllib.request.urlopen(req) as response:
-        res_body = response.read().decode('utf-8')
-        print("Success:", res_body)
-except urllib.error.HTTPError as e:
-    res_body = e.read().decode('utf-8')
     try:
-        err_json = json.loads(res_body)
-        print("HTTP Error", e.code, ":\n", json.dumps(err_json, indent=2))
-    except:
-        print("HTTP Error", e.code, ":", res_body)
+        with urllib.request.urlopen(req, timeout=60) as response:
+            res_body = response.read().decode("utf-8")
+            print("Success:", res_body)
+    except urllib.error.HTTPError as e:
+        res_body = e.read().decode("utf-8")
+        try:
+            err_json = json.loads(res_body)
+            print("HTTP Error", e.code, ":\n", json.dumps(err_json, indent=2))
+        except (json.JSONDecodeError, ValueError):
+            print("HTTP Error", e.code, ":", res_body)
+
+
+if __name__ == "__main__":
+    main()
