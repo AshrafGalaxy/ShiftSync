@@ -1,12 +1,47 @@
+import logging
+import os
+import secrets
+from typing import Any, Dict, Optional
+
 import anyio
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from schemas.api_models import GenerationPayload
 from services.validator import validate_input_payload
-from solver.engine import TimetableEngine
 from solver.diagnostics import analyze as diagnose
-from typing import Dict, Any
+from solver.engine import TimetableEngine
 
-router = APIRouter(prefix="/api/v1", tags=["timetable"])
+logger = logging.getLogger(__name__)
+
+# Concurrency cap preventing CP-SAT requests from exhausting CPU/threadpool
+_MAX_CONCURRENT_SOLVES = max(1, int(os.getenv("SOLVER_MAX_CONCURRENT", "2")))
+_SERVER_MAX_TIME_SECONDS = max(1.0, float(os.getenv("SOLVER_MAX_TIME_CAP", "60.0")))
+_SERVER_MAX_WORKERS = max(1, int(os.getenv("SOLVER_MAX_WORKERS", "8")))
+_solve_semaphore = anyio.Semaphore(_MAX_CONCURRENT_SOLVES)
+
+
+def verify_internal_auth(authorization: Optional[str] = Header(default=None)) -> None:
+    expected = os.getenv("INTERNAL_API_SECRET", "").strip()
+    env = os.getenv("ENV", "dev").strip().lower()
+
+    if not expected:
+        if env != "dev":
+            logger.error("INTERNAL_API_SECRET is missing in non-dev environment")
+            raise HTTPException(status_code=503, detail="Server authentication is not configured.")
+        return
+
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+    provided = authorization[len("Bearer "):].strip()
+    if not provided or not secrets.compare_digest(provided, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+router = APIRouter(
+    prefix="/api/v1",
+    tags=["timetable"],
+    dependencies=[Depends(verify_internal_auth)],
+)
 
 
 @router.post(
@@ -21,21 +56,28 @@ async def generate_timetable(payload: GenerationPayload) -> Dict[str, Any]:
     """
     Pipeline:
     1. Pre-validate the payload (mathematical sanity checks).
-    2. Run the CP-SAT engine.
-       - If a workload has no matching physical room, it lands on GHOST_ROOM
-         (TBD / Overflow) instead of causing INFEASIBLE.
-    3. Return the JSON matrix.
-       - status == 'success'               -> all classes have a real room
-       - status == 'success_with_overflow' -> some classes need manual room assignment
-       - HTTP 422                          -> genuinely infeasible (bad constraints)
+    2. Cap solver resource parameters server-side and guard concurrency.
+    3. Run the CP-SAT engine and return the scheduled matrix.
     """
+    # Clamp client-supplied compute parameters to server-side ceilings
+    prefs = payload.college_settings.solver_preferences
+    prefs.max_time_seconds = min(prefs.max_time_seconds, _SERVER_MAX_TIME_SECONDS)
+    prefs.num_search_workers = min(prefs.num_search_workers, _SERVER_MAX_WORKERS)
 
     # ── Step 1: Pre-generation validation ────────────────────────────────────
     is_valid, errors = validate_input_payload(payload)
     if not is_valid:
         raise HTTPException(status_code=400, detail={"validation_errors": errors})
 
-    # ── Step 2: Engine execution ──────────────────────────────────────────────
+    # ── Step 2: Engine execution (bounded concurrency) ───────────────────────
+    try:
+        _solve_semaphore.acquire_nowait()
+    except anyio.WouldBlock:
+        raise HTTPException(
+            status_code=429,
+            detail="Solver is currently busy. Please retry shortly.",
+        )
+
     try:
         engine = TimetableEngine(data=payload)
         result = await anyio.to_thread.run_sync(engine.generate)
@@ -45,12 +87,11 @@ async def generate_timetable(payload: GenerationPayload) -> Dict[str, Any]:
                 status_code=500,
                 detail={
                     "error": "MODEL_INVALID",
-                    "message": result["message"],
+                    "message": "Solver model could not be compiled.",
                 },
             )
 
         if result["status"] == "infeasible":
-            # Ghost-room fallback was exhausted — run Conflict Refiner for a human-readable diagnosis
             diagnosis = diagnose(payload)
             raise HTTPException(
                 status_code=422,
@@ -68,9 +109,15 @@ async def generate_timetable(payload: GenerationPayload) -> Dict[str, Any]:
         return result
 
     except HTTPException:
-        raise  # Re-raise FastAPI errors as-is
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise
+    except Exception:
+        logger.exception("Unhandled solver error during /api/v1/generate")
+        raise HTTPException(
+            status_code=500,
+            detail={"error": "INTERNAL_ERROR", "message": "Internal server error."},
+        )
+    finally:
+        _solve_semaphore.release()
 
 
 @router.post(
@@ -88,15 +135,14 @@ async def check_readiness(payload: GenerationPayload) -> Dict[str, Any]:
         return {
             "ready": False,
             "score": 0,
-            "issues": [{"type": "VALIDATION_ERROR", "message": e} for e in errors]
+            "issues": [{"type": "VALIDATION_ERROR", "message": e} for e in errors],
         }
 
     diagnosis = diagnose(payload)
     critical_issues = diagnosis.get("critical", [])
     warnings = diagnosis.get("warnings", [])
     all_issues = critical_issues + warnings
-    
-    # Calculate a simple readiness score based on issues
+
     score = 100 - (len(critical_issues) * 20) - (len(warnings) * 5)
     score = max(0, score)
 
@@ -105,9 +151,8 @@ async def check_readiness(payload: GenerationPayload) -> Dict[str, Any]:
         "score": score,
         "critical": critical_issues,
         "warnings": warnings,
-        "total_issues": len(all_issues)
+        "total_issues": len(all_issues),
     }
-
 
 
 @router.post(
@@ -123,10 +168,8 @@ async def find_substitute(time_index: int, day: str, payload: GenerationPayload)
     """
     available_subs = []
 
-    # Filter 1: Shift validation
     valid_shift_faculty = [f for f in payload.faculty if time_index in f.shift]
 
-    # Filter 2: Free-slot validation against active_schedule (when provided)
     busy_faculty_ids = set()
     busy_faculty_names = set()
     for slot in payload.active_schedule:

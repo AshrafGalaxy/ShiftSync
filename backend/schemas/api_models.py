@@ -25,18 +25,18 @@ class SolverPreferences(BaseModel):
     prefer_period: Optional[Literal["morning", "afternoon"]] = None
     period_penalty: int = Field(2, ge=0)
     balance_daily_load_penalty: int = Field(0, ge=0)
-    max_time_seconds: float = Field(30.0, gt=0, le=300.0)
-    num_search_workers: int = Field(4, ge=1, le=32)
+    max_time_seconds: float = Field(30.0, gt=0, le=60.0)
+    num_search_workers: int = Field(4, ge=1, le=8)
     random_seed: Optional[int] = Field(None, ge=0)
 
 
 # --- College Global Settings ---
 
 class CollegeSettings(BaseModel):
-    days_active: List[str] = Field(..., description="e.g. ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']")
-    time_slots: List[int] = Field(..., description="Array of integer hours e.g. [8, 9, 10... 17]")
+    days_active: List[str] = Field(..., max_length=7, description="e.g. ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']")
+    time_slots: List[int] = Field(..., max_length=24, description="Array of integer hours e.g. [8, 9, 10... 17]")
     lunch_slot: Dict[str, int] = Field(..., description="Map of day string to integer hour, e.g. {'Monday': 12, 'Tuesday': 13}")
-    custom_rules: List[CustomRule] = Field(default_factory=list, description="Dynamic array of IF-THEN conditions")
+    custom_rules: List[CustomRule] = Field(default_factory=list, max_length=200, description="Dynamic array of IF-THEN conditions")
     group_sizes: Dict[str, int] = Field(
         default_factory=dict,
         description="Optional map of target group name to student count for room capacity checks.",
@@ -46,24 +46,24 @@ class CollegeSettings(BaseModel):
 # --- Specialized Infrastructure Setup ---
 
 class Room(BaseModel):
-    id: str
-    type: str = Field(..., description="'Classroom', 'Laboratory', 'SeminarHall', etc.")
-    capacity: int = Field(..., gt=0)
-    tags: List[str] = Field(default_factory=list, description="Array of capabilities e.g. ['Projector', 'Linux_Lab', 'Chemistry']")
+    id: str = Field(..., max_length=100)
+    type: str = Field(..., max_length=64, description="'Classroom', 'Laboratory', 'SeminarHall', etc.")
+    capacity: int = Field(..., gt=0, le=5000)
+    tags: List[str] = Field(default_factory=list, max_length=50, description="Array of capabilities e.g. ['Projector', 'Linux_Lab', 'Chemistry']")
 
 class RoomsConfig(BaseModel):
-    rooms: List[Room] = Field(..., description="Master list of all available infrastructure with specific tags")
+    rooms: List[Room] = Field(..., max_length=500, description="Master list of all available infrastructure with specific tags")
 
 # --- Faculty & Workload Mapping ---
 
 class WorkloadItem(BaseModel):
-    id: str = Field(..., description="Unique event ID to trace contiguous blocks easily")
-    type: str = Field(..., description="'Theory', 'Lab', or 'Tutorial'")
-    subject: str = Field(..., description="Subject code e.g. 'CS301'")
-    target_groups: List[str] = Field(..., description="Array of targets (e.g. ['Div_A', 'Div_B'] for merged classes)")
-    hours: int = Field(..., gt=0, description="Exact number of weekly hours required for this mapping")
+    id: str = Field(..., max_length=100, description="Unique event ID to trace contiguous blocks easily")
+    type: str = Field(..., max_length=32, description="'Theory', 'Lab', or 'Tutorial'")
+    subject: str = Field(..., max_length=200, description="Subject code e.g. 'CS301'")
+    target_groups: List[str] = Field(..., max_length=50, description="Array of targets (e.g. ['Div_A', 'Div_B'] for merged classes)")
+    hours: int = Field(..., gt=0, le=100, description="Exact number of weekly hours required for this mapping")
     consecutive_hours: int = Field(1, description="How many hours MUST be mapped side-by-side without interruptions")
-    required_tags: List[str] = Field(default_factory=list, description="Array of tags the assigned room MUST possess")
+    required_tags: List[str] = Field(default_factory=list, max_length=30, description="Array of tags the assigned room MUST possess")
     min_room_capacity: Optional[int] = Field(
         None,
         ge=1,
@@ -99,14 +99,14 @@ class BlockedSlot(BaseModel):
     time: int
 
 class FacultyConfig(BaseModel):
-    id: str
-    name: str
-    shift: List[int] = Field(..., description="Array of valid integer hours this faculty is allowed to work")
-    blocked_slots: List[BlockedSlot] = Field(default_factory=list, description="Handling visiting/part-time absences")
-    max_load_hrs: int = Field(..., gt=0, description="The absolute total maximum contracted hours")
-    max_continuous_hrs: int = Field(3, gt=0, description="Max continuous teaching hours before fatigue penalty")
-    class_teacher_for: Optional[str] = Field(None, description="Division ID if this faculty is a class teacher")
-    workload: List[WorkloadItem] = Field(default_factory=list)
+    id: str = Field(..., max_length=100)
+    name: str = Field(..., max_length=200)
+    shift: List[int] = Field(..., max_length=24, description="Array of valid integer hours this faculty is allowed to work")
+    blocked_slots: List[BlockedSlot] = Field(default_factory=list, max_length=168, description="Handling visiting/part-time absences")
+    max_load_hrs: int = Field(..., gt=0, le=168, description="The absolute total maximum contracted hours")
+    max_continuous_hrs: int = Field(3, gt=0, le=24, description="Max continuous teaching hours before fatigue penalty")
+    class_teacher_for: Optional[str] = Field(None, max_length=100, description="Division ID if this faculty is a class teacher")
+    workload: List[WorkloadItem] = Field(default_factory=list, max_length=100)
 
     @property
     def total_target_load(self) -> int:
@@ -117,8 +117,9 @@ class FacultyConfig(BaseModel):
 class GenerationPayload(BaseModel):
     college_settings: CollegeSettings
     rooms_config: RoomsConfig
-    faculty: List[FacultyConfig]
+    faculty: List[FacultyConfig] = Field(..., max_length=500)
     active_schedule: List[Dict[str, Any]] = Field(
         default_factory=list,
+        max_length=5000,
         description="Optional active schedule entries used by substitute search for clash filtering.",
     )
