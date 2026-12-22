@@ -226,7 +226,7 @@ class TestSubstituteSearchAndStatus:
         """cp_model.MODEL_INVALID maps cleanly instead of falling through to TIMEOUT."""
         from ortools.sat.python import cp_model
 
-        monkeypatch.setattr(cp_model.CpSolver, "Solve", lambda self, model: cp_model.MODEL_INVALID)
+        monkeypatch.setattr(cp_model.CpSolver, "solve", lambda self, model: cp_model.MODEL_INVALID)
         f = _faculty(workload=[_workload(hours=1, consec=1)], max_load=10)
         payload = _payload(rooms=[_room()], faculty=[f])
         result = TimetableEngine(payload).generate()

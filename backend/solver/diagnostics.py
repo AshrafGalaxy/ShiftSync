@@ -178,7 +178,7 @@ def _check_faculty_shift_vs_load(
         if load == 0:
             continue
         available = len(faculty_available_slots(f, days, slots, lunch_map))
-        unique_blocked = {(normalize_day(b.day), int(b.time)) for b in f.blocked_slots}
+        unique_blocked = {(normalize_day(b.day), b.time) for b in f.blocked_slots}
         if load > available:
             issues.append(Issue(
                 severity="critical",

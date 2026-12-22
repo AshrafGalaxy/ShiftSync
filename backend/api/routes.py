@@ -1,7 +1,7 @@
 import logging
 import os
 import secrets
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 import anyio
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -261,7 +261,7 @@ def find_substitute(time_index: int, day: str, payload: GenerationPayload) -> Di
             if slot.get("faculty"):
                 busy_faculty_names.add(str(slot["faculty"]).strip().lower())
 
-    available_subs = []
+    available_subs: List[Dict[str, Any]] = []
     for f in payload.faculty:
         if time_index not in f.shift:
             continue

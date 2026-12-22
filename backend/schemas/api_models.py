@@ -152,7 +152,7 @@ class WorkloadItem(BaseModel):
 
     @field_validator("type", mode="before")
     @classmethod
-    def normalise_workload_type(cls, v: str) -> str:
+    def normalise_workload_type(cls, v: Any) -> str:
         """Accept any casing variant of the 3 canonical types.
         Maps: practical / Practical / PRACTICAL / lab / LAB -> 'Lab'
               theory / THEORY -> 'Theory'

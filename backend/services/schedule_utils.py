@@ -30,7 +30,7 @@ def physical_rooms(rooms: Iterable[Any]) -> List[Any]:
     return [r for r in rooms if is_physical_room(r)]
 
 
-def build_lunch_map(lunch_slot: Optional[Dict[str, int]]) -> Dict[str, int]:
+def build_lunch_map(lunch_slot: Optional[Dict[str, Any]]) -> Dict[str, int]:
     """Map normalized day key -> lunch hour integer."""
     if not lunch_slot or not isinstance(lunch_slot, dict):
         return {}
@@ -67,8 +67,8 @@ def canonical_days_and_slots(
         norm = normalize_day(d)
         if norm and norm not in seen_days:
             seen_days.add(norm)
-            days.append(str(d).strip())
-    slots = sorted({int(s) for s in time_slots if not isinstance(s, bool)})
+            days.append(d.strip())
+    slots = sorted({s for s in time_slots if not isinstance(s, bool)})
     return days, slots
 
 
@@ -128,7 +128,7 @@ def dedupe_target_groups(target_groups: Iterable[str]) -> List[str]:
     seen: Set[str] = set()
     result: List[str] = []
     for tg in target_groups:
-        s = str(tg).strip()
+        s = tg.strip()
         if s and s not in seen:
             seen.add(s)
             result.append(s)
@@ -145,7 +145,7 @@ def required_room_capacity(
         return max(0, int(explicit))
     sizes = group_sizes or {}
     return sum(
-        max(0, int(sizes.get(tg, 0)))
+        max(0, sizes.get(tg, 0))
         for tg in dedupe_target_groups(getattr(workload, "target_groups", []))
     )
 

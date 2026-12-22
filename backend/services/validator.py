@@ -87,7 +87,7 @@ def validate_input_payload(payload: GenerationPayload) -> Tuple[bool, List[str]]
 
         if load > max_possible_weekly_hrs:
             unique_blocked = {
-                (normalize_day(b.day), int(b.time)) for b in faculty.blocked_slots
+                (normalize_day(b.day), b.time) for b in faculty.blocked_slots
             }
             errors.append(
                 f"Validation Failed: {faculty.name} ({faculty.id}) has {load} hrs of classes, "
