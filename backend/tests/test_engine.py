@@ -423,3 +423,19 @@ class TestSolverExecutionParams:
         res = client.post("/api/v1/generate", json=payload.model_dump())
         assert res.status_code == 200
         assert res.json()["status"] == "success"
+
+
+class TestInfeasibleCore:
+    def test_infeasible_returns_conflict_core(self):
+        """Overloaded faculty cap returns non-empty assumption-based conflict_core."""
+        w = _workload(id="W-CORE", subject="OS", hours=4, consec=1)
+        f = _faculty(id="F-CORE", name="Dr Core", workload=[w], max_load=2)
+        payload = _payload(rooms=[_room()], faculty=[f])
+        result = TimetableEngine(payload).generate()
+        assert result["status"] == "infeasible"
+        diagnosis = result["diagnosis"]
+        assert "issues" in diagnosis
+        assert "conflict_core" in diagnosis
+        refs = [item["ref"] for item in diagnosis["conflict_core"]]
+        assert "F-CORE" in refs
+        assert any("W-CORE" in ref for ref in refs)

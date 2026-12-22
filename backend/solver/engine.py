@@ -505,6 +505,9 @@ class TimetableEngine:
             }
         else:
             diagnosis = self._diagnose()
+            if status == cp_model.INFEASIBLE:
+                conflict_core = self._extract_infeasible_core()
+                diagnosis["conflict_core"] = conflict_core
             self._log("=" * 55)
             return {
                 "status": "infeasible",
@@ -564,3 +567,138 @@ class TimetableEngine:
             self._log(f"    [{issue['type']}] {issue['message']}")
 
         return {"issues": issues, "total_issues": len(issues)}
+
+    def _extract_infeasible_core(self) -> List[Dict[str, str]]:
+        """Extract a sufficient assumption core when the model is INFEASIBLE."""
+        try:
+            core_model = cp_model.CpModel()
+            vars_map: Dict[tuple, Any] = {}
+            count = 0
+            for f in self.data.faculty:
+                for w in f.workload:
+                    for r in self._get_rooms_for_workload(w):
+                        for d in self.days:
+                            for s in self.slots:
+                                if all((s + offset) in self.slot_set for offset in range(w.consecutive_hours)):
+                                    vars_map[(f.id, w.id, r, d, s)] = core_model.NewBoolVar(f"CV_{count}")
+                                    count += 1
+
+            lunch_map = self.data.college_settings.lunch_slot
+            room_slot_vars: Dict[tuple, List] = defaultdict(list)
+            faculty_slot_vars: Dict[tuple, List] = defaultdict(list)
+            group_slot_vars: Dict[tuple, List] = defaultdict(list)
+
+            for (f_id, w_id, r, d, s), var in vars_map.items():
+                f = self.faculty_map[f_id]
+                w = next(item for item in f.workload if item.id == w_id)
+                blocked_set = {(b.day, b.time) for b in f.blocked_slots}
+                daily_lunch = lunch_map.get(d)
+                valid = all(
+                    (s + off) != daily_lunch
+                    and (s + off) in f.shift
+                    and (d, s + off) not in blocked_set
+                    for off in range(w.consecutive_hours)
+                )
+                if not valid:
+                    core_model.Add(var == 0)
+                    continue
+                for off in range(w.consecutive_hours):
+                    t = s + off
+                    if r not in ("ONLINE", GHOST_ROOM_ID):
+                        room_slot_vars[(r, d, t)].append(var)
+                    faculty_slot_vars[(f_id, d, t)].append(var)
+                    for tg in w.target_groups:
+                        group_slot_vars[(tg, d, t)].append(var)
+
+            for vlist in room_slot_vars.values():
+                if len(vlist) > 1:
+                    core_model.Add(sum(vlist) <= 1)
+            for vlist in faculty_slot_vars.values():
+                if len(vlist) > 1:
+                    core_model.Add(sum(vlist) <= 1)
+            for vlist in group_slot_vars.values():
+                if len(vlist) > 1:
+                    core_model.Add(sum(vlist) <= 1)
+
+            assumptions: List[Any] = []
+            labels: Dict[int, Dict[str, str]] = {}
+
+            def add_assumption(label: Dict[str, str]):
+                lit = core_model.NewBoolVar(f"A_{len(assumptions)}")
+                core_model.AddAssumption(lit)
+                assumptions.append(lit)
+                labels[lit.Index()] = label
+                return lit
+
+            # Tagged HC-2 workload fulfillment
+            for f in self.data.faculty:
+                for w in f.workload:
+                    wvars = [
+                        vars_map[(f.id, w.id, r, d, s)]
+                        for r in self._get_rooms_for_workload(w)
+                        for d in self.days
+                        for s in self.slots
+                        if (f.id, w.id, r, d, s) in vars_map
+                    ]
+                    if wvars:
+                        events_needed = w.hours // max(w.consecutive_hours, 1)
+                        lit = add_assumption({
+                            "type": "WORKLOAD",
+                            "ref": f"{f.id}:{w.id}",
+                            "message": f"{f.name} workload '{w.subject}' requires {events_needed} block(s).",
+                        })
+                        core_model.Add(sum(wvars) == events_needed).OnlyEnforceIf(lit)
+
+            # Tagged HC-3 faculty load cap
+            for f in self.data.faculty:
+                lvars = [
+                    vars_map[(f.id, w.id, r, d, s)] * w.consecutive_hours
+                    for w in f.workload
+                    for r in self._get_rooms_for_workload(w)
+                    for d in self.days
+                    for s in self.slots
+                    if (f.id, w.id, r, d, s) in vars_map
+                ]
+                if lvars:
+                    lit = add_assumption({
+                        "type": "FACULTY_CAP",
+                        "ref": f.id,
+                        "message": f"{f.name} max_load_hrs cap is {f.max_load_hrs}h.",
+                    })
+                    core_model.Add(sum(lvars) <= f.max_load_hrs).OnlyEnforceIf(lit)
+
+            # Tagged HC-9 FORCE_PIN rules
+            for rule in getattr(self.data.college_settings, "custom_rules", []):
+                if str(getattr(rule, "action_type", "")).upper() != "FORCE_PIN":
+                    continue
+                w_id_target = getattr(rule, "condition_value", "")
+                try:
+                    r_t, d_t, s_t = str(getattr(rule, "action_value", "||")).split("|")
+                    s_int = int(s_t)
+                    pin_vars = [
+                        v for (fi, wi, r, d, s), v in vars_map.items()
+                        if w_id_target in wi and r == r_t and d == d_t and s == s_int
+                    ]
+                    if pin_vars:
+                        lit = add_assumption({
+                            "type": "RULE",
+                            "ref": str(getattr(rule, "id", "")),
+                            "message": f"FORCE_PIN rule '{getattr(rule, 'id', '')}' conflicts with other constraints.",
+                        })
+                        core_model.Add(sum(pin_vars) == 1).OnlyEnforceIf(lit)
+                except ValueError:
+                    continue
+
+            core_solver = cp_model.CpSolver()
+            core_solver.parameters.max_time_in_seconds = 5.0
+            core_solver.parameters.num_search_workers = 1
+            if core_solver.Solve(core_model) == cp_model.INFEASIBLE:
+                indices = list(core_solver.SufficientAssumptionsForInfeasibility())
+                core = [labels[idx] for idx in indices if idx in labels]
+                if core:
+                    self._log(f"  Conflict core extracted: {len(core)} constraint(s)")
+                return core
+            return []
+        except Exception as exc:
+            self._log(f"  [WARN] Conflict core extraction skipped: {exc}")
+            return []
