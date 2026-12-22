@@ -9,6 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
 import { createClient } from "@/utils/supabase/client";
+import { sanitizeCsvCell } from "@/lib/security";
 
 const TIMES = [8, 9, 10, 11, 12, 13, 14, 15, 16];
 
@@ -215,7 +216,10 @@ export default function ResourceHeatmapView() {
             return rowData;
         });
 
-        const csvContent = [headers.join(","), ...rows.map(e => e.map(cell => `"${cell}"`).join(","))].join("\n");
+        const csvContent = [
+            headers.map(sanitizeCsvCell).join(","),
+            ...rows.map(row => row.map(sanitizeCsvCell).join(",")),
+        ].join("\n");
         const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
         const link = document.createElement("a");
         const url = URL.createObjectURL(blob);

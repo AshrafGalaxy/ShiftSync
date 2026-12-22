@@ -136,7 +136,11 @@ export default function SettingsPage() {
         if (deleteConfirm !== "DELETE") { toast.warning("Type DELETE to confirm."); return; }
         setIsDeletingAccount(true);
         try {
-            const res = await fetch("/api/account", { method: "DELETE" });
+            const res = await fetch("/api/account", {
+                method: "DELETE",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ confirm: "DELETE" }),
+            });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error ?? "Deletion failed");
             await supabase.auth.signOut();

@@ -674,15 +674,14 @@ function FacultyPersonalPortal({
             }
 
 
-            // Email notification to the substitute candidate
-            if (candidate.email) {
+            // Email notification to the substitute candidate (server resolves verified email)
+            if (candidate.profile_id) {
                 await fetch("/api/email", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                        to: candidate.email,
+                        recipientProfileId: candidate.profile_id,
                         subject: `Substitute Request — ${selectedSlot.subject} (${selectedSlot.day})`,
-                        recipientName: candidate.name,
                         type: "substitute_request",
                         payload: {
                             requesterName: profile.full_name ?? "A colleague",
@@ -718,27 +717,23 @@ function FacultyPersonalPortal({
                         metadata: { request_id: requestId }, is_read: false,
                     });
 
-                    // Email notification to requester
-                    const { data: requesterProfile } = await supabase.from("profiles").select("email, full_name").eq("id", reqRecord.requester_id).single();
-                    if (requesterProfile?.email) {
-                        await fetch("/api/email", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                to: requesterProfile.email,
-                                subject: `Substitute ${accept ? "Accepted" : "Declined"} — ${req.subject_code} (${req.day})`,
-                                recipientName: requesterProfile.full_name ?? "Faculty",
-                                type: accept ? "substitute_accepted" : "substitute_declined",
-                                payload: {
-                                    substituteName: profile.full_name ?? "Your substitute",
-                                    subject: req.subject_code,
-                                    day: req.day,
-                                    timeSlot: formatTime(req.time_slot),
-                                    room: req.room ?? "TBD",
-                                },
-                            }),
-                        });
-                    }
+                    // Email notification to requester (server resolves verified email)
+                    await fetch("/api/email", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            recipientProfileId: reqRecord.requester_id,
+                            subject: `Substitute ${accept ? "Accepted" : "Declined"} — ${req.subject_code} (${req.day})`,
+                            type: accept ? "substitute_accepted" : "substitute_declined",
+                            payload: {
+                                substituteName: profile.full_name ?? "Your substitute",
+                                subject: req.subject_code,
+                                day: req.day,
+                                timeSlot: formatTime(req.time_slot),
+                                room: req.room ?? "TBD",
+                            },
+                        }),
+                    });
                 }
             }
             // Insert substitution overlay row on accept

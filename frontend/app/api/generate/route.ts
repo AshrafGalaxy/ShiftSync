@@ -1,41 +1,77 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { checkRateLimit, getBackendApiConfig, verifySameOrigin } from "@/lib/security";
+
+const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024;
 
 export async function POST(req: NextRequest) {
+    if (!verifySameOrigin(req)) {
+        return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+    }
+
     try {
         const supabase = await createClient();
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+            data: { user },
+            error: authErr,
+        } = await supabase.auth.getUser();
 
-        if (!session) {
+        if (authErr || !user) {
             return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
         }
 
-        const { data: profile } = await supabase
+        const { data: profile, error: profileErr } = await supabase
             .from("profiles")
-            .select("institution_id")
-            .eq("id", session.user.id)
+            .select("institution_id, role")
+            .eq("id", user.id)
             .single();
 
-        const instId = profile?.institution_id;
-        if (!instId) {
+        if (profileErr || !profile?.institution_id) {
             return NextResponse.json({ error: "No institution configured" }, { status: 400 });
         }
 
-        const payload = await req.json();
+        if (profile.role !== "admin") {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
 
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
-        
-        // 1. Call Python Backend
-        const pythonRes = await fetch(`${apiUrl}/api/v1/generate`, {
+        const rate = checkRateLimit(`generate:${user.id}`, 5, 60_000);
+        if (!rate.ok) {
+            return NextResponse.json(
+                { error: "Too many generation requests. Please wait before retrying." },
+                { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
+            );
+        }
+
+        const rawText = await req.text();
+        if (rawText.length > MAX_PAYLOAD_BYTES) {
+            return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+        }
+
+        let payload: unknown;
+        try {
+            payload = JSON.parse(rawText);
+        } catch {
+            return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+        }
+
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+            return NextResponse.json({ error: "Payload must be a JSON object" }, { status: 400 });
+        }
+
+        const instId = profile.institution_id;
+        const { baseUrl, headers } = getBackendApiConfig();
+
+        // 1. Call Python solver backend
+        const pythonRes = await fetch(`${baseUrl}/api/v1/generate`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
+            headers,
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(120_000),
         });
 
         const data = await pythonRes.json().catch(() => ({}));
-        
+
         if (!pythonRes.ok) {
-            // Python returned error/infeasible
             const detail = data.detail || data;
             let errorMsg = "Unknown error";
             if (typeof detail === "string") errorMsg = detail;
@@ -43,20 +79,25 @@ export async function POST(req: NextRequest) {
             else if (detail?.validation_errors) errorMsg = (detail.validation_errors as string[]).join(" | ");
             else errorMsg = JSON.stringify(detail);
 
-            // Save the failed attempt asynchronously
-            supabase.from("generated_timetables").insert({
+            const { error: logErr } = await supabase.from("generated_timetables").insert({
                 institution_id: instId,
                 is_active: false,
-                matrix_data: { error: errorMsg },
-                status: 'failed',
-                error_message: errorMsg
-            }).then();
+                matrix_data: {
+                    error: errorMsg,
+                    diagnosis: detail?.diagnosis ?? null,
+                    progress_log: detail?.progress_log ?? [],
+                },
+                status: "failed",
+                error_message: errorMsg,
+            });
+            if (logErr) {
+                console.error("[generate] Failed to log failed run:", logErr.message);
+            }
 
             return NextResponse.json(detail, { status: pythonRes.status });
         }
 
-        // 2. Successful generation (or success_with_overflow)
-        // Ensure this saves to Supabase before returning, fulfilling the decouple requirement
+        // 2. Save successful generation
         const { error: insertErr } = await supabase.from("generated_timetables").insert({
             institution_id: instId,
             is_active: true,
@@ -65,18 +106,20 @@ export async function POST(req: NextRequest) {
                 progress_log: data.progress_log || [],
                 optimality_score: data.optimality_score ?? null,
             },
-            status: data.status || 'success'
+            status: data.status || "success",
         });
 
         if (insertErr) {
-            console.error("Supabase Insert Error:", insertErr);
-            return NextResponse.json({ error: "Failed to save generated timetable to database", details: insertErr.message }, { status: 500 });
+            console.error("[generate] Database insert error:", insertErr.message);
+            return NextResponse.json(
+                { error: "Failed to save generated timetable." },
+                { status: 500 }
+            );
         }
 
         return NextResponse.json(data);
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        console.error("Generate API proxy error:", err);
-        return NextResponse.json({ error: message }, { status: 500 });
+        console.error("[generate] Proxy error:", err);
+        return NextResponse.json({ error: "Timetable generation failed." }, { status: 500 });
     }
 }

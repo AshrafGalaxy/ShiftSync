@@ -1,23 +1,61 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { createClient } from "@/utils/supabase/server";
+import { checkRateLimit, verifySameOrigin } from "@/lib/security";
+
+const CalendarPushSchema = z.object({
+    timetable_id: z.string().uuid().optional(),
+});
 
 /**
  * POST /api/calendar/push
  * Reads the latest active timetable for the institution and pushes each slot
- * as a weekly-recurring Google Calendar event using the user's stored OAuth token.
- *
- * Body: { timetable_id?: string }   — optional; defaults to latest active
+ * as a weekly-recurring Google Calendar event using the user's OAuth token.
  */
 export async function POST(req: NextRequest) {
+    if (!verifySameOrigin(req)) {
+        return NextResponse.json({ error: "Forbidden origin" }, { status: 403 });
+    }
+
     try {
         const supabase = await createClient();
-        const { data: { session } } = await supabase.auth.getSession();
+        const {
+            data: { user },
+            error: authErr,
+        } = await supabase.auth.getUser();
 
-        if (!session) {
+        if (authErr || !user) {
             return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
         }
 
-        const accessToken = session.provider_token;
+        const { data: profile, error: profileErr } = await supabase
+            .from("profiles")
+            .select("institution_id, role, full_name")
+            .eq("id", user.id)
+            .single();
+
+        if (profileErr || !profile?.institution_id) {
+            return NextResponse.json({ error: "No institution configured" }, { status: 400 });
+        }
+
+        if (profile.role !== "admin") {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+
+        const rate = checkRateLimit(`calendar:${user.id}`, 5, 60_000);
+        if (!rate.ok) {
+            return NextResponse.json(
+                { error: "Too many calendar sync requests. Please try again later." },
+                { status: 429, headers: { "Retry-After": String(rate.retryAfterSec) } }
+            );
+        }
+
+        // Read provider token only after getUser() has verified the session
+        const {
+            data: { session },
+        } = await supabase.auth.getSession();
+
+        const accessToken = session?.provider_token;
         if (!accessToken) {
             return NextResponse.json(
                 { error: "No Google access token found. Please reconnect your Google account in Settings." },
@@ -25,21 +63,14 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const body = await req.json().catch(() => ({}));
-        const { timetable_id } = body;
-
-        // Fetch institution
-        const { data: profile } = await supabase
-            .from("profiles")
-            .select("institution_id, full_name")
-            .eq("id", session.user.id)
-            .single();
-
-        if (!profile?.institution_id) {
-            return NextResponse.json({ error: "No institution configured" }, { status: 400 });
+        const rawBody = await req.json().catch(() => ({}));
+        const parsed = CalendarPushSchema.safeParse(rawBody);
+        if (!parsed.success) {
+            return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
         }
 
-        // Fetch timetable
+        const { timetable_id } = parsed.data;
+
         let query = supabase
             .from("generated_timetables")
             .select("matrix_data, created_at")
@@ -52,12 +83,12 @@ export async function POST(req: NextRequest) {
             query = query.order("created_at", { ascending: false }).limit(1);
         }
 
-        const { data: tt } = await query.single();
+        const { data: tt } = await query.maybeSingle();
         if (!tt?.matrix_data?.schedule) {
             return NextResponse.json({ error: "No valid timetable found" }, { status: 404 });
         }
 
-        // Map day names → RFC 5545 BYDAY values and anchor dates (week of 2024-03-04)
+        // Map day names -> RFC 5545 BYDAY values and anchor dates (full refactor in Phase 4)
         const dayMap: Record<string, { byday: string; date: string }> = {
             Mon: { byday: "MO", date: "2024-03-04" },
             Tue: { byday: "TU", date: "2024-03-05" },
@@ -79,7 +110,6 @@ export async function POST(req: NextRequest) {
         const schedule: CalendarSlot[] = tt.matrix_data.schedule;
         const results = { created: 0, failed: 0, errors: [] as string[] };
 
-        // Push each slot as a weekly recurring event
         for (const slot of schedule) {
             const dayInfo = dayMap[slot.day];
             if (!dayInfo) continue;
@@ -93,7 +123,7 @@ export async function POST(req: NextRequest) {
                 description: [
                     `Faculty: ${slot.faculty_name ?? slot.faculty_id ?? "TBD"}`,
                     `Batches: ${(slot.targets ?? []).join(", ")}`,
-                    `Type: ${slot.type ?? "—"}`,
+                    `Type: ${slot.type ?? "-"}`,
                     `Generated by ShiftSync`,
                 ].join("\n"),
                 start: {
@@ -117,6 +147,7 @@ export async function POST(req: NextRequest) {
                         "Content-Type": "application/json",
                     },
                     body: JSON.stringify(event),
+                    signal: AbortSignal.timeout(15_000),
                 }
             );
 
@@ -129,15 +160,20 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        if (results.created === 0 && results.failed > 0) {
+            return NextResponse.json(
+                { success: false, message: "Failed to push events to Google Calendar.", ...results },
+                { status: 502 }
+            );
+        }
+
         return NextResponse.json({
             success: true,
             message: `Pushed ${results.created} events to Google Calendar.`,
             ...results,
         });
-
     } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : "Internal server error";
-        console.error("Calendar push error:", err);
-        return NextResponse.json({ error: message }, { status: 500 });
+        console.error("[calendar/push] Error:", err);
+        return NextResponse.json({ error: "Calendar sync failed." }, { status: 500 });
     }
 }
