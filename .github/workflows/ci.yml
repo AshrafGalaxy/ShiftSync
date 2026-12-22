@@ -82,6 +82,27 @@ jobs:
       - name: Run tests
         run: pytest tests/ -v --tb=short
 
+      - name: Run smoke and master dataset checks
+        env:
+          PYTHONIOENCODING: utf-8
+        run: |
+          python -c "
+          import subprocess, time
+          lines = ['### Solver Checks', '| Script | Result | Wall Time |', '| :--- | :--- | ---: |']
+          for script in ('smoke_test.py', 'test_dataset.py'):
+              t0 = time.perf_counter()
+              subprocess.run(['python', script], check=True)
+              dt = time.perf_counter() - t0
+              lines.append(f'| {script} | Passed | {dt:.2f}s |')
+          summary = '\n'.join(lines) + '\n'
+          print(summary)
+          import os
+          sf = os.environ.get('GITHUB_STEP_SUMMARY')
+          if sf:
+              with open(sf, 'a', encoding='utf-8') as f:
+                  f.write(summary)
+          "
+
   frontend-checks:
     name: Frontend - typecheck and logic tests
     runs-on: ubuntu-latest
