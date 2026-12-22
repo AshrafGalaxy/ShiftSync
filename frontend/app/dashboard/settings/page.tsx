@@ -2,7 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { User, Lock, Save, Loader2, Key, ShieldCheck, Calendar, Building2, Clock, Sun, Trash2, AlertTriangle } from "lucide-react";
+import {
+    User, Lock, Save, Loader2, Key, ShieldCheck, Calendar,
+    Building2, Clock, Sun, Trash2, AlertTriangle, SlidersHorizontal, Users
+} from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/utils/supabase/client";
 
@@ -12,26 +15,53 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
 const ALL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const TIMEZONES = [
+    "Asia/Kolkata",
+    "UTC",
+    "America/New_York",
+    "America/Chicago",
+    "America/Los_Angeles",
+    "Europe/London",
+    "Europe/Berlin",
+    "Asia/Singapore",
+    "Asia/Dubai",
+    "Australia/Sydney",
+];
+
+const format12Hour = (hour: number) => `${hour % 12 || 12}:00 ${hour < 12 ? "AM" : "PM"}`;
 
 export default function SettingsPage() {
     const router = useRouter();
+    const [supabase] = useState(() => createClient());
+
     const [isMounted, setIsMounted] = useState(false);
+    const [userRole, setUserRole] = useState<"admin" | "faculty" | "student">("faculty");
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [institutionId, setInstitutionId] = useState("");
     const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
     const [isCalendarConnected, setIsCalendarConnected] = useState(false);
     const [isConnectingCalendar, setIsConnectingCalendar] = useState(false);
+    const [isDisconnectingCalendar, setIsDisconnectingCalendar] = useState(false);
     const [isSavingName, setIsSavingName] = useState(false);
     const [isSavingPassword, setIsSavingPassword] = useState(false);
 
-    // Institution config
+    // Admin institution config
     const [instDbId, setInstDbId] = useState<string | null>(null);
     const [instName, setInstName] = useState("");
     const [activeDays, setActiveDays] = useState<string[]>(["Mon", "Tue", "Wed", "Thu", "Fri"]);
     const [startHour, setStartHour] = useState(8);
     const [endHour, setEndHour] = useState(17);
-    const [lunchHour, setLunchHour] = useState(13);
+    const [lunchByDay, setLunchByDay] = useState<Record<string, number>>({ Mon: 13, Tue: 13, Wed: 13, Thu: 13, Fri: 13 });
+    const [timezone, setTimezone] = useState("Asia/Kolkata");
+    const [groupSizesText, setGroupSizesText] = useState("");
+    const [preferPeriod, setPreferPeriod] = useState<"" | "morning" | "afternoon">("");
+    const [idleGapPenalty, setIdleGapPenalty] = useState("0");
+    const [balanceDailyPenalty, setBalanceDailyPenalty] = useState("0");
+    const [lateSlotPenalty, setLateSlotPenalty] = useState("2");
+    const [maxTimeSeconds, setMaxTimeSeconds] = useState("30");
+    const [randomSeed, setRandomSeed] = useState("");
     const [isSavingInst, setIsSavingInst] = useState(false);
 
     // Delete account
@@ -39,97 +69,246 @@ export default function SettingsPage() {
     const [isDeletingAccount, setIsDeletingAccount] = useState(false);
     const [showDeleteZone, setShowDeleteZone] = useState(false);
 
-    const supabase = createClient();
-
     useEffect(() => {
         const fetchUserData = async () => {
             const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
-                setEmail(user.email || "");
-                const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).single();
-                if (profile) {
-                    setName(profile.full_name || "");
-                    setInstitutionId(profile.institution_id || "Not Configured Yet");
-                    if (profile.institution_id) {
-                        const { data: inst } = await supabase.from("institutions").select("*").eq("id", profile.institution_id).single();
-                        if (inst) {
-                            setInstDbId(inst.id);
-                            setInstName(inst.name || "");
-                            if (inst.days_active?.length) setActiveDays(inst.days_active);
-                            if (inst.time_slots?.length) {
-                                setStartHour(Math.min(...inst.time_slots));
-                                setEndHour(Math.max(...inst.time_slots) + 1);
-                            }
-                            const rawLunch = inst.lunch_slot;
-                            if (typeof rawLunch === "number") setLunchHour(rawLunch);
-                            else if (rawLunch && typeof rawLunch === "object") {
-                                const vals = Object.values(rawLunch) as number[];
-                                if (vals.length) setLunchHour(vals[0]);
-                            }
+            if (!user) {
+                router.replace("/login");
+                return;
+            }
+            setEmail(user.email || "");
+
+            const { data: profile } = await supabase
+                .from("profiles")
+                .select("full_name, role, institution_id")
+                .eq("id", user.id)
+                .single();
+
+            if (profile) {
+                setName(profile.full_name || "");
+                setUserRole((profile.role as "admin" | "faculty" | "student") || "faculty");
+                setInstitutionId(profile.institution_id || "Not Configured Yet");
+                if (profile.institution_id) {
+                    const { data: inst } = await supabase
+                        .from("institutions")
+                        .select("*")
+                        .eq("id", profile.institution_id)
+                        .single();
+                    if (inst) {
+                        setInstDbId(inst.id);
+                        setInstName(inst.name || "");
+                        const days: string[] = inst.days_active?.length ? inst.days_active : ["Mon", "Tue", "Wed", "Thu", "Fri"];
+                        setActiveDays(days);
+                        if (inst.time_slots?.length) {
+                            setStartHour(Math.min(...inst.time_slots));
+                            setEndHour(Math.max(...inst.time_slots) + 1);
                         }
+                        const rawLunch = inst.lunch_slot;
+                        const mappedLunch: Record<string, number> = {};
+                        if (typeof rawLunch === "number") {
+                            days.forEach(d => { mappedLunch[d] = rawLunch; });
+                        } else if (rawLunch && typeof rawLunch === "object" && !Array.isArray(rawLunch)) {
+                            days.forEach(d => {
+                                const val = (rawLunch as Record<string, unknown>)[d];
+                                mappedLunch[d] = typeof val === "number" ? val : 13;
+                            });
+                        } else {
+                            days.forEach(d => { mappedLunch[d] = 13; });
+                        }
+                        setLunchByDay(mappedLunch);
+                        setTimezone(inst.timezone || "Asia/Kolkata");
+
+                        if (inst.group_sizes && typeof inst.group_sizes === "object" && !Array.isArray(inst.group_sizes)) {
+                            const lines = Object.entries(inst.group_sizes)
+                                .map(([k, v]) => `${k}=${v}`)
+                                .join("\n");
+                            setGroupSizesText(lines);
+                        }
+
+                        const prefs = (inst.solver_preferences && typeof inst.solver_preferences === "object" && !Array.isArray(inst.solver_preferences))
+                            ? (inst.solver_preferences as Record<string, unknown>)
+                            : {};
+                        setPreferPeriod((prefs.prefer_period === "morning" || prefs.prefer_period === "afternoon") ? prefs.prefer_period : "");
+                        setIdleGapPenalty(String(prefs.idle_gap_penalty ?? 0));
+                        setBalanceDailyPenalty(String(prefs.balance_daily_load_penalty ?? 0));
+                        setLateSlotPenalty(String(prefs.late_slot_penalty ?? 2));
+                        setMaxTimeSeconds(String(prefs.max_time_seconds ?? 30));
+                        setRandomSeed(prefs.random_seed !== undefined && prefs.random_seed !== null ? String(prefs.random_seed) : "");
                     }
                 }
             }
-            const { data: { session } } = await supabase.auth.getSession();
-            setIsCalendarConnected(!!session?.provider_token);
+
+            try {
+                const statusRes = await fetch("/api/calendar/status");
+                if (statusRes.ok) {
+                    const statusData = await statusRes.json();
+                    setIsCalendarConnected(Boolean(statusData.connected));
+                }
+            } catch {
+                // ignore transient network failure
+            }
+
             setIsMounted(true);
         };
-        fetchUserData();
-    }, []);
+        void fetchUserData();
+    }, [router, supabase]);
 
     const handleUpdateName = async (e: React.FormEvent) => {
         e.preventDefault();
+        const trimmed = name.trim();
+        if (!trimmed) {
+            toast.warning("Name cannot be empty.");
+            return;
+        }
         setIsSavingName(true);
         try {
             const { data: { user } } = await supabase.auth.getUser();
             if (!user) throw new Error("Not logged in");
-            const { error } = await supabase.from("profiles").update({ full_name: name }).eq("id", user.id);
+            const { error } = await supabase.from("profiles").update({ full_name: trimmed }).eq("id", user.id);
             if (error) throw error;
+            setName(trimmed);
             toast.success("Profile name updated.");
         } catch (err: unknown) {
             toast.error((err instanceof Error ? err.message : "") || "Failed to update profile.");
+        } finally {
+            setIsSavingName(false);
         }
-        setIsSavingName(false);
     };
 
     const handleUpdatePassword = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (newPassword.length < 6) { toast.warning("Password too short", { description: "Must be at least 6 characters." }); return; }
+        if (newPassword.length < 8) {
+            toast.warning("Password must be at least 8 characters.");
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            toast.warning("Passwords do not match.");
+            return;
+        }
         setIsSavingPassword(true);
         try {
             const { error } = await supabase.auth.updateUser({ password: newPassword });
             if (error) throw error;
-            toast.success("Password updated.");
+            toast.success("Password updated successfully.");
             setNewPassword("");
+            setConfirmPassword("");
         } catch (err: unknown) {
             toast.error((err instanceof Error ? err.message : "") || "Failed to update password.");
+        } finally {
+            setIsSavingPassword(false);
         }
-        setIsSavingPassword(false);
     };
 
-    const handleSaveInstitution = async () => {
-        if (!instDbId) { toast.error("No institution linked to this account."); return; }
-        if (activeDays.length === 0) { toast.warning("Select at least one working day."); return; }
-        if (startHour >= endHour) { toast.warning("Start hour must be before end hour."); return; }
+    const parseGroupSizes = (): Record<string, number> => {
+        const result: Record<string, number> = {};
+        const lines = groupSizesText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        for (const line of lines) {
+            const eqIdx = line.indexOf("=");
+            if (eqIdx === -1) throw new Error(`Invalid group size entry '${line}'. Use format GROUP=COUNT.`);
+            const group = line.slice(0, eqIdx).trim();
+            const rawCount = line.slice(eqIdx + 1).trim();
+            if (!group || !/^\d+$/.test(rawCount)) {
+                throw new Error(`Invalid group size entry '${line}'. Use format GROUP=COUNT (non-negative integer).`);
+            }
+            result[group] = parseInt(rawCount, 10);
+        }
+        return result;
+    };
+
+    const handleSaveInstitution = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!instDbId || userRole !== "admin") return;
         setIsSavingInst(true);
         try {
-            const timeSlots = Array.from({ length: endHour - startHour }, (_, i) => startHour + i);
-            const lunchMap: Record<string, number> = {};
-            activeDays.forEach(d => { lunchMap[d] = lunchHour; });
-            const { error } = await supabase.from("institutions").update({
-                name: instName,
-                days_active: activeDays,
-                time_slots: timeSlots,
-                lunch_slot: lunchMap,
-            }).eq("id", instDbId);
+            const trimmedName = instName.trim();
+            if (!trimmedName) throw new Error("Institution name is required.");
+            if (activeDays.length === 0) throw new Error("Select at least one active day.");
+            if (startHour >= endHour) throw new Error("Start hour must be before end hour.");
+
+            const timeSlots: number[] = [];
+            for (let h = startHour; h < endHour; h++) timeSlots.push(h);
+
+            const normalizedLunch: Record<string, number> = {};
+            activeDays.forEach(d => {
+                const raw = lunchByDay[d] ?? 13;
+                normalizedLunch[d] = Math.min(Math.max(raw, startHour), endHour - 1);
+            });
+
+            const groupSizes = parseGroupSizes();
+            const parsedMaxTime = Math.min(60, Math.max(1, parseFloat(maxTimeSeconds) || 30));
+            const solverPreferences: Record<string, unknown> = {
+                prefer_period: preferPeriod || null,
+                idle_gap_penalty: Math.max(0, parseInt(idleGapPenalty, 10) || 0),
+                balance_daily_load_penalty: Math.max(0, parseInt(balanceDailyPenalty, 10) || 0),
+                late_slot_penalty: Math.max(0, parseInt(lateSlotPenalty, 10) || 0),
+                max_time_seconds: parsedMaxTime,
+                random_seed: randomSeed.trim() ? Math.max(0, parseInt(randomSeed.trim(), 10) || 0) : null,
+            };
+
+            const { error } = await supabase
+                .from("institutions")
+                .update({
+                    name: trimmedName,
+                    days_active: activeDays,
+                    time_slots: timeSlots,
+                    lunch_slot: normalizedLunch,
+                    timezone,
+                    group_sizes: groupSizes,
+                    solver_preferences: solverPreferences,
+                })
+                .eq("id", instDbId);
             if (error) throw error;
-            Object.keys(sessionStorage).filter(k => k.startsWith("tt_cache_")).forEach(k => sessionStorage.removeItem(k));
-            localStorage.setItem("force_tt_refresh", "1");
-            toast.success("Institution settings saved", { description: `${activeDays.join(", ")} · ${startHour}:00–${endHour}:00 · Lunch at ${lunchHour}:00` });
+
+            setLunchByDay(normalizedLunch);
+            toast.success("Institution & solver settings saved.");
         } catch (err: unknown) {
-            toast.error((err instanceof Error ? err.message : "") || "Failed to save institution settings.");
+            toast.error("Failed to save institution", { description: err instanceof Error ? err.message : "Unknown error" });
+        } finally {
+            setIsSavingInst(false);
         }
-        setIsSavingInst(false);
+    };
+
+    const handleConnectGoogle = async () => {
+        setIsConnectingCalendar(true);
+        try {
+            const redirectTo = `${window.location.origin}/auth/callback?next=/dashboard/settings`;
+            const options = {
+                scopes: "https://www.googleapis.com/auth/calendar.events",
+                redirectTo,
+                queryParams: { access_type: "offline", prompt: "consent" },
+            };
+            // Prefer linkIdentity so existing email/password accounts aren't replaced
+            const authWithLink = supabase.auth as unknown as {
+                linkIdentity?: (params: { provider: "google"; options: typeof options }) => Promise<{ error: Error | null }>;
+            };
+            const { error } = typeof authWithLink.linkIdentity === "function"
+                ? await authWithLink.linkIdentity({ provider: "google", options })
+                : await supabase.auth.signInWithOAuth({ provider: "google", options });
+
+            if (error) {
+                toast.error("Failed to connect Google Calendar", { description: error.message });
+                setIsConnectingCalendar(false);
+            }
+        } catch (err: unknown) {
+            toast.error("Failed to connect Google Calendar", {
+                description: err instanceof Error ? err.message : "Unknown error",
+            });
+            setIsConnectingCalendar(false);
+        }
+    };
+
+    const handleDisconnectGoogle = async () => {
+        setIsDisconnectingCalendar(true);
+        try {
+            const res = await fetch("/api/calendar/disconnect", { method: "POST" });
+            if (!res.ok) throw new Error("Disconnect failed");
+            setIsCalendarConnected(false);
+            toast.success("Google Calendar disconnected.");
+        } catch (err: unknown) {
+            toast.error("Failed to disconnect", { description: err instanceof Error ? err.message : "Unknown error" });
+        } finally {
+            setIsDisconnectingCalendar(false);
+        }
     };
 
     const handleDeleteAccount = async () => {
@@ -144,7 +323,7 @@ export default function SettingsPage() {
             const data = await res.json();
             if (!res.ok) throw new Error(data.error ?? "Deletion failed");
             await supabase.auth.signOut();
-            toast.success("Account permanently deleted.", { description: "All data has been removed from our servers." });
+            toast.success("Account permanently deleted.");
             router.replace("/login");
         } catch (err: unknown) {
             toast.error("Deletion failed", { description: err instanceof Error ? err.message : "Unknown error" });
@@ -160,45 +339,47 @@ export default function SettingsPage() {
         );
     }
 
+    const isAdmin = userRole === "admin";
+
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-4xl mx-auto py-6 px-4 sm:px-6">
             <div className="flex flex-col gap-2">
                 <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 flex items-center gap-3">
                     <User className="w-8 h-8 text-blue-600 dark:text-blue-500" />
-                    Admin Settings
+                    {isAdmin ? "Admin Settings" : "Account Settings"}
                 </h1>
                 <p className="text-slate-500 dark:text-slate-400">
-                    Manage your account, institution configuration, and integrations.
+                    {isAdmin
+                        ? "Manage your account, institution configuration, solver tuning, and integrations."
+                        : "Manage your profile name and password."}
                 </p>
             </div>
 
-            {/* ── Row 1: Profile + Security side-by-side ── */}
+            {/* Profile + Security */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-
-                {/* Profile Card */}
-                <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 hover:border-blue-200 dark:hover:border-blue-800/50">
+                <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <ShieldCheck className="w-5 h-5 text-emerald-500" />
-                            General Profile
+                        <CardTitle className="flex items-center gap-2 text-xl">
+                            <User className="w-5 h-5 text-slate-500" />
+                            Profile
                         </CardTitle>
-                        <CardDescription>Update your display name and view system bindings.</CardDescription>
+                        <CardDescription>Your personal account details.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={handleUpdateName} className="space-y-4">
                             <div className="space-y-2">
-                                <Label>Account Email (Read Only)</Label>
-                                <Input disabled value={email} className="bg-slate-100 dark:bg-slate-900 border-none text-slate-500" />
+                                <Label htmlFor="settings-name">Full Name</Label>
+                                <Input id="settings-name" value={name} onChange={e => setName(e.target.value)} required />
                             </div>
                             <div className="space-y-2">
-                                <Label>Institution ID (Read Only)</Label>
-                                <Input disabled value={institutionId} className="bg-slate-100 dark:bg-slate-900 border-none text-slate-500 font-mono text-xs" />
+                                <Label htmlFor="settings-email">Email</Label>
+                                <Input id="settings-email" value={email} disabled className="bg-slate-50 dark:bg-slate-900 opacity-70" />
                             </div>
-                            <div className="space-y-2 pt-2">
-                                <Label>Display Name</Label>
-                                <Input required placeholder="Prof. John Doe" value={name} onChange={(e) => setName(e.target.value)} />
+                            <div className="space-y-2">
+                                <Label htmlFor="settings-inst-id">Institution ID</Label>
+                                <Input id="settings-inst-id" value={institutionId} disabled className="font-mono text-xs bg-slate-50 dark:bg-slate-900 opacity-70" />
                             </div>
-                            <Button disabled={isSavingName} type="submit" className="w-full mt-4 bg-blue-600 hover:bg-blue-700 text-white">
+                            <Button type="submit" disabled={isSavingName} className="w-full">
                                 {isSavingName ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                                 Save Profile
                             </Button>
@@ -206,25 +387,41 @@ export default function SettingsPage() {
                     </CardContent>
                 </Card>
 
-                {/* Security Card */}
-                <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 hover:border-orange-200 dark:hover:border-orange-800/50">
+                <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2">
-                            <Lock className="w-5 h-5 text-orange-500" />
-                            Security Configuration
+                        <CardTitle className="flex items-center gap-2 text-xl">
+                            <Lock className="w-5 h-5 text-slate-500" />
+                            Security
                         </CardTitle>
-                        <CardDescription>Safely rotate your admin authentication credentials.</CardDescription>
+                        <CardDescription>Update your password (minimum 8 characters).</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={handleUpdatePassword} className="space-y-4">
-                            <div className="bg-orange-50 dark:bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 p-3 rounded-lg text-xs text-orange-800 dark:text-orange-200">
-                                <strong>Warning:</strong> Updating your password will immediately terminate all other active ShiftSync sessions linked to your email.
+                            <div className="space-y-2">
+                                <Label htmlFor="settings-new-pw">New Password</Label>
+                                <Input
+                                    id="settings-new-pw"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={newPassword}
+                                    onChange={e => setNewPassword(e.target.value)}
+                                    minLength={8}
+                                    required
+                                />
                             </div>
-                            <div className="space-y-2 pt-2">
-                                <Label>New Password</Label>
-                                <Input required type="password" placeholder="••••••••" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                            <div className="space-y-2">
+                                <Label htmlFor="settings-confirm-pw">Confirm New Password</Label>
+                                <Input
+                                    id="settings-confirm-pw"
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={confirmPassword}
+                                    onChange={e => setConfirmPassword(e.target.value)}
+                                    minLength={8}
+                                    required
+                                />
                             </div>
-                            <Button disabled={isSavingPassword || newPassword.length === 0} type="submit" variant="outline" className="w-full mt-4 border-orange-200 hover:bg-orange-50 hover:text-orange-700 dark:border-orange-900/40 dark:hover:bg-orange-900/20 dark:hover:text-orange-300">
+                            <Button type="submit" disabled={isSavingPassword} className="w-full">
                                 {isSavingPassword ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Key className="w-4 h-4 mr-2" />}
                                 Update Password
                             </Button>
@@ -233,206 +430,303 @@ export default function SettingsPage() {
                 </Card>
             </div>
 
-            {/* ── Row 2: Institution Configuration full-width ── */}
-            <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 hover:border-violet-200 dark:hover:border-violet-800/50">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Building2 className="w-5 h-5 text-violet-500" />
-                        Institution Configuration
-                    </CardTitle>
-                    <CardDescription>Configure working days, time slots, and lunch breaks. Changes take effect on the next generation.</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <div className="space-y-2">
-                        <Label>Institution Name</Label>
-                        <Input value={instName} onChange={e => setInstName(e.target.value)} placeholder="e.g. Engineering College" />
-                    </div>
-                    <div className="space-y-3">
-                        <Label className="flex items-center gap-1.5"><Sun className="w-4 h-4 text-amber-500" /> Working Days</Label>
-                        <div className="flex flex-wrap gap-2">
-                            {ALL_DAYS.map(day => (
-                                <button
-                                    key={day}
-                                    onClick={() => setActiveDays(prev =>
-                                        prev.includes(day) ? prev.filter(d => d !== day) : [...prev, day]
-                                    )}
-                                    className={`px-4 py-1.5 rounded-lg text-sm font-semibold border-2 transition-all ${
-                                        activeDays.includes(day)
-                                            ? "bg-violet-600 border-violet-600 text-white shadow-md shadow-violet-500/20"
-                                            : "border-slate-200 dark:border-slate-700 text-slate-500 hover:border-violet-300"
-                                    }`}
-                                >
-                                    {day}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                        <div className="space-y-2">
-                            <Label className="flex items-center gap-1.5"><Clock className="w-4 h-4 text-blue-500" /> Start Hour</Label>
-                            <select value={startHour} onChange={e => setStartHour(Number(e.target.value))} className="w-full h-9 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
-                                {Array.from({ length: 12 }, (_, i) => i + 6).map(h => (
-                                    <option key={h} value={h}>{h}:00 {h < 12 ? "AM" : "PM"}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label>End Hour</Label>
-                            <select value={endHour} onChange={e => setEndHour(Number(e.target.value))} className="w-full h-9 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
-                                {Array.from({ length: 12 }, (_, i) => i + 10).map(h => (
-                                    <option key={h} value={h}>{h}:00 {h < 12 ? "AM" : "PM"}</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div className="space-y-2">
-                            <Label>Lunch Slot</Label>
-                            <select value={lunchHour} onChange={e => setLunchHour(Number(e.target.value))} className="w-full h-9 px-3 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm">
-                                {Array.from({ length: endHour - startHour }, (_, i) => startHour + i).map(h => (
-                                    <option key={h} value={h}>{h}:00 {h < 12 ? "AM" : "PM"}</option>
-                                ))}
-                            </select>
-                        </div>
-                    </div>
-                    <div className="bg-slate-50 dark:bg-slate-900 rounded-lg p-3 text-xs text-slate-500 font-mono">
-                        <span className="text-slate-400">Preview: </span>
-                        {activeDays.join(", ")} · {startHour}:00–{endHour}:00 · Lunch {lunchHour}:00 · {endHour - startHour} slots/day
-                    </div>
-                    <Button onClick={handleSaveInstitution} disabled={isSavingInst || !instDbId} className="bg-violet-600 hover:bg-violet-700 text-white shadow-md shadow-violet-500/20">
-                        {isSavingInst ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-                        Save Institution Settings
-                    </Button>
-                </CardContent>
-            </Card>
-
-            {/* ── Row 3: Google Calendar full-width ── */}
-            <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 hover:border-purple-200 dark:hover:border-purple-800/50">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Calendar className="w-5 h-5 text-purple-500" />
-                        Google Calendar Integration
-                        <span className={`ml-auto flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${isCalendarConnected ? "bg-emerald-100 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-slate-100 dark:bg-slate-800 text-slate-500"}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${isCalendarConnected ? "bg-emerald-500" : "bg-slate-400"}`} />
-                            {isCalendarConnected ? "Connected" : "Not Connected"}
-                        </span>
-                    </CardTitle>
-                    <CardDescription>Connect ShiftSync to your Google Workspace to push timetables directly to Google Calendar.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-4">
-                        {!isCalendarConnected && (
-                            <div className="bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/20 p-4 rounded-lg text-sm text-purple-800 dark:text-purple-200">
-                                <h4 className="font-semibold mb-2">One-time Setup Required</h4>
-                                <ol className="list-decimal pl-5 space-y-1 text-xs text-purple-700 dark:text-purple-300">
-                                    <li>Go to Google Cloud Console → create a project.</li>
-                                    <li>Enable the <strong>Google Calendar API</strong>.</li>
-                                    <li>Create OAuth Web Credentials with your Supabase Auth Callback as Redirect URI.</li>
-                                    <li>Add Client ID &amp; Secret to Supabase Dashboard → Authentication → Providers → Google.</li>
-                                    <li>Add scope: <code className="bg-purple-100 dark:bg-purple-900/40 px-1 rounded">https://www.googleapis.com/auth/calendar.events</code></li>
-                                </ol>
-                            </div>
-                        )}
-                        {isCalendarConnected && (
-                            <div className="flex items-center gap-3 p-4 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-sm text-emerald-800 dark:text-emerald-200">
-                                <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-                                <div>
-                                    <p className="font-medium">Google Calendar is connected.</p>
-                                    <p className="text-xs mt-0.5 text-emerald-600 dark:text-emerald-400">Use &quot;Push to Google Calendar&quot; in the Timetable export menu to sync.</p>
+            {isAdmin && instDbId && (
+                <>
+                    {/* Institution, Group Sizes & Solver Preferences */}
+                    <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-xl">
+                                <Building2 className="w-5 h-5 text-blue-500" />
+                                Institution &amp; Solver Configuration
+                            </CardTitle>
+                            <CardDescription>
+                                Working days, hours, per-day lunch slots, timezone, room capacity group sizes, and soft optimization preferences.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <form onSubmit={handleSaveInstitution} className="space-y-6">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="settings-inst-name">Institution Name</Label>
+                                        <Input id="settings-inst-name" value={instName} onChange={e => setInstName(e.target.value)} required />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="settings-tz">Timezone</Label>
+                                        <select
+                                            id="settings-tz"
+                                            value={timezone}
+                                            onChange={e => setTimezone(e.target.value)}
+                                            className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950"
+                                        >
+                                            {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
+                                        </select>
+                                    </div>
                                 </div>
-                            </div>
-                        )}
-                        <Button
-                            variant="outline"
-                            className="border-purple-200 hover:bg-purple-50 hover:text-purple-700 dark:border-purple-900/40 dark:hover:bg-purple-900/20 dark:hover:text-purple-300"
-                            disabled={isConnectingCalendar}
-                            onClick={async () => {
-                                setIsConnectingCalendar(true);
-                                const { error } = await supabase.auth.signInWithOAuth({
-                                    provider: "google",
-                                    options: {
-                                        scopes: "https://www.googleapis.com/auth/calendar.events",
-                                        redirectTo: `${window.location.origin}/auth/callback`,
-                                        queryParams: { access_type: "offline", prompt: "consent" },
-                                    }
-                                });
-                                if (error) { toast.error("Failed to connect: " + error.message); setIsConnectingCalendar(false); }
-                            }}
-                        >
-                            {isConnectingCalendar ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : (
-                                <svg viewBox="0 0 24 24" className="w-4 h-4 mr-2" fill="currentColor"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" /><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" /><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" /><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" /></svg>
+
+                                <div className="space-y-2">
+                                    <Label className="flex items-center gap-2"><Sun className="w-4 h-4 text-amber-500" /> Active Days</Label>
+                                    <div className="flex flex-wrap gap-2">
+                                        {ALL_DAYS.map(day => {
+                                            const active = activeDays.includes(day);
+                                            return (
+                                                <button
+                                                    type="button"
+                                                    key={day}
+                                                    aria-pressed={active}
+                                                    onClick={() => {
+                                                        if (active) {
+                                                            setActiveDays(prev => prev.filter(d => d !== day));
+                                                        } else {
+                                                            setActiveDays(prev => [...prev, day]);
+                                                            setLunchByDay(prev => ({
+                                                                ...prev,
+                                                                [day]: prev[day] ?? Math.min(Math.max(13, startHour), Math.max(startHour, endHour - 1)),
+                                                            }));
+                                                        }
+                                                    }}
+                                                    className={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${active
+                                                        ? "bg-blue-600 text-white border-blue-600"
+                                                        : "bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800"
+                                                        }`}
+                                                >
+                                                    {day}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label htmlFor="settings-start-hour" className="flex items-center gap-1.5"><Clock className="w-4 h-4" /> Start Hour</Label>
+                                        <select
+                                            id="settings-start-hour"
+                                            value={startHour}
+                                            onChange={e => setStartHour(parseInt(e.target.value, 10))}
+                                            className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950"
+                                        >
+                                            {[6, 7, 8, 9, 10, 11].map(h => <option key={h} value={h}>{format12Hour(h)}</option>)}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="settings-end-hour">End Hour</Label>
+                                        <select
+                                            id="settings-end-hour"
+                                            value={endHour}
+                                            onChange={e => setEndHour(parseInt(e.target.value, 10))}
+                                            className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950"
+                                        >
+                                            {[13, 14, 15, 16, 17, 18, 19, 20, 21].map(h => <option key={h} value={h}>{format12Hour(h)}</option>)}
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label>Per-Day Lunch Slots</Label>
+                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                        {activeDays.map(day => (
+                                            <div key={day} className="space-y-1">
+                                                <Label htmlFor={`settings-lunch-${day}`} className="text-xs text-slate-500">{day}</Label>
+                                                <select
+                                                    id={`settings-lunch-${day}`}
+                                                    value={lunchByDay[day] ?? 13}
+                                                    onChange={e => setLunchByDay(prev => ({ ...prev, [day]: parseInt(e.target.value, 10) }))}
+                                                    className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
+                                                >
+                                                    {Array.from({ length: Math.max(1, endHour - startHour) }, (_, i) => startHour + i).map(h => (
+                                                        <option key={h} value={h}>{format12Hour(h)}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2 pt-4 border-t border-slate-200 dark:border-slate-800">
+                                    <Label htmlFor="settings-group-sizes" className="flex items-center gap-2">
+                                        <Users className="w-4 h-4 text-teal-500" />
+                                        Group Sizes for Room Capacity (one per line: <code>GROUP=COUNT</code>)
+                                    </Label>
+                                    <textarea
+                                        id="settings-group-sizes"
+                                        rows={4}
+                                        value={groupSizesText}
+                                        onChange={e => setGroupSizesText(e.target.value)}
+                                        placeholder={"SY-A=60\nSY-B=55\nSY-A1=30"}
+                                        className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-mono dark:border-slate-800 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    />
+                                </div>
+
+                                <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
+                                    <Label className="flex items-center gap-2 text-base">
+                                        <SlidersHorizontal className="w-4 h-4 text-violet-500" />
+                                        Solver Optimization Preferences
+                                    </Label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="pref-period" className="text-xs">Preferred Period</Label>
+                                            <select
+                                                id="pref-period"
+                                                value={preferPeriod}
+                                                onChange={e => setPreferPeriod(e.target.value as "" | "morning" | "afternoon")}
+                                                className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
+                                            >
+                                                <option value="">No preference</option>
+                                                <option value="morning">Morning</option>
+                                                <option value="afternoon">Afternoon</option>
+                                            </select>
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="pref-gap" className="text-xs">Idle Gap Penalty</Label>
+                                            <Input id="pref-gap" type="number" min="0" max="10000" value={idleGapPenalty} onChange={e => setIdleGapPenalty(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="pref-balance" className="text-xs">Daily Balance Penalty</Label>
+                                            <Input id="pref-balance" type="number" min="0" max="10000" value={balanceDailyPenalty} onChange={e => setBalanceDailyPenalty(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="pref-late" className="text-xs">Late Slot Penalty</Label>
+                                            <Input id="pref-late" type="number" min="0" max="10000" value={lateSlotPenalty} onChange={e => setLateSlotPenalty(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="pref-time" className="text-xs">Max Solve Time (s)</Label>
+                                            <Input id="pref-time" type="number" min="1" max="60" value={maxTimeSeconds} onChange={e => setMaxTimeSeconds(e.target.value)} />
+                                        </div>
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="pref-seed" className="text-xs">Random Seed (Optional)</Label>
+                                            <Input id="pref-seed" type="number" min="0" placeholder="Auto" value={randomSeed} onChange={e => setRandomSeed(e.target.value)} />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <Button type="submit" disabled={isSavingInst} className="w-full sm:w-auto">
+                                    {isSavingInst ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                                    Save Institution &amp; Solver Settings
+                                </Button>
+                            </form>
+                        </CardContent>
+                    </Card>
+
+                    {/* Google Calendar OAuth Integration */}
+                    <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-xl">
+                                <Calendar className="w-5 h-5 text-purple-500" />
+                                Google Calendar Integration
+                            </CardTitle>
+                            <CardDescription>
+                                Link your Google account to sync active timetables directly to Google Calendar with automatic token refresh.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {isCalendarConnected ? (
+                                <div className="flex items-center gap-3 p-4 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-sm text-emerald-800 dark:text-emerald-200">
+                                    <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+                                    <div>
+                                        <p className="font-medium">Google Calendar is connected.</p>
+                                        <p className="text-xs mt-0.5 text-emerald-600 dark:text-emerald-400">Use &quot;Push to Google Calendar&quot; in the Timetable export menu to sync.</p>
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="p-4 rounded-lg bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/20 text-xs text-purple-800 dark:text-purple-200 space-y-1">
+                                    <p className="font-semibold">Prerequisites for Google Calendar Sync:</p>
+                                    <ol className="list-decimal pl-4 space-y-0.5">
+                                        <li>Enable Google Calendar API and Google OAuth provider in your auth settings.</li>
+                                        <li>Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> on the server for offline refresh.</li>
+                                        <li>Add redirect URI: <code>{typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : "/auth/callback"}</code></li>
+                                    </ol>
+                                </div>
                             )}
-                            {isCalendarConnected ? "Reconnect Google Account" : "Connect Google Workspace"}
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
-
-            {/* ── Row 4: Danger Zone ── */}
-            <Card className="border-red-200/60 dark:border-red-900/40 shadow-sm bg-red-50/30 dark:bg-red-950/10">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-red-700 dark:text-red-400">
-                        <Trash2 className="w-5 h-5" />
-                        Danger Zone
-                    </CardTitle>
-                    <CardDescription className="text-red-600/80 dark:text-red-400/70">
-                        Permanently delete your account and all associated institution data. This action is <strong>irreversible</strong>.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                    {!showDeleteZone ? (
-                        <Button
-                            variant="outline"
-                            className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-950/40"
-                            onClick={() => setShowDeleteZone(true)}
-                        >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            Delete My Account
-                        </Button>
-                    ) : (
-                        <div className="space-y-4 animate-in slide-in-from-top-2 duration-300">
-                            <div className="flex items-start gap-3 p-4 rounded-lg border border-red-200 dark:border-red-800/40 bg-red-50 dark:bg-red-950/30 text-sm text-red-800 dark:text-red-200">
-                                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-500" />
-                                <div>
-                                    <p className="font-semibold">This will permanently delete:</p>
-                                    <ul className="list-disc pl-4 mt-1 space-y-0.5 text-xs text-red-700 dark:text-red-300">
-                                        <li>Your admin account and profile</li>
-                                        <li>All rooms, faculty, workloads and timetables</li>
-                                        <li>The entire institution record</li>
-                                        <li>All faculty member accounts linked to this institution</li>
-                                    </ul>
-                                </div>
-                            </div>
-                            <div className="space-y-2">
-                                <Label className="text-red-700 dark:text-red-400 font-medium">
-                                    Type <span className="font-mono bg-red-100 dark:bg-red-950 px-1.5 py-0.5 rounded">DELETE</span> to confirm
-                                </Label>
-                                <Input
-                                    placeholder="DELETE"
-                                    value={deleteConfirm}
-                                    onChange={e => setDeleteConfirm(e.target.value)}
-                                    className="border-red-200 dark:border-red-800/50 focus-visible:ring-red-500 font-mono"
-                                />
-                            </div>
-                            <div className="flex gap-3">
+                            <div className="flex flex-wrap gap-3">
                                 <Button
                                     variant="outline"
-                                    onClick={() => { setShowDeleteZone(false); setDeleteConfirm(""); }}
-                                    className="flex-1"
+                                    className="border-purple-200 hover:bg-purple-50 hover:text-purple-700 dark:border-purple-900/40"
+                                    disabled={isConnectingCalendar}
+                                    onClick={handleConnectGoogle}
                                 >
-                                    Cancel
+                                    {isConnectingCalendar ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Calendar className="w-4 h-4 mr-2" />}
+                                    {isCalendarConnected ? "Reconnect Google Account" : "Connect Google Calendar"}
                                 </Button>
-                                <Button
-                                    disabled={deleteConfirm !== "DELETE" || isDeletingAccount}
-                                    onClick={handleDeleteAccount}
-                                    className="flex-1 bg-red-600 hover:bg-red-700 text-white shadow-md shadow-red-500/20"
-                                >
-                                    {isDeletingAccount ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
-                                    Permanently Delete Everything
-                                </Button>
+                                {isCalendarConnected && (
+                                    <Button
+                                        variant="outline"
+                                        className="border-red-200 text-red-600 hover:bg-red-50"
+                                        disabled={isDisconnectingCalendar}
+                                        onClick={handleDisconnectGoogle}
+                                    >
+                                        {isDisconnectingCalendar ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                                        Disconnect
+                                    </Button>
+                                )}
                             </div>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+                        </CardContent>
+                    </Card>
+
+                    {/* Danger Zone (Admin only) */}
+                    <Card className="border-red-200/60 dark:border-red-900/40 shadow-sm bg-red-50/30 dark:bg-red-950/10">
+                        <CardHeader>
+                            <CardTitle className="flex items-center gap-2 text-red-700 dark:text-red-400">
+                                <Trash2 className="w-5 h-5" />
+                                Danger Zone
+                            </CardTitle>
+                            <CardDescription className="text-red-600/80 dark:text-red-400/70">
+                                Permanently delete your account and all associated institution data. This action is <strong>irreversible</strong>.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {!showDeleteZone ? (
+                                <Button
+                                    variant="outline"
+                                    className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-950/40"
+                                    onClick={() => setShowDeleteZone(true)}
+                                >
+                                    <Trash2 className="w-4 h-4 mr-2" />
+                                    Delete Institution &amp; Account
+                                </Button>
+                            ) : (
+                                <div className="space-y-4 animate-in slide-in-from-top-2 duration-300">
+                                    <div className="flex items-start gap-3 p-4 rounded-lg border border-red-200 dark:border-red-800/40 bg-red-50 dark:bg-red-950/30 text-sm text-red-800 dark:text-red-200">
+                                        <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-500" />
+                                        <div>
+                                            <p className="font-semibold">This will permanently delete:</p>
+                                            <ul className="list-disc pl-4 mt-1 space-y-0.5 text-xs text-red-700 dark:text-red-300">
+                                                <li>Your admin account and all linked faculty/student accounts</li>
+                                                <li>All rooms, faculty, workloads, substitutions, and timetables</li>
+                                                <li>The entire institution record</li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="settings-delete-confirm" className="text-red-700 dark:text-red-400 font-medium">
+                                            Type <span className="font-mono bg-red-100 dark:bg-red-950 px-1.5 py-0.5 rounded">DELETE</span> to confirm
+                                        </Label>
+                                        <Input
+                                            id="settings-delete-confirm"
+                                            placeholder="DELETE"
+                                            value={deleteConfirm}
+                                            onChange={e => setDeleteConfirm(e.target.value)}
+                                            className="border-red-200 dark:border-red-800/50 focus-visible:ring-red-500 font-mono"
+                                        />
+                                    </div>
+                                    <div className="flex gap-3">
+                                        <Button variant="outline" onClick={() => { setShowDeleteZone(false); setDeleteConfirm(""); }} className="flex-1">
+                                            Cancel
+                                        </Button>
+                                        <Button
+                                            disabled={deleteConfirm !== "DELETE" || isDeletingAccount}
+                                            onClick={handleDeleteAccount}
+                                            className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+                                        >
+                                            {isDeletingAccount ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+                                            Permanently Delete Everything
+                                        </Button>
+                                    </div>
+                                </div>
+                            )}
+                        </CardContent>
+                    </Card>
+                </>
+            )}
         </div>
     );
 }
