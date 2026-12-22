@@ -1,18 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Calendar as CalendarIcon, Lock, Mail, Building2, Loader2, ArrowRight, CheckCircle2, Zap, Layers, Eye, EyeOff } from "lucide-react";
+import { Building2, Loader2, ArrowRight, CheckCircle2, Zap, Layers, Eye, EyeOff, Calendar as CalendarIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-
-import { createClient } from "@/utils/supabase/client";
-import { useRouter } from "next/navigation";
 
 export default function RegisterPage() {
     const [isLoading, setIsLoading] = useState(false);
@@ -24,19 +21,27 @@ export default function RegisterPage() {
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
-    const router = useRouter();
-    const supabase = createClient();
+    const redirectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => () => {
+        if (redirectTimerRef.current) clearTimeout(redirectTimerRef.current);
+    }, []);
 
     const handleRegister = async (e: React.FormEvent) => {
         e.preventDefault();
         setError(null);
 
+        const trimmedInst = institutionName.trim();
+        const trimmedEmail = email.trim();
+        if (trimmedInst.length < 2) {
+            setError("Institution name must be at least 2 characters.");
+            return;
+        }
         if (password !== confirmPassword) {
             setError("Passwords do not match");
             toast.error("Password mismatch", { description: "Passwords do not match" });
             return;
         }
-
         if (password.length < 8) {
             setError("Password must be at least 8 characters");
             toast.error("Weak password", { description: "Password must be at least 8 characters" });
@@ -44,60 +49,30 @@ export default function RegisterPage() {
         }
 
         setIsLoading(true);
-
         try {
-            // Register user
-            const { data: authData, error: authError } = await supabase.auth.signUp({
-                email,
-                password,
+            const res = await fetch("/api/auth/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    institutionName: trimmedInst,
+                    email: trimmedEmail,
+                    password,
+                }),
             });
 
-            if (authError) {
-                let msg = authError.message;
-                if (msg.toLowerCase().includes("invalid") || msg.toLowerCase().includes("email")) {
-                    msg = "This email address was rejected by the authentication server. Supabase blocks role-based prefixes like 'admin@', 'postmaster@', or 'root@'. Please use a personal prefix instead — e.g., 'principal@vit.edu', 'timetable@vit.edu', or your name like 'j.sharma@vit.edu'.";
-                }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                const msg = typeof data.error === "string" ? data.error : "Registration failed.";
                 setError(msg);
                 toast.error("Registration failed", { description: msg });
                 setIsLoading(false);
                 return;
             }
 
-            if (authData.user) {
-                // Create institution
-                const { data: instData, error: instError } = await supabase
-                    .from("institutions")
-                    .insert({
-                        name: institutionName,
-                        days_active: ["Mon", "Tue", "Wed", "Thu", "Fri"],
-                        time_slots: [8, 9, 10, 11, 12, 13, 14, 15],
-                        lunch_slot: 12,
-                        max_continuous_lectures: 2,
-                    })
-                    .select()
-                    .single();
-
-                if (instError) throw instError;
-
-                // Create profile
-                const { error: profileError } = await supabase.from("profiles").insert({
-                    id: authData.user.id,
-                    full_name: email.split("@")[0],
-                    role: "admin",
-                    institution_id: instData?.id,
-                });
-
-                if (profileError) throw profileError;
-
-                setSuccess(true);
-                toast.success("Registration successful!", {
-                    description: "Check your email to confirm your account",
-                });
-
-                setTimeout(() => {
-                    router.push("/login");
-                }, 2000);
-            }
+            setSuccess(true);
+            toast.success("Registration successful!", {
+                description: "Check your email to confirm your account.",
+            });
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : "An unexpected error occurred";
             setError(message);
@@ -124,7 +99,7 @@ export default function RegisterPage() {
                     </motion.div>
                     <h2 className="text-3xl font-bold mb-3">Verify Your Email</h2>
                     <p className="text-slate-400 mb-8">
-                        We&apos;ve sent a confirmation link to <span className="font-semibold text-teal-400">{email}</span>. Please check your inbox and click the link to activate your account.
+                        We&apos;ve sent a confirmation link to <span className="font-semibold text-teal-400">{email.trim()}</span>. Click the link in your inbox to activate your account before signing in.
                     </p>
                     <Link href="/login">
                         <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700">
@@ -138,14 +113,12 @@ export default function RegisterPage() {
 
     return (
         <div className="min-h-screen bg-slate-950 text-slate-50 selection:bg-teal-500/30 overflow-hidden flex">
-            {/* Left Panel - Branding */}
             <motion.div
                 initial={{ opacity: 0, x: -50 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.6 }}
                 className="hidden lg:flex lg:w-1/2 flex-col justify-between p-12 relative overflow-hidden"
             >
-                {/* Background Gradient — softened blue theme */}
                 <div className="absolute inset-0 bg-gradient-to-br from-sky-600/12 to-blue-700/12" />
                 <div className="absolute top-0 right-0 w-96 h-96 bg-blue-600/20 blur-[140px] rounded-full" />
                 <div className="absolute bottom-0 left-0 w-96 h-96 bg-sky-600/15 blur-[140px] rounded-full" />
@@ -170,17 +143,17 @@ export default function RegisterPage() {
                                 {
                                     icon: Building2,
                                     title: "Dedicated Workspace",
-                                    description: "Each institution gets isolated, secure data environment",
+                                    description: "Row-level security isolates every institution's data",
                                 },
                                 {
                                     icon: Zap,
-                                    title: "Zero Setup Required",
-                                    description: "Start generating timetables in minutes",
+                                    title: "Structured Onboarding",
+                                    description: "Upload rooms, faculty, and workloads via CSV, paste, or forms",
                                 },
                                 {
                                     icon: Layers,
-                                    title: "Multi-Department Support",
-                                    description: "Manage multiple departments and schedules",
+                                    title: "Role-Based Access",
+                                    description: "Dedicated portals for administrators, faculty, and students",
                                 },
                             ].map((item, idx) => {
                                 const Icon = item.icon;
@@ -207,16 +180,14 @@ export default function RegisterPage() {
                 </div>
             </motion.div>
 
-            {/* Right Panel - Form */}
             <motion.div
                 initial={{ opacity: 0, x: 50 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.6 }}
                 className="w-full lg:w-1/2 flex flex-col justify-center items-center p-4 sm:p-8"
             >
-                {/* Mobile Logo */}
                 <Link href="/" className="lg:hidden flex items-center gap-2 mb-8">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center shadow-[0_0_10px_rgba(14,165,233,0.3)]">
+                    <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center">
                         <CalendarIcon className="w-5 h-5 text-white" />
                     </div>
                     <span className="font-bold text-xl tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-blue-400">ShiftSync</span>
@@ -231,7 +202,6 @@ export default function RegisterPage() {
                     </CardHeader>
                     <CardContent>
                         <form onSubmit={handleRegister} className="space-y-4">
-                            {/* Error Banner */}
                             {error && (
                                 <motion.div
                                     initial={{ opacity: 0, y: -10 }}
@@ -247,9 +217,10 @@ export default function RegisterPage() {
                                 <Input
                                     id="institution"
                                     type="text"
+                                    autoComplete="organization"
                                     value={institutionName}
                                     onChange={(e) => setInstitutionName(e.target.value)}
-                                    placeholder="e.g., SATIS Engineering College"
+                                    placeholder="e.g. Example Engineering College"
                                     required
                                     className="bg-slate-800/50 border-slate-700 focus-visible:border-blue-500 focus-visible:ring-blue-500/50"
                                 />
@@ -260,15 +231,13 @@ export default function RegisterPage() {
                                 <Input
                                     id="email"
                                     type="email"
+                                    autoComplete="email"
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
-                                    placeholder="principal@institute.edu"
+                                    placeholder="coordinator@institute.edu"
                                     required
                                     className="bg-slate-800/50 border-slate-700 focus-visible:border-blue-500 focus-visible:ring-blue-500/50"
                                 />
-                                <p className="text-xs text-slate-400">
-                                    Avoid role-based prefixes like <span className="text-amber-400 font-mono">admin@</span>, <span className="text-amber-400 font-mono">root@</span>. Use your name or title — e.g. <span className="text-slate-300 font-mono">principal@vit.edu</span>
-                                </p>
                             </div>
 
                             <div className="space-y-2">
@@ -277,21 +246,23 @@ export default function RegisterPage() {
                                     <Input
                                         id="password"
                                         type={showPassword ? "text" : "password"}
+                                        autoComplete="new-password"
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
-                                        placeholder="••••••••"
+                                        placeholder="Minimum 8 characters"
                                         required
+                                        minLength={8}
                                         className="bg-slate-800/50 border-slate-700 focus-visible:border-blue-500 focus-visible:ring-blue-500/50 pr-10"
                                     />
                                     <button
                                         type="button"
+                                        aria-label={showPassword ? "Hide password" : "Show password"}
                                         onClick={() => setShowPassword(!showPassword)}
                                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300 transition-colors"
                                     >
                                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                                     </button>
                                 </div>
-                                <p className="text-xs text-slate-400">Minimum 8 characters</p>
                             </div>
 
                             <div className="space-y-2">
@@ -300,14 +271,17 @@ export default function RegisterPage() {
                                     <Input
                                         id="confirmPassword"
                                         type={showConfirmPassword ? "text" : "password"}
+                                        autoComplete="new-password"
                                         value={confirmPassword}
                                         onChange={(e) => setConfirmPassword(e.target.value)}
-                                        placeholder="••••••••"
+                                        placeholder="Re-enter password"
                                         required
+                                        minLength={8}
                                         className="bg-slate-800/50 border-slate-700 focus-visible:border-blue-500 focus-visible:ring-blue-500/50 pr-10"
                                     />
                                     <button
                                         type="button"
+                                        aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
                                         onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-300 transition-colors"
                                     >
