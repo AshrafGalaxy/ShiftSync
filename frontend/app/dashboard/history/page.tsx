@@ -11,15 +11,29 @@ import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/com
 import { createClient } from "@/utils/supabase/client";
 import { MasterTimetableView } from "../timetable/page";
 
+interface HistoryRecord {
+    id: string;
+    created_at: string;
+    status: string;
+    is_active?: boolean;
+    error_message?: string | null;
+    matrix_data?: {
+        schedule?: unknown[];
+        progress_log?: string[];
+        optimality_score?: number;
+        [key: string]: unknown;
+    } | unknown[] | null;
+}
+
 export default function HistoryPage() {
-    const [history, setHistory] = useState<any[]>([]);
+    const [history, setHistory] = useState<HistoryRecord[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isDeletingId, setIsDeletingId] = useState<string | null>(null);
     const [isClearingAll, setIsClearingAll] = useState(false);
     const [selectedTimetableId, setSelectedTimetableId] = useState<string | null>(null);
     const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
     const [pendingClearAll, setPendingClearAll] = useState(false);
-    const [logsRecord, setLogsRecord] = useState<any | null>(null); // record whose logs are shown
+    const [logsRecord, setLogsRecord] = useState<HistoryRecord | null>(null); // record whose logs are shown
 
     const logsEndRef = useRef<HTMLDivElement>(null);
     const router = useRouter();
@@ -49,7 +63,10 @@ export default function HistoryPage() {
         }
     };
 
-    useEffect(() => { fetchHistory(); }, []);
+    useEffect(() => {
+        const timer = setTimeout(() => { void fetchHistory(); }, 0);
+        return () => clearTimeout(timer);
+    }, []);
 
     // Auto-scroll logs modal to bottom when it opens
     useEffect(() => {
@@ -68,8 +85,8 @@ export default function HistoryPage() {
             if (error) throw error;
             setHistory(prev => prev.filter(t => t.id !== id));
             toast.success("Record deleted");
-        } catch (err: any) {
-            toast.error("Failed to delete: " + err.message);
+        } catch (err: unknown) {
+            toast.error("Failed to delete: " + (err instanceof Error ? err.message : "Unknown error"));
         }
         setIsDeletingId(null);
     };
@@ -85,15 +102,16 @@ export default function HistoryPage() {
             if (error) throw error;
             setHistory([]);
             toast.success("All history cleared");
-        } catch (err: any) {
-            toast.error("Failed to clear history: " + err.message);
+        } catch (err: unknown) {
+            toast.error("Failed to clear history: " + (err instanceof Error ? err.message : "Unknown error"));
         }
         setIsClearingAll(false);
     };
 
-    const handleDownloadLogs = (record: any) => {
-        const logs: string[] = record.matrix_data?.progress_log || [];
-        const score = record.matrix_data?.optimality_score;
+    const handleDownloadLogs = (record: HistoryRecord) => {
+        const md = Array.isArray(record.matrix_data) ? undefined : record.matrix_data;
+        const logs: string[] = md?.progress_log || [];
+        const score = md?.optimality_score;
         const text = [
             `ShiftSync Solver Log â€” ${format(new Date(record.created_at), "MMMM do, yyyy 'at' h:mm a")}`,
             `Status: ${record.status}`,
@@ -110,10 +128,12 @@ export default function HistoryPage() {
         a.click();
     };
 
-    const getLogs = (record: any): string[] =>
-        record?.matrix_data?.progress_log || [];
+    const getLogs = (record: HistoryRecord | null): string[] => {
+        const md = record && !Array.isArray(record.matrix_data) ? record.matrix_data : undefined;
+        return md?.progress_log || [];
+    };
 
-    const getSlotCount = (record: any): number => {
+    const getSlotCount = (record: HistoryRecord | null): number => {
         const raw = record?.matrix_data;
         if (!raw) return 0;
         const arr = Array.isArray(raw) ? raw : (raw?.schedule ?? Object.values(raw ?? {}));
@@ -133,14 +153,16 @@ export default function HistoryPage() {
             sessionStorage.removeItem(`tt_cache_${profile.institution_id}`);
             localStorage.setItem("force_tt_refresh", "1");
             toast.success("Active timetable updated", { description: "Faculty portals and Master Timetable will now show this version." });
-        } catch (err: any) {
-            toast.error("Failed to set active: " + err.message);
+        } catch (err: unknown) {
+            toast.error("Failed to set active: " + (err instanceof Error ? err.message : "Unknown error"));
         }
     };
 
     // Analytics derived from history
     const successRecords = history.filter(r => r.status === "success" || r.status === "success_with_overflow");
-    const scores = successRecords.map(r => r.matrix_data?.optimality_score).filter((s): s is number => s != null);
+    const scores = successRecords
+        .map(r => (r.matrix_data && !Array.isArray(r.matrix_data) ? r.matrix_data.optimality_score : undefined))
+        .filter((s): s is number => s != null);
     const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
     const successRate = history.length ? Math.round((successRecords.length / history.length) * 100) : 0;
 
@@ -197,8 +219,8 @@ export default function HistoryPage() {
                                 {logsRecord && (
                                     <p className="text-[10px] text-slate-600 font-mono mt-0.5">
                                         {format(new Date(logsRecord.created_at), "MMM do, yyyy Â· h:mm a")}
-                                        {logsRecord.matrix_data?.optimality_score != null &&
-                                            ` Â· Score ${logsRecord.matrix_data.optimality_score}/100`}
+                                        {logsRecord.matrix_data && !Array.isArray(logsRecord.matrix_data) && logsRecord.matrix_data.optimality_score != null &&
+                                            ` · Score ${logsRecord.matrix_data.optimality_score}/100`}
                                     </p>
                                 )}
                             </div>
@@ -348,7 +370,7 @@ export default function HistoryPage() {
                         <div className="divide-y divide-slate-100 dark:divide-slate-800">
                             {history.map((record, index) => {
                                 const logs = getLogs(record);
-                                const score = record.matrix_data?.optimality_score;
+                                const score = record.matrix_data && !Array.isArray(record.matrix_data) ? record.matrix_data.optimality_score : undefined;
                                 return (
                                     <div key={record.id} className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
                                         <div className="flex items-start sm:items-center gap-4 w-full">

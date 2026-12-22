@@ -27,8 +27,17 @@ export default function DashboardOverview() {
     const [isMounted, setIsMounted] = useState(false);
     const [isGenerating, setIsGenerating] = useState(false);
     const [isSolverModalOpen, setIsSolverModalOpen] = useState(false);
-    const [readiness, setReadiness] = useState<{ready: boolean, score: number, critical: any[], warnings: any[], total_issues: number} | null>(null);
-    const [currentPayload, setCurrentPayload] = useState<any>(null);
+    interface ReadinessIssue {
+        type?: string;
+        constraint?: string;
+        message?: string;
+        detail?: string;
+        fix?: string;
+        tab_hint?: string;
+        [key: string]: unknown;
+    }
+    const [readiness, setReadiness] = useState<{ ready: boolean; score: number; critical: ReadinessIssue[]; warnings: ReadinessIssue[]; total_issues: number } | null>(null);
+    const [currentPayload, setCurrentPayload] = useState<Record<string, unknown> | null>(null);
     const [generationStep, setGenerationStep] = useState(0);
     const [isDbReady, setIsDbReady] = useState<boolean>(false);
     const [lastRunLogs, setLastRunLogs] = useState<string[]>([]);
@@ -38,7 +47,7 @@ export default function DashboardOverview() {
     const [isLiveStreaming, setIsLiveStreaming] = useState(false);
     const liveLogsEndRef = useRef<HTMLDivElement | null>(null);
 
-    const [stats, setStats] = useState<{ name: string; value: number | string; icon: any; color: string; bg: string; sub?: string }[]>([
+    const [stats, setStats] = useState<{ name: string; value: number | string; icon: React.ComponentType<{ className?: string }>; color: string; bg: string; sub?: string }[]>([
         { name: "Total Faculty", value: 0 as number | string, icon: Users, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-500/10" },
         { name: "Available Rooms", value: 0 as number | string, icon: Building, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-500/10" },
         { name: "Total Workloads", value: 0 as number | string, icon: GraduationCap, color: "text-teal-500", bg: "bg-teal-50 dark:bg-teal-500/10" },
@@ -46,7 +55,14 @@ export default function DashboardOverview() {
     ]);
     const [lastGenerationDate, setLastGenerationDate] = useState<string | null>(null);
     const [lastGenSummary, setLastGenSummary] = useState<{score:number|null; slots:number; status:string; date:string} | null>(null);
-    const [conflictDiagnosis, setConflictDiagnosis] = useState<any>(null);
+    interface DiagnosisIssue {
+        constraint: string;
+        entity: string;
+        message: string;
+        fix_hint: string;
+        tab_hint: string;
+    }
+    const [conflictDiagnosis, setConflictDiagnosis] = useState<{ total_issues: number; critical: DiagnosisIssue[]; warnings: DiagnosisIssue[] } | null>(null);
     const [instId, setInstId] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState("global");
 
@@ -55,7 +71,8 @@ export default function DashboardOverview() {
     const supabase = createClient();
 
     useEffect(() => {
-        setIsMounted(true);
+        const timer = setTimeout(() => { setIsMounted(true); }, 0);
+        return () => clearTimeout(timer);
     }, []);
 
     
@@ -75,7 +92,7 @@ export default function DashboardOverview() {
                 shift: (!facSetting.shift_hours || facSetting.shift_hours.length === 0) ? (inst?.time_slots || []) : facSetting.shift_hours,
                 max_load_hrs: facSetting.max_load_hrs,
                 max_continuous_hrs: facSetting.max_continuous_hrs || 3,
-                blocked_slots: (facSetting.blocked_slots || []).filter((s: any) => s.day && s.time !== undefined),
+                blocked_slots: (facSetting.blocked_slots || []).filter((s: { day?: string; time?: number }) => s.day && s.time !== undefined),
                 class_teacher_for: facSetting.class_teacher_for,
                 workload: (workloads || []).map(w => ({
                     id: w.id,
@@ -90,7 +107,7 @@ export default function DashboardOverview() {
             };
         }));
 
-        let customRules: any[] = [];
+        let customRules: Array<Record<string, unknown>> = [];
         const storedPins = localStorage.getItem(`pinned_classes_${instId}`);
         if (storedPins) {
             try {
@@ -228,7 +245,8 @@ export default function DashboardOverview() {
     };
 
     useEffect(() => {
-        fetchDashboardStats();
+        const timer = setTimeout(() => { void fetchDashboardStats(); }, 0);
+        return () => clearTimeout(timer);
     }, []);
 
 
@@ -345,8 +363,8 @@ export default function DashboardOverview() {
             a.setAttribute("href", dataStr);
             a.setAttribute("download", `ShiftSync_Template_${new Date().toISOString().split('T')[0]}.json`);
             a.click();
-        } catch (error: any) {
-            toast.error(error.message || "Export failed.");
+        } catch (error: unknown) {
+            toast.error((error instanceof Error ? error.message : "") || "Export failed.");
         }
     };
 
@@ -370,9 +388,9 @@ export default function DashboardOverview() {
 
             toast.success("Database cleared successfully", { description: "All testing records have been erased." });
             fetchDashboardStats(); // Soft refresh instead of hard reload
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error("Clearing Error:", err);
-            toast.error("Clearing failed", { description: err.message || "Unknown error" });
+            toast.error("Clearing failed", { description: (err instanceof Error ? err.message : "") || "Unknown error" });
         }
         setIsClearing(false);
     };
@@ -474,9 +492,9 @@ export default function DashboardOverview() {
             toast.success("Data seeded successfully", { description: "The SQL tables are now populated." });
             fetchDashboardStats();
 
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error("Seeding Error:", err);
-            toast.error("Seeding failed", { description: err.message || "Unknown error" });
+            toast.error("Seeding failed", { description: (err instanceof Error ? err.message : "") || "Unknown error" });
         }
         setIsSeeding(false);
     };
@@ -651,7 +669,7 @@ export default function DashboardOverview() {
                                 {/* Issues list â€” wraps on mobile */}
                                 {!readiness.ready && readiness.critical && readiness.critical.length > 0 && (
                                     <div className="mt-3 space-y-1.5">
-                                        {readiness.critical.map((iss: any, i: number) => (
+                                        {readiness.critical.map((iss, i: number) => (
                                             <div key={i} className="bg-white dark:bg-slate-800/80 rounded-lg border border-red-100 dark:border-red-900/30 p-2.5">
                                                 <div className="flex flex-wrap items-start justify-between gap-2">
                                                     <p className="text-xs text-slate-700 dark:text-slate-300 flex-1 min-w-0">
@@ -663,7 +681,7 @@ export default function DashboardOverview() {
                                                             className="shrink-0 text-[11px] font-semibold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 rounded-md px-2 py-0.5 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-1"
                                                             onClick={() => {
                                                                 const m: Record<string, string> = { rooms: "rooms", faculty: "faculty", workloads: "workloads", global: "global" };
-                                                                if (m[iss.tab_hint]) {
+                                                                if (iss.tab_hint && m[iss.tab_hint]) {
                                                                     setActiveTab(m[iss.tab_hint]);
                                                                     document.getElementById("data-ingestion-card")?.scrollIntoView({ behavior: "smooth" });
                                                                 } else router.push("/dashboard/manage");
@@ -727,7 +745,7 @@ export default function DashboardOverview() {
                                             <span className="ml-auto text-[10px] font-semibold text-amber-600 dark:text-amber-500 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-full">{readiness.warnings.length}</span>
                                         </div>
                                         <div className="divide-y divide-amber-100 dark:divide-amber-800/20">
-                                            {readiness.warnings.slice(0, 4).map((w: any, i: number) => (
+                                            {readiness.warnings.slice(0, 4).map((w, i: number) => (
                                                 <div key={i} className="flex items-start gap-2 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
                                                     <span className="shrink-0 mt-0.5 text-amber-500">â€º</span>
                                                     <span className="flex-1">{w.message ?? JSON.stringify(w)}</span>
@@ -735,7 +753,7 @@ export default function DashboardOverview() {
                                                         <button
                                                             onClick={() => {
                                                                 const m: Record<string,string> = { rooms: "rooms", faculty: "faculty", workloads: "workloads", global: "global" };
-                                                                if (m[w.tab_hint]) { setActiveTab(m[w.tab_hint]); document.getElementById("data-ingestion-card")?.scrollIntoView({ behavior: "smooth" }); }
+                                                                if (w.tab_hint && m[w.tab_hint]) { setActiveTab(m[w.tab_hint]); document.getElementById("data-ingestion-card")?.scrollIntoView({ behavior: "smooth" }); }
                                                                 else router.push("/dashboard/manage");
                                                             }}
                                                             className="shrink-0 text-[10px] font-semibold text-amber-600 dark:text-amber-400 border border-amber-300 dark:border-amber-700 rounded px-1.5 py-0.5 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors flex items-center gap-0.5"

@@ -20,8 +20,33 @@ const mapMilitaryTo12Hour = (hour: number) => {
 
 export default function ResourceHeatmapView() {
     const [searchTerm, setSearchTerm] = useState("");
-    const [rooms, setRooms] = useState<any[]>([]);
-    const [matrices, setMatrices] = useState<any[]>([]);
+    interface HeatmapRoom {
+        id: string;
+        name: string;
+        type?: string;
+        capacity?: number;
+        tags?: string[];
+    }
+    interface HeatmapSlot {
+        day: string;
+        time_slot?: number;
+        time?: number;
+        room?: string;
+        subject?: string;
+        faculty_id?: string;
+        faculty_name?: string;
+        faculty?: string;
+        targets?: string[];
+        type?: string;
+    }
+    interface FacultySettingRow {
+        id: string;
+        name?: string | null;
+        max_load_hrs?: number | null;
+        profiles?: { full_name?: string | null } | null;
+    }
+    const [rooms, setRooms] = useState<HeatmapRoom[]>([]);
+    const [matrices, setMatrices] = useState<HeatmapSlot[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [selectedDay, setSelectedDay] = useState("Mon");
     const [lunchSlot, setLunchSlot] = useState<number>(13);
@@ -72,27 +97,28 @@ export default function ResourceHeatmapView() {
                 const raw = timetable?.matrix_data;
 
                 // Handle both {schedule: [...]} and flat array formats
-                let slots: any[] = [];
-                if (Array.isArray(raw)) slots = raw;
-                else if (raw?.schedule && Array.isArray(raw.schedule)) slots = raw.schedule;
-                else if (raw && typeof raw === "object") slots = Object.values(raw).filter(Array.isArray).flat();
+                let slots: HeatmapSlot[] = [];
+                if (Array.isArray(raw)) slots = raw as HeatmapSlot[];
+                else if (raw?.schedule && Array.isArray(raw.schedule)) slots = raw.schedule as HeatmapSlot[];
+                else if (raw && typeof raw === "object") slots = Object.values(raw).filter(Array.isArray).flat() as HeatmapSlot[];
                 setMatrices(slots);
 
                 // Extract unique days from slots
-                const uniqueDays = [...new Set(slots.map((s: any) => s.day))].filter(Boolean);
-                if (uniqueDays.length > 0) setDays(uniqueDays as string[]);
-                if (uniqueDays.length > 0) setSelectedDay(uniqueDays[0] as string);
+                const uniqueDays = [...new Set(slots.map((s) => s.day))].filter(Boolean);
+                if (uniqueDays.length > 0) setDays(uniqueDays);
+                if (uniqueDays.length > 0) setSelectedDay(uniqueDays[0]);
 
                 // Build faculty utilisation stats
                 const facMap: Record<string, { slots: number; maxLoad: number; name: string }> = {};
-                slots.forEach((s: any) => {
+                slots.forEach((s) => {
                     const key = s.faculty_id ?? s.faculty ?? "Unknown";
                     if (!facMap[key]) facMap[key] = { name: s.faculty_name ?? s.faculty ?? key, slots: 0, maxLoad: 0 };
                     facMap[key].slots++;
                 });
                 // Fetch max loads + real names (name field for CSV faculty, profiles.full_name for registered users)
                 const { data: facSettings } = await supabase.from("faculty_settings").select("id, name, max_load_hrs, profiles(full_name)").eq("institution_id", profile.institution_id);
-                (facSettings ?? []).forEach((f: any) => {
+                const facRows = (facSettings ?? []) as FacultySettingRow[];
+                facRows.forEach((f) => {
                     const key = f.id;
                     if (facMap[key]) {
                         facMap[key].maxLoad = f.max_load_hrs ?? 0;
@@ -100,7 +126,7 @@ export default function ResourceHeatmapView() {
                     }
                 });
                 // Secondary pass: match unresolved entries (maxLoad still 0) by faculty_settings.name
-                (facSettings ?? []).forEach((f: any) => {
+                facRows.forEach((f) => {
                     const nameKey = Object.keys(facMap).find(k => facMap[k].name === (f.name ?? ""));
                     if (nameKey && facMap[nameKey].maxLoad === 0) {
                         facMap[nameKey].maxLoad = f.max_load_hrs ?? 0;
@@ -203,7 +229,7 @@ export default function ResourceHeatmapView() {
 
     const exportToExcel = () => {
         if (filteredRooms.length === 0) { toast.warning("Nothing to export", { description: "No rooms match the current filter." }); return; }
-        const gridRows: any[][] = [];
+        const gridRows: Array<Array<string | number>> = [];
         const headers = ["Resource", ...TIMES.map(t => mapMilitaryTo12Hour(t))];
         gridRows.push(headers);
 

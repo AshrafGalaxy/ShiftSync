@@ -46,7 +46,10 @@ export default function InstitutionForm({ onSuccess }: { onSuccess: () => void }
         }
     };
 
-    useEffect(() => { fetchConfig(); }, []);
+    useEffect(() => {
+        const timer = setTimeout(() => { void fetchConfig(); }, 0);
+        return () => clearTimeout(timer);
+    }, []);
 
     const toggleDay = (day: string) => {
         if (activeDays.includes(day)) {
@@ -105,8 +108,8 @@ export default function InstitutionForm({ onSuccess }: { onSuccess: () => void }
 
             toast.success("Global settings saved");
             onSuccess();
-        } catch (err: any) {
-            toast.error("Save failed", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Save failed", { description: err instanceof Error ? err.message : "Unknown error" });
         }
         setIsSubmitting(false);
     };

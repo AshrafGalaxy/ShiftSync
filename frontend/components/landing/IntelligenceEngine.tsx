@@ -40,7 +40,7 @@ function NodeCircuit({ timing }: { timing: StageTiming }) {
 
   const keyframeTimes = [0, t0, t1, t2, t3, 1];
 
-  const pathLengthVariants: any = {
+  const pathLengthVariants = {
     animate: {
       pathLength: [0, 0, 0.4, 0.4, 0, 0],
       pathOffset: [0, 0, 0, 0.6, 1, 1],
@@ -76,7 +76,7 @@ function TrackCircuit({ timing }: { timing: StageTiming }) {
 
   const keyframeTimes = [0, t0, t1, t2, t3, 1];
 
-  const trackVariants: any = {
+  const trackVariants = {
     animate: {
       pathLength: [0, 0, 0.3, 0.3, 0, 0],
       pathOffset: [0, 0, 0, 0.7, 1, 1],

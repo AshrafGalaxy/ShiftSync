@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Legacy standalone CommonJS scratch scripts
+    "migration_note.js",
+    "test_insert.js",
+    "test_query.js",
   ]),
 ]);
 

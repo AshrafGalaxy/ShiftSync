@@ -14,7 +14,7 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
     const [capacity, setCapacity] = useState("");
     const [tags, setTags] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [existingRooms, setExistingRooms] = useState<any[]>([]);
+    const [existingRooms, setExistingRooms] = useState<Array<{ id: string; name: string; type: string; capacity: number; tags?: string[] }>>([]);
     const supabase = createClient();
 
     const fetchRooms = async () => {
@@ -28,7 +28,8 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
     };
 
     useEffect(() => {
-        fetchRooms();
+        const timer = setTimeout(() => { void fetchRooms(); }, 0);
+        return () => clearTimeout(timer);
     }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -59,8 +60,8 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
             setTags("");
             fetchRooms();
             onSuccess();
-        } catch (err: any) {
-            toast.error("Failed to add room", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Failed to add room", { description: err instanceof Error ? err.message : "Unknown error" });
         }
         setIsSubmitting(false);
     };

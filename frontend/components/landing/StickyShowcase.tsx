@@ -72,12 +72,12 @@ const PILL_RIGHT_PATH = "M 24 0 L 32 0 A 16 16 0 0 1 48 16 L 48 32 A 16 16 0 0 1
 
 function PillCircuit({ active }: { active: boolean }) {
   if (!active) return null;
-  const pathLengthVariants: any = {
+  const pathLengthVariants = {
     animate: {
       pathLength: [0, 0.3, 0.3, 0],
       pathOffset: [0, 0, 0.7, 1],
       opacity:    [0, 1, 1, 0],
-      transition: { duration: 2, repeat: Infinity, ease: "linear" }
+      transition: { duration: 2, repeat: Infinity, ease: "linear" as const }
     }
   };
   return (

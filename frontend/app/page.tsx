@@ -97,7 +97,14 @@ function Counter({ value, suffix }: { value: number; suffix: string }) {
   return <>{count}{suffix}</>;
 }
 
-function StatCard({ stat, idx }: { stat: any, idx: number }) {
+interface StatItem {
+  value: number;
+  suffix: string;
+  label: string;
+  accent: string;
+}
+
+function StatCard({ stat, idx }: { stat: StatItem, idx: number }) {
   const [mousePosition, setMousePosition] = useState({ x: 0, y: 0 });
   const cardRef = useRef<HTMLDivElement>(null);
 

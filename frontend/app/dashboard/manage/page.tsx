@@ -85,7 +85,7 @@ export default function ManagePage() {
 
             setRooms(roomsRes.data || []);
             setFaculty(
-                (facultyRes.data || []).map((f: any) => ({
+                (facultyRes.data || []).map((f: Faculty & { name?: string; profiles?: { role?: string; full_name?: string } | null }) => ({
                     ...f,
                     // Only use profiles.full_name for real registered faculty users; use faculty_settings.name for CSV/demo faculty
                     full_name: (f.profiles?.role === "faculty" && f.profiles?.full_name)
@@ -94,7 +94,7 @@ export default function ManagePage() {
                 }))
             );
             setWorkloads(
-                (workloadsRes.data || []).map((w: any) => ({
+                (workloadsRes.data || []).map((w: Workload & { faculty_settings?: { name?: string; profiles?: { role?: string; full_name?: string } | null } | null }) => ({
                     ...w,
                     faculty_name: (w.faculty_settings?.profiles?.role === "faculty" && w.faculty_settings?.profiles?.full_name)
                         ? w.faculty_settings.profiles.full_name
@@ -114,8 +114,8 @@ export default function ManagePage() {
             const computedLoadMap: Record<string, number> = {};
             if (activeTT?.matrix_data) {
                 const raw = activeTT.matrix_data;
-                const slots: any[] = Array.isArray(raw) ? raw : (raw?.schedule ?? []);
-                slots.forEach((s: any) => {
+                const slots: Array<{ faculty_id?: string; faculty?: string }> = Array.isArray(raw) ? raw : (raw?.schedule ?? []);
+                slots.forEach((s) => {
                     const fid = s.faculty_id ?? s.faculty ?? null;
                     if (fid) computedLoadMap[fid] = (computedLoadMap[fid] ?? 0) + 1;
                 });
@@ -129,7 +129,8 @@ export default function ManagePage() {
     }, [supabase]);
 
     useEffect(() => {
-        fetchAll();
+        const timer = setTimeout(() => { void fetchAll(); }, 0);
+        return () => clearTimeout(timer);
     }, [fetchAll]);
 
     if (isLoading) {

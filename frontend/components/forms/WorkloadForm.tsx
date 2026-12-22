@@ -19,8 +19,8 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
     const [isOnline, setIsOnline] = useState(false);
 
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [existingFaculty, setExistingFaculty] = useState<any[]>([]);
-    const [existingWorkloads, setExistingWorkloads] = useState<any[]>([]);
+    const [existingFaculty, setExistingFaculty] = useState<Array<{ id: string; name?: string; class_teacher_for?: string | null }>>([]);
+    const [existingWorkloads, setExistingWorkloads] = useState<Array<{ id: string; faculty_id: string; subject_code: string; type: string; target_groups?: string[]; weekly_hours: number }>>([]);
     const supabase = createClient();
 
     const fetchData = async () => {
@@ -38,15 +38,15 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
 
         // Fetch Workloads mapping for preview
         if (fData && fData.length > 0) {
-            const fIds = fData.map((f: any) => f.id);
+            const fIds = fData.map((f: { id: string }) => f.id);
             const { data: wData } = await supabase.from("workloads").select("*").in("faculty_id", fIds).order("created_at", { ascending: false });
             if (wData) setExistingWorkloads(wData);
         }
     };
 
     useEffect(() => {
-        fetchData();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        const timer = setTimeout(() => { void fetchData(); }, 0);
+        return () => clearTimeout(timer);
     }, []);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -79,8 +79,8 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
             setRequiredTags("");
             fetchData();
             onSuccess();
-        } catch (err: any) {
-            toast.error("Failed to add workload", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Failed to add workload", { description: err instanceof Error ? err.message : "Unknown error" });
         }
         setIsSubmitting(false);
     };

@@ -67,8 +67,8 @@ export default function FacultyGrid({ data, onDataChange, workloads = [], assign
             if (error) throw error;
             setEditingFaculty(null);
             onDataChange();
-        } catch (err: any) {
-            toast.error("Save failed", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Save failed", { description: err instanceof Error ? err.message : "Unknown error" });
         } finally {
             setIsSaving(false);
         }
@@ -89,11 +89,11 @@ export default function FacultyGrid({ data, onDataChange, workloads = [], assign
             width: "w-48",
             render: (f: Faculty) => (
                 <div className="flex items-center gap-2">
-                    <div className={(f as any).is_archived ? "opacity-50" : ""}>
+                    <div className={f.is_archived ? "opacity-50" : ""}>
                         <p className="font-semibold text-slate-900 dark:text-slate-100">{f.full_name ?? "Unknown"}</p>
                         <p className="text-xs text-slate-400 font-mono">{f.id.slice(0, 8)}…</p>
                     </div>
-                    {(f as any).is_archived && (
+                    {f.is_archived && (
                         <Badge className="text-[10px] bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20 shrink-0">Archived</Badge>
                     )}
                 </div>
@@ -163,21 +163,21 @@ export default function FacultyGrid({ data, onDataChange, workloads = [], assign
 
     const customActions = (row: Faculty) => (
         <div className="flex items-center justify-end gap-1">
-            {!(row as any).is_archived && (
+            {!row.is_archived && (
                 <Button size="sm" variant="ghost" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50" onClick={() => handleEdit(row)} title="Edit">
                     <Users className="w-3.5 h-3.5" />
                 </Button>
             )}
             <Button
                 size="sm" variant="ghost"
-                className={`h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity ${ (row as any).is_archived ? "text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50" : "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50" }`}
-                onClick={() => handleArchive(row.id, !!(row as any).is_archived)}
+                className={`h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity ${ row.is_archived ? "text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50" : "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50" }`}
+                onClick={() => handleArchive(row.id, !!row.is_archived)}
                 disabled={archivingId === row.id}
-                title={(row as any).is_archived ? "Restore" : "Archive"}
+                title={row.is_archived ? "Restore" : "Archive"}
             >
-                {archivingId === row.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : (row as any).is_archived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
+                {archivingId === row.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : row.is_archived ? <RotateCcw className="w-3.5 h-3.5" /> : <Archive className="w-3.5 h-3.5" />}
             </Button>
-            {(row as any).is_archived && (
+            {row.is_archived && (
                 <Button size="sm" variant="ghost" className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50" onClick={() => handleDelete(row.id)} title="Permanently Delete">
                     <Trash2 className="w-3.5 h-3.5" />
                 </Button>
@@ -192,7 +192,7 @@ export default function FacultyGrid({ data, onDataChange, workloads = [], assign
                 columns={columns}
                 onDelete={handleDelete}
                 onEdit={handleEdit}
-                searchKeys={["full_name", "class_teacher_for"] as any}
+                searchKeys={["full_name", "class_teacher_for"]}
                 emptyMessage="No faculty configured yet. Add faculty in the Overview tab."
                 customActions={customActions}
             />

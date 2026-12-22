@@ -16,7 +16,7 @@ interface Issue {
 interface SolverConsoleModalProps {
     isOpen: boolean;
     onClose: () => void;
-    payload: any;
+    payload: Record<string, unknown> | null;
     onRoutingRequest?: (tab: string) => void;
     onSuccess?: () => void;
     onLogsComplete?: (logs: string[], score: number) => void;
@@ -80,8 +80,8 @@ export default function SolverConsoleModal({ isOpen, onClose, payload, onRouting
             // Fire log callback — does NOT navigate. User clicks "View Timetable" to navigate.
             if (onLogsComplete) onLogsComplete(data.progress_log || [], data.optimality_score ?? 100);
 
-        } catch (err: any) {
-            setLogs(prev => [...prev, `[FATAL ERROR] ${err.message}`]);
+        } catch (err: unknown) {
+            setLogs(prev => [...prev, `[FATAL ERROR] ${err instanceof Error ? err.message : "Unknown error"}`]);
             setStep("failed");
         }
     };

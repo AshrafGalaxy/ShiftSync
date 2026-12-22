@@ -45,7 +45,7 @@ interface Notification {
     id: string;
     type: string;
     message: string;
-    metadata: any;
+    metadata: Record<string, unknown> | null;
     is_read: boolean;
     created_at: string;
     sender_id: string;
@@ -98,17 +98,21 @@ function shiftRange(hours: number[]) {
     return `${formatTime(hours[0])} – ${formatTime(hours[hours.length - 1] + 1)}`;
 }
 
-function extractSlots(matrixData: any): TimetableSlot[] {
+function extractSlots(matrixData: unknown): TimetableSlot[] {
     if (!matrixData) return [];
-    const raw = Array.isArray(matrixData) ? matrixData : (matrixData?.schedule ?? Object.values(matrixData ?? {}));
+    const md = matrixData as { schedule?: Array<Record<string, unknown>> } | Array<Record<string, unknown>>;
+    const raw = Array.isArray(md) ? md : (md?.schedule ?? Object.values(md ?? {}));
     if (!Array.isArray(raw)) return [];
     // Normalise field names from solver output
-    return raw.map((s: any) => ({
-        ...s,
-        target_groups: Array.isArray(s.target_groups) ? s.target_groups
-            : Array.isArray(s.targets) ? s.targets
-            : [],
-    }));
+    return raw.map((s) => {
+        const entry = s as Record<string, unknown>;
+        return {
+            ...(entry as unknown as TimetableSlot),
+            target_groups: Array.isArray(entry.target_groups) ? (entry.target_groups as string[])
+                : Array.isArray(entry.targets) ? (entry.targets as string[])
+                : [],
+        };
+    });
 }
 
 // ── Slot type colour ────────────────────────────────────────────────────
@@ -157,21 +161,22 @@ function AdminFacultyDirectory() {
             const { data: workloadData } = await supabase.from("workloads").select("faculty_id");
 
             const wMap: Record<string, number> = {};
-            (workloadData ?? []).forEach((w: any) => { wMap[w.faculty_id] = (wMap[w.faculty_id] || 0) + 1; });
+            (workloadData ?? []).forEach((w: { faculty_id: string }) => { wMap[w.faculty_id] = (wMap[w.faculty_id] || 0) + 1; });
 
-            const enriched: FacultyRecord[] = (allFacData ?? []).map((f: any) => ({
-                ...f,
-                // Only use profiles.full_name if this is a real registered faculty user (role = 'faculty').
-                // For demo/CSV-imported faculty (profile_id is null OR profile role is admin),
-                // always use faculty_settings.name which is the actual CSV name.
-                profiles: {
-                    ...(f.profiles ?? {}),
-                    full_name: (f.profiles?.role === "faculty" && f.profiles?.full_name)
-                        ? f.profiles.full_name  // Real registered faculty user
-                        : (f.name || `Faculty ${f.id.slice(0, 6)}`), // CSV / demo faculty — || catches empty string too
-                },
-                workload_count: wMap[f.id] || 0,
-            }));
+            const enriched: FacultyRecord[] = (allFacData ?? []).map((f) => {
+                const rawProf = Array.isArray(f.profiles) ? f.profiles[0] : f.profiles;
+                const prof = rawProf as { role?: string | null; full_name?: string | null; id?: string | null } | null | undefined;
+                return {
+                    ...f,
+                    profiles: {
+                        id: prof?.id ?? "",
+                        full_name: (prof?.role === "faculty" && prof?.full_name)
+                            ? prof.full_name
+                            : (f.name || `Faculty ${String(f.id).slice(0, 6)}`),
+                    },
+                    workload_count: wMap[f.id] || 0,
+                };
+            });
             setFaculty(enriched);
 
             // Fetch generation history
@@ -185,7 +190,7 @@ function AdminFacultyDirectory() {
             setGenerations(gens ?? []);
 
             // Default to latest active
-            const active = (gens ?? []).find((g: any) => g.is_active) ?? (gens ?? [])[0];
+            const active = (gens ?? []).find((g: { is_active?: boolean; id: string }) => g.is_active) ?? (gens ?? [])[0];
             if (active) {
                 setSelectedGenId(active.id);
                 await loadGeneration(active.id);
@@ -204,7 +209,10 @@ function AdminFacultyDirectory() {
         setAllSlots(extractSlots(data?.matrix_data));
     };
 
-    useEffect(() => { fetchData(); }, [fetchData]);
+    useEffect(() => {
+        const timer = setTimeout(() => { void fetchData(); }, 0);
+        return () => clearTimeout(timer);
+    }, [fetchData]);
 
     const handleGenChange = async (genId: string) => {
         setSelectedGenId(genId);
@@ -212,7 +220,7 @@ function AdminFacultyDirectory() {
     };
 
     const filtered = faculty.filter(f => {
-        const name = ((f.profiles as any)?.full_name ?? "").toLowerCase();
+        const name = (f.profiles?.full_name ?? "").toLowerCase();
         const div = f.class_teacher_for?.toLowerCase() ?? "";
         const q = searchQuery.toLowerCase();
         return name.includes(q) || div.includes(q);
@@ -286,7 +294,7 @@ function AdminFacultyDirectory() {
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {filtered.map((fac, idx) => {
-                        const name = (fac.profiles as any)?.full_name ?? "Unknown Faculty";
+                        const name = fac.profiles?.full_name ?? "Unknown Faculty";
                         const facSlots = getFacultySlots(fac.id);
                         const loadPct = Math.min(100, Math.round((facSlots.length / Math.max(fac.max_load_hrs, 1)) * 100));
                         return (
@@ -374,11 +382,11 @@ function AdminFacultyDirectory() {
                             {viewingFaculty && (
                                 <Avatar className="w-8 h-8">
                                     <AvatarFallback className="bg-gradient-to-tr from-violet-600 to-indigo-600 text-white text-xs font-bold">
-                                        {getInitials((viewingFaculty.profiles as any)?.full_name ?? "?")}
+                                        {getInitials(viewingFaculty.profiles?.full_name ?? "?")}
                                     </AvatarFallback>
                                 </Avatar>
                             )}
-                            {(viewingFaculty?.profiles as any)?.full_name ?? "Faculty"} — Weekly Timetable
+                            {viewingFaculty?.profiles?.full_name ?? "Faculty"} — Weekly Timetable
                         </DialogTitle>
                         <DialogDescription>
                             {viewingFaculty?.class_teacher_for && `Class Teacher: ${viewingFaculty.class_teacher_for} · `}
@@ -525,7 +533,7 @@ function FacultyPersonalPortal({
                 .limit(10);
             setGenerations(gens ?? []);
 
-            const activeGen = (gens ?? []).find((g: any) => g.is_active) ?? (gens ?? [])[0];
+            const activeGen = (gens ?? []).find((g: { is_active?: boolean; id: string }) => g.is_active) ?? (gens ?? [])[0];
             if (activeGen && fac?.id) {
                 setSelectedGenId(activeGen.id);
                 // Pass faculty name for fallback matching (solver uses shortcode, not UUID)
@@ -540,7 +548,7 @@ function FacultyPersonalPortal({
                 .eq("substitute_id", profile.id)
                 .eq("status", "pending")
                 .order("created_at", { ascending: false });
-            setInboundRequests((inbound ?? []) as any);
+            setInboundRequests((inbound ?? []) as unknown as SubRequest[]);
 
             // Notifications
             const { data: notifs } = await supabase.from("notifications").select("*").eq("recipient_id", profile.id).order("created_at", { ascending: false }).limit(10);
@@ -571,7 +579,10 @@ function FacultyPersonalPortal({
         if (facultySetting?.id) await loadSlots(genId, facultySetting.id, overrideName);
     };
 
-    useEffect(() => { fetchData(); }, [fetchData]);
+    useEffect(() => {
+        const timer = setTimeout(() => { void fetchData(); }, 0);
+        return () => clearTimeout(timer);
+    }, [fetchData]);
 
     useEffect(() => {
         const channel = supabase.channel(`notifs:${profile.id}`)
@@ -595,21 +606,31 @@ function FacultyPersonalPortal({
                 .eq("is_archived", false)
                 .neq("id", facultySetting?.id ?? "");
 
-            const candidates = (allFac ?? []).filter((f: any) => {
+            type SubCandidateRow = {
+                id: string;
+                name?: string | null;
+                shift_hours?: number[] | null;
+                max_load_hrs?: number | null;
+                profiles?: Array<{ id?: string | null; role?: string | null; full_name?: string | null; email?: string | null }> | { id?: string | null; role?: string | null; full_name?: string | null; email?: string | null } | null;
+            };
+            const candidates = ((allFac ?? []) as SubCandidateRow[]).filter((f) => {
                 const hours: number[] = f.shift_hours ?? [];
                 // Check if faculty is available at the requested time slot
                 return hours.includes(Number(selectedSlot.time_slot));
-            }).map((f: any) => ({
-                faculty_id: f.id, // DB UUID (faculty_settings.id)
-                name: (f.profiles?.role === "faculty" && f.profiles?.full_name)
-                    ? f.profiles.full_name
-                    : (f.name ?? "Unknown Faculty"),
-                // Demo faculty have no profile → use placeholder email for display
-                email: f.profiles?.email ?? "",
-                profile_id: f.profiles?.id ?? null, // may be null for demo/CSV faculty
-                current_load: f.max_load_hrs ?? 0,
-                status: "Available & On Shift",
-            }));
+            }).map((f) => {
+                const prof = Array.isArray(f.profiles) ? f.profiles[0] : f.profiles;
+                return {
+                    faculty_id: f.id, // DB UUID (faculty_settings.id)
+                    name: (prof?.role === "faculty" && prof?.full_name)
+                        ? prof.full_name
+                        : (f.name ?? "Unknown Faculty"),
+                    // Demo faculty have no profile → use placeholder email for display
+                    email: prof?.email ?? "",
+                    profile_id: prof?.id ?? null, // may be null for demo/CSV faculty
+                    current_load: f.max_load_hrs ?? 0,
+                    status: "Available & On Shift",
+                };
+            });
 
             if (candidates.length === 0) {
                 toast.info("No substitutes available", {
@@ -617,8 +638,8 @@ function FacultyPersonalPortal({
                 });
             }
             setSubstitutes(candidates);
-        } catch (err: any) {
-            toast.error("Could not load substitutes: " + err?.message);
+        } catch (err: unknown) {
+            toast.error("Could not load substitutes: " + (err instanceof Error ? err.message : "Unknown error"));
         } finally {
             setIsSearchingSub(false);
         }
@@ -677,7 +698,7 @@ function FacultyPersonalPortal({
 
             setSentRequests(prev => new Set([...prev, candidate.faculty_id]));
             toast.success(`Request sent to ${candidate.name}`);
-        } catch (err: any) { toast.error("Failed to send request: " + err.message); }
+        } catch (err: unknown) { toast.error("Failed to send request: " + (err instanceof Error ? err.message : "Unknown error")); }
         finally { setSendingRequestTo(null); }
     };
 
@@ -737,7 +758,7 @@ function FacultyPersonalPortal({
             }
             setInboundRequests(prev => prev.filter(r => r.id !== requestId));
             toast.success(accept ? "Request accepted" : "Request declined");
-        } catch (err: any) { toast.error("Response failed: " + err.message); }
+        } catch (err: unknown) { toast.error("Response failed: " + (err instanceof Error ? err.message : "Unknown error")); }
         finally { setRespondingTo(null); }
     };
 
@@ -806,7 +827,7 @@ function FacultyPersonalPortal({
             <div className="grid md:grid-cols-3 gap-6">
                 {/* Schedule column */}
                 <div className="md:col-span-2 space-y-4">
-                    <Tabs value={activeTab} onValueChange={v => setActiveTab(v as any)}>
+                    <Tabs value={activeTab} onValueChange={v => setActiveTab(v as "today" | "week")}>
                         <div className="flex items-center justify-between">
                             <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2">
                                 <Calendar className="w-5 h-5 text-blue-500" /> Schedule
@@ -938,7 +959,7 @@ function FacultyPersonalPortal({
                             ) : inboundRequests.map(req => (
                                 <div key={req.id} className="p-3 rounded-lg border border-orange-200 dark:border-orange-900/50 bg-orange-50/50 dark:bg-orange-500/5 text-sm">
                                     <p className="font-medium text-slate-900 dark:text-slate-50 mb-0.5">{req.subject_code}</p>
-                                    <p className="text-slate-500 text-xs mb-1">{(req.requester as any)?.full_name ?? "A colleague"} · {req.day} {formatTime(req.time_slot)} · {req.room}</p>
+                                    <p className="text-slate-500 text-xs mb-1">{req.requester?.full_name ?? "A colleague"} · {req.day} {formatTime(req.time_slot)} · {req.room}</p>
                                     <div className="flex gap-2 mt-2">
                                         <Button size="sm" className="h-7 text-xs flex-1 bg-emerald-600 hover:bg-emerald-700 text-white" disabled={respondingTo === req.id} onClick={() => respondToRequest(req.id, true)}>
                                             {respondingTo === req.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ThumbsUp className="w-3 h-3 mr-1" />} Accept
@@ -1053,7 +1074,7 @@ export default function FacultyPage() {
                         .eq("institution_id", data.institution_id)
                         .eq("is_archived", false)
                         .order("name");
-                    setAllFacultyList((facList ?? []).map((f: any) => ({ id: f.id, name: f.name ?? "Unnamed" })));
+                    setAllFacultyList((facList ?? []).map((f: { id: string; name?: string | null }) => ({ id: f.id, name: f.name ?? "Unnamed" })));
                 }
                 setIsLoading(false);
             });

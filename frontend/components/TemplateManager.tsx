@@ -20,9 +20,9 @@ interface Template {
     name: string;
     created_at: string;
     snapshot: {
-        rooms: any[];
-        faculty: any[];
-        workloads: any[];
+        rooms: Record<string, unknown>[];
+        faculty: Record<string, unknown>[];
+        workloads: Record<string, unknown>[];
     };
 }
 
@@ -62,7 +62,8 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
     };
 
     useEffect(() => {
-        fetchTemplates();
+        const timer = setTimeout(() => { void fetchTemplates(); }, 0);
+        return () => clearTimeout(timer);
     }, [institutionId]);
 
     // ── Save current config as template ───────────────────────────────
@@ -93,8 +94,8 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
             setIsSaveOpen(false);
             fetchTemplates();
             showToast(`✓ Template "${templateName.trim()}" saved`);
-        } catch (err: any) {
-            showToast("Save failed: " + err.message);
+        } catch (err: unknown) {
+            showToast("Save failed: " + (err instanceof Error ? err.message : "Unknown error"));
         } finally {
             setIsSaving(false);
         }
@@ -121,7 +122,7 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
             ]);
 
             // 2. Re-insert from snapshot (strip IDs so Supabase auto-generates new ones)
-            const strip = (arr: any[]) => arr.map(({ id, created_at, ...rest }) => rest);
+            const strip = (arr: Record<string, unknown>[]) => arr.map(({ id: _id, created_at: _ca, ...rest }) => rest);
 
             if (snap.rooms.length > 0) await supabase.from("rooms").insert(strip(snap.rooms));
             if (snap.faculty.length > 0) await supabase.from("faculty_settings").insert(strip(snap.faculty));
@@ -131,8 +132,8 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
             setSelectedTemplate(null);
             onTemplateLoaded();
             showToast(`✓ Template "${selectedTemplate.name}" applied`);
-        } catch (err: any) {
-            showToast("Apply failed: " + err.message);
+        } catch (err: unknown) {
+            showToast("Apply failed: " + (err instanceof Error ? err.message : "Unknown error"));
         } finally {
             setIsApplying(false);
         }

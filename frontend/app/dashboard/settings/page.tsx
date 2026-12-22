@@ -86,8 +86,8 @@ export default function SettingsPage() {
             const { error } = await supabase.from("profiles").update({ full_name: name }).eq("id", user.id);
             if (error) throw error;
             toast.success("Profile name updated.");
-        } catch (err: any) {
-            toast.error(err.message || "Failed to update profile.");
+        } catch (err: unknown) {
+            toast.error((err instanceof Error ? err.message : "") || "Failed to update profile.");
         }
         setIsSavingName(false);
     };
@@ -101,8 +101,8 @@ export default function SettingsPage() {
             if (error) throw error;
             toast.success("Password updated.");
             setNewPassword("");
-        } catch (err: any) {
-            toast.error(err.message || "Failed to update password.");
+        } catch (err: unknown) {
+            toast.error((err instanceof Error ? err.message : "") || "Failed to update password.");
         }
         setIsSavingPassword(false);
     };
@@ -126,8 +126,8 @@ export default function SettingsPage() {
             Object.keys(sessionStorage).filter(k => k.startsWith("tt_cache_")).forEach(k => sessionStorage.removeItem(k));
             localStorage.setItem("force_tt_refresh", "1");
             toast.success("Institution settings saved", { description: `${activeDays.join(", ")} · ${startHour}:00–${endHour}:00 · Lunch at ${lunchHour}:00` });
-        } catch (err: any) {
-            toast.error(err.message || "Failed to save institution settings.");
+        } catch (err: unknown) {
+            toast.error((err instanceof Error ? err.message : "") || "Failed to save institution settings.");
         }
         setIsSavingInst(false);
     };
@@ -142,8 +142,8 @@ export default function SettingsPage() {
             await supabase.auth.signOut();
             toast.success("Account permanently deleted.", { description: "All data has been removed from our servers." });
             router.replace("/login");
-        } catch (err: any) {
-            toast.error("Deletion failed", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Deletion failed", { description: err instanceof Error ? err.message : "Unknown error" });
             setIsDeletingAccount(false);
         }
     };

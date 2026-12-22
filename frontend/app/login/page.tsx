@@ -46,8 +46,8 @@ export default function LoginPage() {
             toast.success("Signed in successfully!", { description: "Redirecting to dashboard..." });
             router.push("/dashboard");
             router.refresh();
-        } catch (err: any) {
-            const message = err.message || "An unexpected error occurred";
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : "An unexpected error occurred";
             setError(message);
             toast.error("Sign in failed", { description: message });
             setIsLoading(false);

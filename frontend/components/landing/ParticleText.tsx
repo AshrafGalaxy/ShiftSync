@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect, useSyncExternalStore } from "react";
 
 interface ParticleTextProps {
   text: string;
@@ -66,14 +66,15 @@ class Particle {
 export function ParticleText({ text }: ParticleTextProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [isMobile, setIsMobile] = useState(false);
-
-  // Fallback to static gradient text on mobile for performance
-  useEffect(() => {
-    if (window.innerWidth < 768) {
-      setIsMobile(true);
-    }
-  }, []);
+  const isMobile = useSyncExternalStore(
+    (onStoreChange) => {
+      const mql = window.matchMedia("(max-width: 767px)");
+      mql.addEventListener("change", onStoreChange);
+      return () => mql.removeEventListener("change", onStoreChange);
+    },
+    () => window.innerWidth < 768,
+    () => false
+  );
 
   useEffect(() => {
     if (isMobile) return;

@@ -248,8 +248,8 @@ function PasteMode({ type, schema, onSuccess }: { type: "rooms"|"faculty"|"workl
       await submitRows(supabase, type, rows);
       setRows([]); setRowErrors([]); setIsPasted(false);
       if (onSuccess) onSuccess();
-    } catch (err: any) {
-      toast.error("Submit failed", { description: err.message });
+    } catch (err: unknown) {
+      toast.error("Submit failed", { description: err instanceof Error ? err.message : "Unknown error" });
     } finally {
       setIsSubmitting(false);
     }
@@ -376,8 +376,8 @@ function SheetMode({ type, schema, onSuccess }: { type: "rooms"|"faculty"|"workl
       await submitRows(supabase, type, filledRows);
       setRows([emptyRow()]);
       if (onSuccess) onSuccess();
-    } catch (err: any) {
-      toast.error("Submit failed", { description: err.message });
+    } catch (err: unknown) {
+      toast.error("Submit failed", { description: err instanceof Error ? err.message : "Unknown error" });
     } finally {
       setIsSubmitting(false);
     }
@@ -408,7 +408,6 @@ function SheetMode({ type, schema, onSuccess }: { type: "rooms"|"faculty"|"workl
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
               {rows.map((row, ri) => {
                 const errors = rowErrors[ri] ?? {};
-                if (!inputRefs.current[ri]) inputRefs.current[ri] = [];
                 return (
                   <tr key={ri} className="group hover:bg-slate-50/50 dark:hover:bg-slate-900/20">
                     <td className="px-2 py-1 text-center text-slate-400 tabular-nums">{ri+1}</td>

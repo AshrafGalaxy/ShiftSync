@@ -58,8 +58,8 @@ export default function WorkloadGrid({ data, onDataChange }: WorkloadGridProps) 
             if (error) throw error;
             setEditingWorkload(null);
             onDataChange();
-        } catch (err: any) {
-            toast.error("Save failed", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Save failed", { description: err instanceof Error ? err.message : "Unknown error" });
         } finally {
             setIsSaving(false);
         }
@@ -185,7 +185,7 @@ export default function WorkloadGrid({ data, onDataChange }: WorkloadGridProps) 
                 columns={columns}
                 onDelete={handleDelete}
                 onEdit={handleEdit}
-                searchKeys={["subject_code", "type", "faculty_name"] as any}
+                searchKeys={["subject_code", "type", "faculty_name"]}
                 emptyMessage="No workloads match this filter."
             />
 

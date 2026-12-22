@@ -20,7 +20,7 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
     // Blocked slots: {day, time} pairs (red = unavailable)
     const [blockedSlots, setBlockedSlots] = useState<{ day: string; time: number }[]>([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [existingFaculty, setExistingFaculty] = useState<any[]>([]);
+    const [existingFaculty, setExistingFaculty] = useState<Array<{ id: string; max_load_hrs?: number; shift_hours?: number[]; blocked_slots?: Array<{ day: string; time: number }>; class_teacher_for?: string | null }>>([]);
     const [autoSaved, setAutoSaved] = useState(false);
     const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const supabase = createClient();
@@ -37,7 +37,8 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
     };
 
     useEffect(() => {
-        fetchFaculty();
+        const timer = setTimeout(() => { void fetchFaculty(); }, 0);
+        return () => clearTimeout(timer);
     }, []);
 
     // Auto-save blocked_slots to the most recent record for this user
@@ -106,8 +107,8 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
             setShiftHours(new Set([8, 9, 10, 11, 12, 13, 14, 15]));
             fetchFaculty();
             onSuccess();
-        } catch (err: any) {
-            toast.error("Save failed", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Save failed", { description: err instanceof Error ? err.message : "Unknown error" });
         }
         setIsSubmitting(false);
     };

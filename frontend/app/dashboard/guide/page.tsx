@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useState, useEffect } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { BookOpen, Key, AlertTriangle, TableProperties, Workflow, CheckCircle2, Rocket, ArrowRight, Building, Users, Database, Cpu, Eye, Settings } from "lucide-react";
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -18,16 +18,20 @@ const STEPS = [
 const LS_KEY = "shiftsync_guide_completed";
 
 export default function GuidePage() {
-    const [completed, setCompleted] = useState<number[]>([]);
-    const [mounted, setMounted] = useState(false);
-
-    useEffect(() => {
+    const [completed, setCompleted] = useState<number[]>(() => {
+        if (typeof window === "undefined") return [];
         try {
             const stored = JSON.parse(localStorage.getItem(LS_KEY) ?? "[]");
-            if (Array.isArray(stored)) setCompleted(stored);
-        } catch { /* ignore */ }
-        setMounted(true);
-    }, []);
+            return Array.isArray(stored) ? stored : [];
+        } catch {
+            return [];
+        }
+    });
+    const mounted = useSyncExternalStore(
+        () => () => {},
+        () => true,
+        () => false
+    );
 
     const toggle = (e: React.MouseEvent, idx: number) => {
         e.preventDefault();

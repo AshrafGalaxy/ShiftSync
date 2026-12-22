@@ -60,8 +60,8 @@ export default function RoomGrid({ data, onDataChange }: RoomGridProps) {
             if (error) throw error;
             setEditingRoom(null);
             onDataChange();
-        } catch (err: any) {
-            toast.error("Save failed", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Save failed", { description: err instanceof Error ? err.message : "Unknown error" });
         } finally {
             setIsSaving(false);
         }
@@ -173,7 +173,7 @@ export default function RoomGrid({ data, onDataChange }: RoomGridProps) {
                 columns={columns}
                 onDelete={handleDelete}
                 onEdit={handleEdit}
-                searchKeys={["name", "type", "tags"] as any}
+                searchKeys={["name", "type", "tags"]}
                 emptyMessage="No rooms added yet."
                 customActions={customActions}
             />

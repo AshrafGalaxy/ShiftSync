@@ -131,7 +131,13 @@ export function Sidebar({
                                     }
 
                                     if ("href" in item && "name" in item) {
-                                        const link = item as any;
+                                        const link = item as {
+                                            href: string;
+                                            name: string;
+                                            icon: React.ComponentType<{ className?: string }>;
+                                            roles?: string[];
+                                            kbd?: string;
+                                        };
                                         // Filter by role
                                         if (link.roles && !link.roles.includes(userRole)) return null;
 

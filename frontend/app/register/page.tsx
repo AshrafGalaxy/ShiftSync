@@ -98,8 +98,8 @@ export default function RegisterPage() {
                     router.push("/login");
                 }, 2000);
             }
-        } catch (err: any) {
-            const message = err.message || "An unexpected error occurred";
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : "An unexpected error occurred";
             setError(message);
             toast.error("Registration error", { description: message });
             setIsLoading(false);

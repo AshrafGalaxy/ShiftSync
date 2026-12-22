@@ -48,9 +48,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const supabase = createClient();
 
     useEffect(() => {
-        if (typeof window !== "undefined" && window.innerWidth < 768) {
-            setSidebarOpen(false);
-        }
+        const frame = requestAnimationFrame(() => {
+            if (typeof window !== "undefined" && window.innerWidth < 768) {
+                setSidebarOpen(false);
+            }
+        });
 
         const fetchUserData = async () => {
             const { data: { user } } = await supabase.auth.getUser();
@@ -117,7 +119,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     } else if (latest.status === "success_with_overflow") {
                         const raw = latest.matrix_data;
                         const schedule = Array.isArray(raw) ? raw : (raw?.schedule ?? []);
-                        const overflowCount = schedule.filter((s: any) => s.needs_room_assignment).length;
+                        const overflowCount = schedule.filter((s: { needs_room_assignment?: boolean }) => s.needs_room_assignment).length;
                         notifs.push({ id: "overflow", type: "warning", title: `${overflowCount} ghost-room slot(s)`, body: "Some classes have no matching room. Assign rooms in Data Manager.", ts, link: "/dashboard/timetable" });
                     } else if (latest.status === "success") {
                         notifs.push({ id: "gen-ok", type: "success", title: "Timetable ready", body: `Generated ${ts} — all constraints satisfied.`, ts, link: "/dashboard/timetable" });

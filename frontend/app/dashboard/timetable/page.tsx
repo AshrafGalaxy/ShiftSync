@@ -23,6 +23,32 @@ const mapMilitaryTo12Hour = (hour: number) => {
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 
+interface TimetableSlot {
+    workload_id?: string;
+    day: string;
+    time: number;
+    time_slot?: number;
+    subject: string;
+    faculty: string;
+    room: string;
+    targets: string[];
+    type: string;
+    needs_room_assignment: boolean;
+}
+
+interface RawScheduleEntry {
+    workload_id?: string;
+    day: string;
+    time_slot: number;
+    subject: string;
+    faculty_name?: string;
+    faculty_id?: string;
+    room: string;
+    targets?: string[];
+    type?: string;
+    needs_room_assignment?: boolean;
+}
+
 export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetIdProp?: string, hideFullscreen?: boolean } = {}) {
     const searchParams = useSearchParams();
     const targetId = targetIdProp || searchParams.get("id");
@@ -32,14 +58,14 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
     const [searchQuery, setSearchQuery] = useState("");
     const [availableFilters, setAvailableFilters] = useState<string[]>(["All Divisions"]);
     const [availableFaculty, setAvailableFaculty] = useState<string[]>(["All Faculty"]);
-    const [slots, setSlots] = useState<any[]>([]);
+    const [slots, setSlots] = useState<TimetableSlot[]>([]);
     const [days, setDays] = useState<string[]>(DAYS);
     const [times, setTimes] = useState<number[]>(TIMES);
     const [isLoading, setIsLoading] = useState(true);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [pinnedClasses, setPinnedClasses] = useState<string[]>([]);
     const [instId, setInstId] = useState<string | null>(null);
-    const [lunchSlot, setLunchSlot] = useState<any>(13);
+    const [lunchSlot, setLunchSlot] = useState<number | Record<string, number>>(13);
     const [overflowCount, setOverflowCount] = useState<number>(0);
     const [overflowBannerDismissed, setOverflowBannerDismissed] = useState(false);
     const [showRoomUtil, setShowRoomUtil] = useState(false);
@@ -47,7 +73,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
     const gridRef = useRef<HTMLDivElement>(null);
     const supabase = createClient();
 
-    const togglePin = (slot: any) => {
+    const togglePin = (slot: TimetableSlot) => {
         if (!instId || !slot.workload_id) return;
         const key = `${slot.workload_id}|${slot.room}|${slot.day}|${slot.time}`;
         let newPins;
@@ -129,28 +155,28 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
 
                 if (latestTimetable && latestTimetable.matrix_data && latestTimetable.matrix_data.schedule) {
                     const schedule = latestTimetable.matrix_data.schedule ?? [];
-                    const mappedSlots = schedule.map((entry: any) => ({
+                    const mappedSlots: TimetableSlot[] = schedule.map((entry: RawScheduleEntry) => ({
                         workload_id: entry.workload_id,
                         day: entry.day,
                         time: entry.time_slot,
                         subject: entry.subject,
-                        faculty: entry.faculty_name || entry.faculty_id,
+                        faculty: entry.faculty_name || entry.faculty_id || "TBD",
                         room: entry.room,
                         targets: entry.targets || [],
-                        type: entry.type === "Tutorial" || entry.subject.includes("TUT") ? "tutorial" : (entry.type === "Practical" || entry.subject.includes("LAB") ? "lab" : "theory"),
+                        type: entry.type === "Tutorial" || entry.subject.includes("TUT") ? "tutorial" : (entry.type === "Lab" || entry.type === "Practical" || entry.subject.includes("LAB") ? "lab" : "theory"),
                         needs_room_assignment: entry.needs_room_assignment ?? false
                     }));
                     setSlots(mappedSlots);
 
-                    const overflow = mappedSlots.filter((s: any) => s.needs_room_assignment).length;
+                    const overflow = mappedSlots.filter((s) => s.needs_room_assignment).length;
                     setOverflowCount(overflow);
                     setOverflowBannerDismissed(false);
 
-                    const uniqueTargets = Array.from(new Set(mappedSlots.flatMap((s: any) => s.targets)));
-                    const filters = ["All Divisions", ...uniqueTargets as string[]];
+                    const uniqueTargets = Array.from(new Set(mappedSlots.flatMap((s) => s.targets)));
+                    const filters = ["All Divisions", ...uniqueTargets];
                     setAvailableFilters(filters);
 
-                    const uniqueFaculty = Array.from(new Set(mappedSlots.map((s: any) => s.faculty).filter(Boolean))) as string[];
+                    const uniqueFaculty = Array.from(new Set(mappedSlots.map((s) => s.faculty).filter(Boolean)));
                     setAvailableFaculty(["All Faculty", ...uniqueFaculty]);
 
                     sessionStorage.setItem(cacheKey, JSON.stringify({
@@ -182,7 +208,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                 .eq("status", "active");
             if (!data) return;
             const map: Record<string, { substitute_faculty_name: string; id: string }> = {};
-            data.forEach((s: any) => {
+            data.forEach((s: { day: string; time_slot: number; subject_code: string; substitute_faculty_name: string; id: string }) => {
                 map[`${s.day}|${s.time_slot}|${s.subject_code}`] = { substitute_faculty_name: s.substitute_faculty_name, id: s.id };
             });
             setSubstitutions(map);
@@ -206,8 +232,8 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
         const activeDays = days;
         const activeTimes = times;
         const wb = XLSX.utils.book_new();
-        const ws: any = {};
-        const merges: any[] = [];
+        const ws: XLSX.WorkSheet = {};
+        const merges: XLSX.Range[] = [];
 
         // â”€â”€ Column widths â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         ws["!cols"] = [
@@ -216,7 +242,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
         ];
 
         // â”€â”€ Helper: format one slot card into multi-line cell text â”€â”€â”€â”€â”€â”€â”€â”€
-        const formatCard = (s: any): string => {
+        const formatCard = (s: TimetableSlot): string => {
             const parts = s.subject.split('_');
             const code = parts.length > 1 ? parts[0] : "";
             const name = parts.length > 1 ? parts.slice(1).join(' ') : s.subject;
@@ -392,8 +418,8 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
             const data = await res.json();
             if (!res.ok) throw new Error(data.error ?? "Push failed");
             toast.success("Calendar synced", { description: `${data.message}${data.failed > 0 ? ` (${data.failed} events failed)` : ""}` });
-        } catch (err: any) {
-            toast.error("Calendar push failed", { description: err.message });
+        } catch (err: unknown) {
+            toast.error("Calendar push failed", { description: err instanceof Error ? err.message : "Unknown error" });
         }
     };
 
@@ -408,7 +434,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
     };
 
     // Slot card renderer — reused for both grid and print
-    const SlotCard = ({ slot }: { slot: any }) => {
+    const SlotCard = ({ slot }: { slot: TimetableSlot }) => {
         const isPinned = pinnedClasses.includes(`${slot.workload_id}|${slot.room}|${slot.day}|${slot.time}`);
         const subjectParts = slot.subject.split('_');
         const subjectCode = subjectParts.length > 1 ? subjectParts[0] : "";
@@ -495,7 +521,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
         });
         const totalSlots = days.length * nonLunchTimes.length;
         const roomMap: Record<string, number> = {};
-        slots.forEach((s: any) => {
+        slots.forEach((s) => {
             if (s.room && s.room !== "TBD") {
                 const key = `${s.room}|${s.day}|${s.time_slot}`;
                 roomMap[s.room] = roomMap[s.room] || 0;
@@ -503,7 +529,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
         });
         // Unique (room, day, timeslot) pairs
         const uniqueMap: Record<string, Set<string>> = {};
-        slots.forEach((s: any) => {
+        slots.forEach((s) => {
             if (!s.room || s.room === "TBD") return;
             if (!uniqueMap[s.room]) uniqueMap[s.room] = new Set();
             uniqueMap[s.room].add(`${s.day}|${s.time_slot}`);
