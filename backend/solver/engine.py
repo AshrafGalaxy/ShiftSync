@@ -1,16 +1,47 @@
-import sys
-import os
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+from collections import defaultdict
+from dataclasses import dataclass
+import logging
+import math
+import time
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from ortools.sat.python import cp_model  # type: ignore
-from schemas.api_models import GenerationPayload  # type: ignore
-from typing import Dict, Any, List
-from collections import defaultdict
-import time
-import math
 
-GHOST_ROOM_ID = "__GHOST_ROOM__"
-GHOST_ROOM_DISPLAY = "TBD (Overflow)"
+from schemas.api_models import GenerationPayload
+from services.schedule_utils import (
+    GHOST_ROOM_DISPLAY,
+    GHOST_ROOM_ID,
+    build_lunch_map,
+    canonical_days_and_slots,
+    dedupe_target_groups,
+    faculty_blocked_set,
+    get_lunch_for_day,
+    is_parent_child_group,
+    is_physical_room,
+    normalize_day,
+    required_room_capacity,
+)
+from solver.diagnostics import analyze as analyze_payload
+
+logger = logging.getLogger(__name__)
+
+
+def _sanitize_log_text(value: Any) -> str:
+    return str(value).replace("\r", " ").replace("\n", " ").replace("\x1b", "")
+
+
+@dataclass(frozen=True)
+class _WorkloadSpec:
+    faculty_id: str
+    id: str
+    type: str
+    subject: str
+    target_groups: Tuple[str, ...]
+    hours: int
+    consecutive_hours: int
+    required_tags: Tuple[str, ...]
+    min_room_capacity: Optional[int]
+    is_online: bool
 
 
 class TimetableEngine:
@@ -21,60 +52,112 @@ class TimetableEngine:
         self.schedule: List[Dict[str, Any]] = []
         self.overflow_count: int = 0
         self.progress_log: List[str] = []
+        self.unschedulable_workloads: List[Dict[str, str]] = []
 
-        self.days: List[str] = data.college_settings.days_active
-        self.slots: List[int] = data.college_settings.time_slots
+        self.days, self.slots = canonical_days_and_slots(
+            data.college_settings.days_active,
+            data.college_settings.time_slots,
+        )
         self.slot_set = set(self.slots)
-
-        # ── Auto-heal impossible workload constraints ─────────────────────────
-        for f in self.data.faculty:
-            for w in f.workload:
-                if w.consecutive_hours > w.hours:
-                    self._log(f"[AUTO-FIX] {f.name}: '{w.subject}' consecutive_hours capped from {w.consecutive_hours} to {w.hours}")
-                    w.consecutive_hours = w.hours
-                if w.consecutive_hours > 0 and w.hours % w.consecutive_hours != 0:
-                    fixed = w.consecutive_hours * math.ceil(w.hours / w.consecutive_hours)
-                    self._log(f"[AUTO-FIX] {f.name}: '{w.subject}' hours rounded {w.hours}->{fixed} to be divisible by consecutive={w.consecutive_hours}")
-                    w.hours = fixed
+        self.lunch_map = build_lunch_map(data.college_settings.lunch_slot)
 
         self.faculty_map: Dict[str, Any] = {f.id: f for f in data.faculty}
-        self.rooms_map: Dict[str, Any] = {r.id: r for r in data.rooms_config.rooms}
+        self.shift_map: Dict[str, Set[int]] = {
+            f.id: {int(h) for h in f.shift if not isinstance(h, bool)}
+            for f in data.faculty
+        }
+        self.blocked_map: Dict[str, Set[Tuple[str, int]]] = {
+            f.id: faculty_blocked_set(f) for f in data.faculty
+        }
+        self.blocked_prefix_map: Dict[str, Set[Tuple[str, int]]] = {
+            fid: {(d[:3] if len(d) >= 3 else d, t) for d, t in bset}
+            for fid, bset in self.blocked_map.items()
+        }
 
-        # Pre-compute eligible rooms per workload (cache to avoid recomputing in loops)
-        self._room_cache: Dict[str, List[str]] = {}
+        # Build immutable local workload specs without mutating caller's payload
+        self.workload_map: Dict[Tuple[str, str], _WorkloadSpec] = {}
+        self.faculty_workloads: Dict[str, List[_WorkloadSpec]] = defaultdict(list)
+
+        for f in self.data.faculty:
+            for w in f.workload:
+                consec = int(w.consecutive_hours)
+                hrs = int(w.hours)
+                if consec <= 0:
+                    raise ValueError(
+                        f"Workload '{w.id}' for faculty '{f.id}' has invalid consecutive_hours={consec}."
+                    )
+                if consec > hrs:
+                    self._log(
+                        f"[AUTO-FIX] {_sanitize_log_text(f.name)}: '{_sanitize_log_text(w.subject)}' "
+                        f"consecutive_hours capped from {consec} to {hrs}"
+                    )
+                    consec = hrs
+                if hrs % consec != 0:
+                    fixed = consec * math.ceil(hrs / consec)
+                    self._log(
+                        f"[AUTO-FIX] {_sanitize_log_text(f.name)}: '{_sanitize_log_text(w.subject)}' "
+                        f"hours rounded {hrs}->{fixed} to be divisible by consecutive={consec}"
+                    )
+                    hrs = fixed
+
+                spec = _WorkloadSpec(
+                    faculty_id=f.id,
+                    id=w.id,
+                    type=w.type,
+                    subject=w.subject,
+                    target_groups=tuple(dedupe_target_groups(w.target_groups)),
+                    hours=hrs,
+                    consecutive_hours=consec,
+                    required_tags=tuple(w.required_tags or ()),
+                    min_room_capacity=w.min_room_capacity,
+                    is_online=bool(w.is_online),
+                )
+                self.workload_map[(f.id, w.id)] = spec
+                self.faculty_workloads[f.id].append(spec)
+
+        # Cache eligible rooms keyed by (faculty_id, workload_id)
+        self._room_cache: Dict[Tuple[str, str], List[str]] = {}
         self._faculty_slot_vars: Dict[tuple, List] = {}
+        self._physical_rooms = [r for r in data.rooms_config.rooms if is_physical_room(r)]
 
         self._log_init()
 
-    def _log(self, msg: str):
-        print(msg, flush=True)
-        self.progress_log.append(msg)
+    def _reset_run_state(self) -> None:
+        self.model = cp_model.CpModel()
+        self.variables = {}
+        self.schedule = []
+        self.overflow_count = 0
+        self.unschedulable_workloads = []
+        self._faculty_slot_vars = {}
 
-    def _log_init(self):
+    def _log(self, msg: str) -> None:
+        clean = _sanitize_log_text(msg)
+        logger.debug(clean)
+        self.progress_log.append(clean)
+
+    def _log_init(self) -> None:
         self._log("=" * 55)
-        self._log("  ShiftSync CP-SAT Engine v2 - Initializing")
+        self._log("  ShiftSync CP-SAT Engine - Initializing")
         self._log("=" * 55)
         self._log(f"  Days: {self.days}  ({len(self.days)} working days)")
         self._log(f"  Slots per day: {len(self.slots)}")
-        self._log(f"  Physical rooms: {len(self.rooms_map)}")
+        self._log(f"  Physical rooms: {len(self._physical_rooms)}")
         self._log(f"  Faculty: {len(self.data.faculty)}")
         total_events = sum(
-            w.hours // max(w.consecutive_hours, 1)
-            for f in self.data.faculty for w in f.workload
+            spec.hours // spec.consecutive_hours
+            for spec in self.workload_map.values()
         )
         self._log(f"  Total events to schedule: {total_events}")
         self._log("=" * 55)
 
-    def _required_capacity(self, w) -> int:
-        explicit = getattr(w, "min_room_capacity", None)
-        if explicit is not None:
-            return int(explicit)
+    def _required_capacity(self, w: Any) -> int:
         group_sizes = getattr(self.data.college_settings, "group_sizes", None) or {}
-        return sum(max(0, int(group_sizes.get(tg, 0))) for tg in getattr(w, "target_groups", []))
+        return required_room_capacity(w, group_sizes)
 
-    def _get_rooms_for_workload(self, w) -> List[str]:
-        """Cached room resolution."""
-        cache_key = w.id
+    def _get_rooms_for_workload(self, w: Any, faculty_id: Optional[str] = None) -> List[str]:
+        """Cached room resolution keyed by (faculty_id, workload_id)."""
+        f_key = faculty_id if faculty_id is not None else getattr(w, "faculty_id", "__default__")
+        cache_key = (str(f_key), str(w.id))
         if cache_key in self._room_cache:
             return self._room_cache[cache_key]
 
@@ -82,10 +165,10 @@ class TimetableEngine:
             result = ["ONLINE"]
         else:
             required_cap = self._required_capacity(w)
+            req_tags = getattr(w, "required_tags", ())
             valid = [
-                r.id for r in self.data.rooms_config.rooms
-                if r.id.upper() != "ONLINE"
-                and all(tag in r.tags for tag in getattr(w, "required_tags", []))
+                r.id for r in self._physical_rooms
+                if all(tag in r.tags for tag in req_tags)
                 and (required_cap <= 0 or r.capacity >= required_cap)
             ]
             result = valid if valid else [GHOST_ROOM_ID]
@@ -93,194 +176,309 @@ class TimetableEngine:
         self._room_cache[cache_key] = result
         return result
 
-    def _create_variables(self):
-        self._log("\n[STEP 1/4] Creating decision variables...")
+    def _is_slot_block_valid(self, f_id: str, d: str, start: int, consec: int) -> bool:
+        d_norm = normalize_day(d)
+        d_pref = d_norm[:3] if len(d_norm) >= 3 else d_norm
+        daily_lunch = get_lunch_for_day(self.lunch_map, d)
+        shift = self.shift_map[f_id]
+        blocked = self.blocked_map[f_id]
+        blocked_pref = self.blocked_prefix_map[f_id]
+
+        for offset in range(consec):
+            t = start + offset
+            if t not in self.slot_set:
+                return False
+            if t == daily_lunch or t not in shift:
+                return False
+            if (d_norm, t) in blocked or (d_pref, t) in blocked_pref:
+                return False
+        return True
+
+    def _contiguous_fatigue_windows(self, day: str, window_size: int) -> List[List[int]]:
+        """Only return truly consecutive integer hour windows that do not cross lunch."""
+        daily_lunch = get_lunch_for_day(self.lunch_map, day)
+        windows: List[List[int]] = []
+        for i in range(len(self.slots) - window_size + 1):
+            window = self.slots[i: i + window_size]
+            if any(s == daily_lunch for s in window):
+                continue
+            if all(window[j + 1] == window[j] + 1 for j in range(window_size - 1)):
+                windows.append(window)
+        return windows
+
+    def _create_variables_on(self, target_model: cp_model.CpModel, prefix: str = "V") -> Dict[tuple, Any]:
+        """Create only shift-, lunch-, and blocked-valid decision variables."""
+        vars_map: Dict[tuple, Any] = {}
         count = 0
         for f in self.data.faculty:
-            for w in f.workload:
-                valid_rooms = self._get_rooms_for_workload(w)
+            for spec in self.faculty_workloads[f.id]:
+                valid_rooms = self._get_rooms_for_workload(spec, f.id)
                 for r in valid_rooms:
                     for d in self.days:
                         for s in self.slots:
-                            # Only create variable if the block fits within the slot list
-                            block_fits = all((s + offset) in self.slot_set for offset in range(w.consecutive_hours))
-                            if block_fits:
-                                key = (f.id, w.id, r, d, s)
-                                self.variables[key] = self.model.NewBoolVar(f"V_{count}")
+                            if self._is_slot_block_valid(f.id, d, s, spec.consecutive_hours):
+                                key = (f.id, spec.id, r, d, s)
+                                vars_map[key] = target_model.NewBoolVar(f"{prefix}_{count}")
                                 count += 1
-        self._log(f"  Created {count} variables.")
+        return vars_map
 
-    def _apply_hard_constraints(self):
-        lunch_map = self.data.college_settings.lunch_slot
-        self._log("\n[STEP 2/4] Applying hard constraints...")
+    def _build_overlap_indexes(
+        self,
+        vars_map: Dict[tuple, Any],
+    ) -> Tuple[Dict[tuple, List], Dict[tuple, List], Dict[tuple, List]]:
+        room_slot_vars: Dict[tuple, List] = defaultdict(list)
+        faculty_slot_vars: Dict[tuple, List] = defaultdict(list)
+        group_slot_vars: Dict[tuple, List] = defaultdict(list)
 
-        # Pre-build efficient lookup structures
-        # For each (f_id, r, d, s) -> list of vars that are active at that slot
-        room_slot_vars: Dict[tuple, List] = defaultdict(list)    # (r, d, s) -> vars
-        faculty_slot_vars: Dict[tuple, List] = defaultdict(list) # (f_id, d, s) -> vars
-        group_slot_vars: Dict[tuple, List] = defaultdict(list)   # (tg, d, s) -> vars
-
-        for (f_id, w_id, r, d, s), var in self.variables.items():
-            f = self.faculty_map[f_id]
-            w = next(item for item in f.workload if item.id == w_id)
-            blocked_set = {(b.day, b.time) for b in f.blocked_slots}
-            daily_lunch = lunch_map.get(d)
-
-            # HC-1: Shift, lunch, blocked slot validation per offset
-            is_valid = True
-            for offset in range(w.consecutive_hours):
-                t = s + offset
-                if t == daily_lunch or t not in f.shift or (d, t) in blocked_set:
-                    is_valid = False
-                    break
-            if not is_valid:
-                self.model.Add(var == 0)
-                continue  # Don't add to overlap indexes
-
-            # Register this var in overlap indexes (for all offsets it occupies)
-            for offset in range(w.consecutive_hours):
+        for (f_id, w_id, r, d, s), var in vars_map.items():
+            spec = self.workload_map[(f_id, w_id)]
+            for offset in range(spec.consecutive_hours):
                 t = s + offset
                 if r not in ("ONLINE", GHOST_ROOM_ID):
                     room_slot_vars[(r, d, t)].append(var)
                 faculty_slot_vars[(f_id, d, t)].append(var)
-                for tg in w.target_groups:
+                for tg in spec.target_groups:
                     group_slot_vars[(tg, d, t)].append(var)
 
-        self._log("  [HC-1] Shift/lunch/blocked constraints applied.")
+        return room_slot_vars, faculty_slot_vars, group_slot_vars
 
-        # HC-2: Workload fulfillment
+    def _apply_structural_constraints(
+        self,
+        target_model: cp_model.CpModel,
+        room_slot_vars: Dict[tuple, List],
+        faculty_slot_vars: Dict[tuple, List],
+        group_slot_vars: Dict[tuple, List],
+    ) -> None:
+        # HC-4: Room no-double-booking
+        for vlist in room_slot_vars.values():
+            if len(vlist) > 1:
+                target_model.Add(sum(vlist) <= 1)
+
+        # HC-5: Faculty no-double-booking
+        for vlist in faculty_slot_vars.values():
+            if len(vlist) > 1:
+                target_model.Add(sum(vlist) <= 1)
+
+        # HC-6: Student group no-overlap
+        for vlist in group_slot_vars.values():
+            if len(vlist) > 1:
+                target_model.Add(sum(vlist) <= 1)
+
+        # HC-7: Parent-child subgroup guard (delimiter/boundary-aware, all session types)
+        all_targets = {tg for spec in self.workload_map.values() for tg in spec.target_groups}
+        parent_pairs: List[Tuple[str, str]] = [
+            (parent_t, child_t)
+            for parent_t in all_targets
+            for child_t in all_targets
+            if is_parent_child_group(parent_t, child_t)
+        ]
+        for parent_t, child_t in parent_pairs:
+            for d in self.days:
+                for s in self.slots:
+                    pvars = group_slot_vars.get((parent_t, d, s), [])
+                    if not pvars:
+                        continue
+                    cvars = group_slot_vars.get((child_t, d, s), [])
+                    if cvars:
+                        target_model.Add(sum(pvars) + sum(cvars) <= 1)
+
+        # HC-8: Fatigue limit on truly contiguous non-lunch windows
+        for f in self.data.faculty:
+            fatigue_limit = int(getattr(f, "max_continuous_hrs", 3))
+            window_size = fatigue_limit + 1
+            for d in self.days:
+                windows = self._contiguous_fatigue_windows(d, window_size)
+                for window in windows:
+                    wvars = [
+                        v
+                        for s in window
+                        for v in faculty_slot_vars.get((f.id, d, s), [])
+                    ]
+                    if wvars:
+                        target_model.Add(sum(wvars) <= fatigue_limit)
+
+    def _create_variables(self) -> None:
+        self._log("\n[STEP 1/4] Creating decision variables...")
+        self.variables = self._create_variables_on(self.model, prefix="V")
+        self._log(f"  Created {len(self.variables)} valid variables.")
+
+    def _apply_hard_constraints(self) -> None:
+        self._log("\n[STEP 2/4] Applying hard constraints...")
+        room_slot_vars, faculty_slot_vars, group_slot_vars = self._build_overlap_indexes(self.variables)
+        self._apply_structural_constraints(self.model, room_slot_vars, faculty_slot_vars, group_slot_vars)
+        self._log("  [HC-1/4/5/6/7/8] Overlap, subgroup, and fatigue constraints applied.")
+
+        # HC-2: Workload fulfillment (never silently skip empty work_vars!)
         self._log("  [HC-2] Workload fulfillment...")
         for f in self.data.faculty:
-            for w in f.workload:
-                valid_rooms = self._get_rooms_for_workload(w)
+            for spec in self.faculty_workloads[f.id]:
+                events_needed = spec.hours // spec.consecutive_hours
+                valid_rooms = self._get_rooms_for_workload(spec, f.id)
                 work_vars = [
-                    self.variables[(f.id, w.id, r, d, s)]
+                    self.variables[(f.id, spec.id, r, d, s)]
                     for r in valid_rooms
                     for d in self.days
                     for s in self.slots
-                    if (f.id, w.id, r, d, s) in self.variables
+                    if (f.id, spec.id, r, d, s) in self.variables
                 ]
+                if events_needed > 0 and not work_vars:
+                    msg = (
+                        f"{f.name} workload '{spec.subject}' requires {events_needed} block(s) "
+                        f"of {spec.consecutive_hours}h, but no valid slots exist."
+                    )
+                    self.unschedulable_workloads.append({
+                        "type": "WORKLOAD_NO_SLOTS",
+                        "ref": f"{f.id}:{spec.id}",
+                        "message": msg,
+                    })
+                    self._log(f"  [INFEASIBLE] {msg}")
+                    continue
                 if work_vars:
-                    events_needed = w.hours // max(w.consecutive_hours, 1)
                     self.model.Add(sum(work_vars) == events_needed)
 
         # HC-3: Faculty load cap
         self._log("  [HC-3] Faculty load caps...")
         for f in self.data.faculty:
             load_vars = [
-                self.variables[(f.id, w.id, r, d, s)] * w.consecutive_hours
-                for w in f.workload
-                for r in self._get_rooms_for_workload(w)
+                self.variables[(f.id, spec.id, r, d, s)] * spec.consecutive_hours
+                for spec in self.faculty_workloads[f.id]
+                for r in self._get_rooms_for_workload(spec, f.id)
                 for d in self.days
                 for s in self.slots
-                if (f.id, w.id, r, d, s) in self.variables
+                if (f.id, spec.id, r, d, s) in self.variables
             ]
             if load_vars:
                 self.model.Add(sum(load_vars) <= f.max_load_hrs)
 
-        # HC-4: Room no-double-booking (using pre-built index)
-        self._log("  [HC-4] Room double-booking prevention...")
-        for key, vars_list in room_slot_vars.items():
-            if len(vars_list) > 1:
-                self.model.Add(sum(vars_list) <= 1)
-
-        # HC-5: Faculty no-double-booking
-        self._log("  [HC-5] Faculty double-booking prevention...")
-        for key, vars_list in faculty_slot_vars.items():
-            if len(vars_list) > 1:
-                self.model.Add(sum(vars_list) <= 1)
-
-        # HC-6: Student group no-overlap
-        self._log("  [HC-6] Student group conflict prevention...")
-        for key, vars_list in group_slot_vars.items():
-            if len(vars_list) > 1:
-                self.model.Add(sum(vars_list) <= 1)
-
-        # HC-7: Parent-child subgroup guard (Theory parent vs Lab child can't overlap)
-        self._log("  [HC-7] Parent-child subgroup guard...")
-        all_targets = set(tg for f in self.data.faculty for w in f.workload for tg in w.target_groups)
-        for parent_t in all_targets:
-            children = [c for c in all_targets if parent_t in c and c != parent_t]
-            if not children:
-                continue
-            # Check parent has any Theory session
-            parent_has_theory = any(
-                parent_t in w.target_groups and w.type == "Theory"
-                for f in self.data.faculty for w in f.workload
-            )
-            if not parent_has_theory:
-                continue
-            for d in self.days:
-                for s in self.slots:
-                    parent_vars = group_slot_vars.get((parent_t, d, s), [])
-                    if not parent_vars:
-                        continue
-                    for child_t in children:
-                        child_vars = group_slot_vars.get((child_t, d, s), [])
-                        if child_vars:
-                            self.model.Add(sum(parent_vars) + sum(child_vars) <= 1)
-
-        # HC-8: Fatigue limit
-        self._log("  [HC-8] Faculty fatigue limit...")
-        for f in self.data.faculty:
-            fatigue_limit = getattr(f, "max_continuous_hrs", 3)
-            window_size = int(fatigue_limit) + 1
-            for d in self.days:
-                active_at = {s: faculty_slot_vars.get((f.id, d, s), []) for s in self.slots}
-                for i in range(len(self.slots) - window_size + 1):
-                    window = self.slots[i: i + window_size]
-                    wvars = [v for s in window for v in active_at.get(s, [])]
-                    if wvars:
-                        self.model.Add(sum(wvars) <= fatigue_limit)
-
         # HC-9: Custom rules (FORCE_PIN, RESTRICT_TIME, FORCE_ROOM)
-        for rule in getattr(self.data.college_settings, "custom_rules", []):
-            action_type = str(getattr(rule, "action_type", "")).upper()
-            action_val = getattr(rule, "action_value", None)
-            if action_type == "FORCE_PIN":
-                w_id_target = getattr(rule, "condition_value", "")
-                try:
-                    r_t, d_t, s_t = str(action_val or "||").split("|")
-                    s_int = int(s_t)
-                    pin_vars = [v for (fi, wi, r, d, s), v in self.variables.items()
-                                if w_id_target in wi and r == r_t and d == d_t and s == s_int]
-                    if pin_vars:
-                        self.model.Add(sum(pin_vars) == 1)
-                except ValueError:
-                    self._log(f"  [WARN] Ignoring malformed FORCE_PIN rule: {getattr(rule, 'id', '?')}")
-            elif action_type == "RESTRICT_TIME":
-                restricted = self._parse_restricted_slots(action_val)
-                if not restricted:
-                    self._log(f"  [WARN] Ignoring malformed RESTRICT_TIME rule: {getattr(rule, 'id', '?')}")
-                    continue
-                for (fi, wi, r, d, s), v in self.variables.items():
-                    f = self.faculty_map[fi]
-                    w = next((item for item in f.workload if item.id == wi), None)
-                    if not w or not self._rule_matches_workload(rule, fi, w):
-                        continue
-                    for offset in range(w.consecutive_hours):
-                        t = s + offset
-                        if (None, t) in restricted or (d.lower(), t) in restricted:
-                            self.model.Add(v == 0)
-                            break
-            elif action_type == "FORCE_ROOM":
-                target_room = str(action_val or "").strip()
-                if not target_room:
-                    self._log(f"  [WARN] Ignoring malformed FORCE_ROOM rule: {getattr(rule, 'id', '?')}")
-                    continue
-                for (fi, wi, r, d, s), v in self.variables.items():
-                    f = self.faculty_map[fi]
-                    w = next((item for item in f.workload if item.id == wi), None)
-                    if not w or not self._rule_matches_workload(rule, fi, w):
-                        continue
-                    if r != target_room:
-                        self.model.Add(v == 0)
-
+        self._apply_custom_rules_on(self.model, self.variables, assume_fn=None)
         self._faculty_slot_vars = faculty_slot_vars
         self._log("  All hard constraints applied.")
 
+    def _apply_custom_rules_on(
+        self,
+        target_model: cp_model.CpModel,
+        vars_map: Dict[tuple, Any],
+        assume_fn=None,
+    ) -> None:
+        for rule in getattr(self.data.college_settings, "custom_rules", []):
+            rule_id = str(getattr(rule, "id", "?"))
+            action_type = str(getattr(rule, "action_type", "")).upper()
+            action_val = getattr(rule, "action_value", None)
+
+            if action_type == "FORCE_PIN":
+                cond_val = str(getattr(rule, "condition_value", "")).strip()
+                if not cond_val:
+                    self._log(f"  [WARN] Ignoring FORCE_PIN rule '{rule_id}' with empty condition_value.")
+                    continue
+                try:
+                    r_t, d_t, s_t = str(action_val or "||").split("|")
+                    r_target = r_t.strip()
+                    d_norm_target = normalize_day(d_t)
+                    s_int = int(s_t.strip())
+                except ValueError:
+                    self._log(f"  [WARN] Ignoring malformed FORCE_PIN rule: {rule_id}")
+                    continue
+
+                pin_vars = [
+                    v
+                    for (fi, wi, r, d, s), v in vars_map.items()
+                    if self._rule_matches_workload(rule, fi, self.workload_map[(fi, wi)])
+                    and r == r_target
+                    and normalize_day(d) == d_norm_target
+                    and s == s_int
+                ]
+                if not pin_vars:
+                    msg = f"FORCE_PIN rule '{rule_id}' matches no valid slots ({r_target}|{d_t}|{s_int})."
+                    if assume_fn is None:
+                        self.unschedulable_workloads.append({
+                            "type": "RULE",
+                            "ref": rule_id,
+                            "message": msg,
+                        })
+                        self._log(f"  [INFEASIBLE] {msg}")
+                    continue
+                if assume_fn is not None:
+                    lit = assume_fn({
+                        "type": "RULE",
+                        "ref": rule_id,
+                        "message": f"FORCE_PIN rule '{rule_id}' conflicts with other constraints.",
+                    })
+                    target_model.Add(sum(pin_vars) == 1).OnlyEnforceIf(lit)
+                else:
+                    target_model.Add(sum(pin_vars) == 1)
+
+            elif action_type == "RESTRICT_TIME":
+                restricted = self._parse_restricted_slots(action_val)
+                if not restricted:
+                    self._log(f"  [WARN] Ignoring malformed RESTRICT_TIME rule: {rule_id}")
+                    continue
+                blocked_vars = []
+                for (fi, wi, r, d, s), v in vars_map.items():
+                    spec = self.workload_map[(fi, wi)]
+                    if not self._rule_matches_workload(rule, fi, spec):
+                        continue
+                    d_norm = normalize_day(d)
+                    d_pref = d_norm[:3] if len(d_norm) >= 3 else d_norm
+                    for offset in range(spec.consecutive_hours):
+                        t = s + offset
+                        if (None, t) in restricted or (d_norm, t) in restricted or (d_pref, t) in restricted:
+                            blocked_vars.append(v)
+                            break
+                if blocked_vars:
+                    if assume_fn is not None:
+                        lit = assume_fn({
+                            "type": "RULE",
+                            "ref": rule_id,
+                            "message": f"RESTRICT_TIME rule '{rule_id}' blocks required slots.",
+                        })
+                        for bv in blocked_vars:
+                            target_model.Add(bv == 0).OnlyEnforceIf(lit)
+                    else:
+                        for bv in blocked_vars:
+                            target_model.Add(bv == 0)
+
+            elif action_type == "FORCE_ROOM":
+                target_room = str(action_val or "").strip()
+                if not target_room:
+                    self._log(f"  [WARN] Ignoring malformed FORCE_ROOM rule: {rule_id}")
+                    continue
+                matched_any = False
+                disallowed_vars = []
+                allowed_exists = False
+                for (fi, wi, r, d, s), v in vars_map.items():
+                    spec = self.workload_map[(fi, wi)]
+                    if not self._rule_matches_workload(rule, fi, spec):
+                        continue
+                    matched_any = True
+                    if r == target_room:
+                        allowed_exists = True
+                    else:
+                        disallowed_vars.append(v)
+                if matched_any and not allowed_exists and assume_fn is None:
+                    msg = f"FORCE_ROOM rule '{rule_id}' targets ineligible or missing room '{target_room}'."
+                    self.unschedulable_workloads.append({
+                        "type": "RULE",
+                        "ref": rule_id,
+                        "message": msg,
+                    })
+                    self._log(f"  [INFEASIBLE] {msg}")
+                    continue
+                if disallowed_vars:
+                    if assume_fn is not None:
+                        lit = assume_fn({
+                            "type": "RULE",
+                            "ref": rule_id,
+                            "message": f"FORCE_ROOM rule '{rule_id}' conflicts with room/time availability.",
+                        })
+                        for dv in disallowed_vars:
+                            target_model.Add(dv == 0).OnlyEnforceIf(lit)
+                    else:
+                        for dv in disallowed_vars:
+                            target_model.Add(dv == 0)
+
     @staticmethod
-    def _rule_matches_workload(rule, faculty_id: str, workload) -> bool:
+    def _rule_matches_workload(rule: Any, faculty_id: str, workload: _WorkloadSpec) -> bool:
         field = str(getattr(rule, "condition_field", "")).strip().lower()
         op = str(getattr(rule, "condition_operator", "EQUALS")).strip().upper()
         needle = str(getattr(rule, "condition_value", "")).strip().lower()
@@ -288,35 +486,40 @@ class TimetableEngine:
             return False
 
         if field == "subject":
-            values = [str(workload.subject).lower()]
+            values = [workload.subject.lower()]
         elif field == "faculty_id":
             values = [str(faculty_id).lower()]
         elif field in ("target_group", "target_groups"):
-            values = [str(tg).lower() for tg in workload.target_groups]
+            values = [tg.lower() for tg in workload.target_groups]
         elif field == "workload_id":
-            values = [str(workload.id).lower()]
+            values = [workload.id.lower()]
         elif field == "type":
-            values = [str(workload.type).lower()]
+            values = [workload.type.lower()]
         else:
             return False
 
         if op == "CONTAINS":
             return any(needle in val for val in values)
-        return any(val == needle for val in values)
+        if op == "EQUALS":
+            return any(val == needle for val in values)
+        return False
 
     @staticmethod
     def _parse_restricted_slots(action_value: Any) -> set:
         restricted = set()
         items = action_value if isinstance(action_value, list) else [action_value]
         for item in items:
-            if item is None:
+            if item is None or isinstance(item, bool):
                 continue
             if isinstance(item, int):
                 restricted.add((None, item))
             elif isinstance(item, dict):
                 try:
-                    t = int(str(item["time"]).split(":")[0])
-                    day = str(item["day"]).strip().lower() if item.get("day") else None
+                    raw_time = item["time"]
+                    if isinstance(raw_time, bool):
+                        continue
+                    t = int(str(raw_time).split(":")[0])
+                    day = normalize_day(item["day"]) if item.get("day") else None
                     restricted.add((day, t))
                 except (KeyError, ValueError):
                     continue
@@ -325,7 +528,7 @@ class TimetableEngine:
                 if "|" in raw:
                     parts = raw.split("|", 1)
                     try:
-                        restricted.add((parts[0].strip().lower(), int(parts[1].split(":")[0])))
+                        restricted.add((normalize_day(parts[0]), int(parts[1].split(":")[0])))
                     except ValueError:
                         continue
                 else:
@@ -335,34 +538,45 @@ class TimetableEngine:
                         continue
         return restricted
 
-    def _apply_objective(self):
+    def _apply_objective(self) -> None:
         self._log("\n[STEP 3/4] Building soft objective...")
         prefs = self.data.college_settings.solver_preferences
-        lunch_map = self.data.college_settings.lunch_slot
         late_slots = set(self.slots[len(self.slots) * 3 // 4:])
         mid_slot = self.slots[len(self.slots) // 2] if self.slots else 12
         penalties = []
 
         for (f_id, w_id, r, d, s), var in self.variables.items():
+            spec = self.workload_map[(f_id, w_id)]
+            hrs = spec.consecutive_hours
             if r == GHOST_ROOM_ID:
                 if prefs.ghost_room_penalty > 0:
-                    penalties.append(var * prefs.ghost_room_penalty)
+                    penalties.append(var * (prefs.ghost_room_penalty * hrs))
                 continue
             if prefs.late_slot_penalty > 0 and s in late_slots:
-                penalties.append(var * prefs.late_slot_penalty)
+                penalties.append(var * (prefs.late_slot_penalty * hrs))
             if prefs.prefer_period and prefs.period_penalty > 0:
-                cutoff = lunch_map.get(d, mid_slot)
+                cutoff = get_lunch_for_day(self.lunch_map, d)
+                if cutoff is None:
+                    cutoff = mid_slot
                 if prefs.prefer_period == "morning" and s >= cutoff:
-                    penalties.append(var * prefs.period_penalty)
+                    penalties.append(var * (prefs.period_penalty * hrs))
                 elif prefs.prefer_period == "afternoon" and s < cutoff:
-                    penalties.append(var * prefs.period_penalty)
+                    penalties.append(var * (prefs.period_penalty * hrs))
 
-        # Optional linear idle-gap compactness penalty per faculty per day
+        # Idle-gap compactness penalty (skip faculty with < 2 total hours)
         if prefs.idle_gap_penalty > 0:
             for f in self.data.faculty:
+                total_hrs = sum(spec.hours for spec in self.faculty_workloads[f.id])
+                if total_hrs < 2:
+                    continue
                 for d in self.days:
-                    daily_lunch = lunch_map.get(d)
+                    daily_lunch = get_lunch_for_day(self.lunch_map, d)
                     active_slots = [s for s in self.slots if s != daily_lunch]
+                    active_indices = [
+                        s for s in active_slots if self._faculty_slot_vars.get((f.id, d, s))
+                    ]
+                    if len(active_indices) < 2:
+                        continue
                     n = len(active_slots)
                     if n < 3:
                         continue
@@ -375,12 +589,10 @@ class TimetableEngine:
                         else:
                             self.model.Add(b == 0)
                         busy.append(b)
-                    # prefix_any[i]: any class at or before index i
                     prefix_any = [self.model.NewBoolVar(f"pre_{f.id}_{d}_{i}") for i in range(n)]
                     self.model.Add(prefix_any[0] == busy[0])
                     for i in range(1, n):
                         self.model.AddMaxEquality(prefix_any[i], [prefix_any[i - 1], busy[i]])
-                    # suffix_any[i]: any class at or after index i
                     suffix_any = [self.model.NewBoolVar(f"suf_{f.id}_{d}_{i}") for i in range(n)]
                     self.model.Add(suffix_any[n - 1] == busy[n - 1])
                     for i in range(n - 2, -1, -1):
@@ -390,11 +602,11 @@ class TimetableEngine:
                         self.model.Add(gap >= prefix_any[i - 1] + suffix_any[i + 1] - busy[i] - 1)
                         penalties.append(gap * prefs.idle_gap_penalty)
 
-        # Optional daily load-balance penalty (minimize peak teaching hours/day per faculty)
+        # Daily load-balance penalty (minimize peak teaching hours/day per faculty)
         if prefs.balance_daily_load_penalty > 0 and self.days:
-            max_possible_day = len(self.slots)
+            max_possible_day = max(1, len(self.slots))
             for f in self.data.faculty:
-                if not f.workload:
+                if not self.faculty_workloads[f.id]:
                     continue
                 peak = self.model.NewIntVar(0, max_possible_day, f"peak_{f.id}")
                 for d in self.days:
@@ -410,16 +622,73 @@ class TimetableEngine:
             self.model.Minimize(sum(penalties))
         self._log(f"  {len(penalties)} soft penalty terms.")
 
-    def _compute_score(self, solver) -> int:
+    def _compute_score(self, solver: cp_model.CpSolver) -> int:
         late_slots = set(self.slots[len(self.slots) * 3 // 4:])
-        ghost = sum(1 for (_, _, r, _, _), v in self.variables.items() if r == GHOST_ROOM_ID and solver.Value(v) == 1)
-        late = sum(1 for (_, _, r, _, s), v in self.variables.items() if r != GHOST_ROOM_ID and s in late_slots and solver.Value(v) == 1)
-        return max(0, min(100, 100 - ghost * 5 - late * 1 - self.overflow_count * 3))
+        late_hours = sum(
+            self.workload_map[(fi, wi)].consecutive_hours
+            for (fi, wi, r, _, s), v in self.variables.items()
+            if r != GHOST_ROOM_ID and s in late_slots and solver.Value(v) == 1
+        )
+        # Single ghost penalty per overflow hour (no double-counting blocks + hours)
+        return max(0, min(100, 100 - self.overflow_count * 5 - late_hours * 1))
+
+    def _build_diagnosis(self, include_core: bool = True) -> Dict[str, Any]:
+        report = analyze_payload(self.data)
+        issues = [
+            {
+                "type": item["constraint"].upper().replace(" ", "_"),
+                "message": item["message"],
+                "fix": item["fix_hint"],
+            }
+            for item in (report["critical"] + report["warnings"])
+        ]
+        if not issues:
+            issues.append({
+                "type": "CONSTRAINT_CONFLICT",
+                "message": "Constraints are too tight - no valid schedule exists.",
+                "fix": "Reduce consecutive_hours, add rooms/slots, or split groups.",
+            })
+
+        diagnosis: Dict[str, Any] = {
+            **report,
+            "issues": issues,
+            "total_issues": len(issues),
+        }
+
+        if include_core:
+            if self.unschedulable_workloads:
+                diagnosis["conflict_core"] = list(self.unschedulable_workloads)
+                diagnosis["conflict_core_status"] = "PROVEN"
+            else:
+                core, core_status = self._extract_infeasible_core()
+                diagnosis["conflict_core"] = core
+                diagnosis["conflict_core_status"] = core_status
+
+        return diagnosis
 
     def generate(self) -> Dict[str, Any]:
         t0 = time.time()
+        self._reset_run_state()
         self._create_variables()
         self._apply_hard_constraints()
+
+        if self.unschedulable_workloads:
+            elapsed = round(time.time() - t0, 2)
+            diagnosis = self._build_diagnosis(include_core=True)
+            self._log(f"  Early infeasibility detected in {elapsed}s.")
+            self._log("=" * 55)
+            return {
+                "status": "infeasible",
+                "message": "No valid slots exist for one or more required workloads or rules.",
+                "solver_status": "INFEASIBLE",
+                "solve_time_seconds": elapsed,
+                "overflow_count": 0,
+                "optimality_score": 0,
+                "progress_log": self.progress_log,
+                "diagnosis": diagnosis,
+                "schedule": [],
+            }
+
         self._apply_objective()
 
         prefs = self.data.college_settings.solver_preferences
@@ -450,20 +719,18 @@ class TimetableEngine:
             for (f_id, w_id, r, d, s), var in self.variables.items():
                 if solver.Value(var) == 1:
                     faculty = self.faculty_map[f_id]
-                    workload = next((w for w in faculty.workload if w.id == w_id), None)
-                    if not workload:
-                        continue
-                    is_overflow = (r == GHOST_ROOM_ID)
+                    spec = self.workload_map[(f_id, w_id)]
+                    is_overflow = r == GHOST_ROOM_ID
                     if is_overflow:
-                        self.overflow_count += workload.consecutive_hours
-                    for offset in range(workload.consecutive_hours):
+                        self.overflow_count += spec.consecutive_hours
+                    for offset in range(spec.consecutive_hours):
                         self.schedule.append({
                             "workload_id": w_id,
                             "faculty_id": f_id,
                             "faculty_name": faculty.name,
-                            "subject": workload.subject,
-                            "targets": workload.target_groups,
-                            "type": workload.type,
+                            "subject": spec.subject,
+                            "targets": list(spec.target_groups),
+                            "type": spec.type,
                             "room": GHOST_ROOM_DISPLAY if is_overflow else r,
                             "day": d,
                             "time_slot": s + offset,
@@ -490,7 +757,8 @@ class TimetableEngine:
                 "progress_log": self.progress_log,
                 "schedule": self.schedule,
             }
-        elif status == cp_model.MODEL_INVALID:
+
+        if status == cp_model.MODEL_INVALID:
             self._log("  ERROR: CP-SAT model is invalid.")
             self._log("=" * 55)
             return {
@@ -503,15 +771,14 @@ class TimetableEngine:
                 "progress_log": self.progress_log,
                 "schedule": [],
             }
-        else:
-            diagnosis = self._diagnose()
-            if status == cp_model.INFEASIBLE:
-                conflict_core = self._extract_infeasible_core()
-                diagnosis["conflict_core"] = conflict_core
+
+        if status == cp_model.UNKNOWN:
+            diagnosis = self._build_diagnosis(include_core=False)
+            self._log(f"  TIMEOUT after {elapsed}s.")
             self._log("=" * 55)
             return {
-                "status": "infeasible",
-                "message": f"No solution found after {elapsed}s. See diagnosis.",
+                "status": "timeout",
+                "message": f"Solver timed out after {elapsed}s before finding a feasible schedule.",
                 "solver_status": status_name,
                 "solve_time_seconds": elapsed,
                 "overflow_count": 0,
@@ -521,104 +788,27 @@ class TimetableEngine:
                 "schedule": [],
             }
 
-    def _diagnose(self) -> Dict[str, Any]:
-        issues = []
-        lunch_map = self.data.college_settings.lunch_slot
-        lunch_deductions = sum(1 for d in self.days if lunch_map.get(d) in self.slot_set)
-        usable = len(self.days) * len(self.slots) - lunch_deductions
-        group_demand: Dict[str, int] = defaultdict(int)
+        diagnosis = self._build_diagnosis(include_core=True)
+        self._log("=" * 55)
+        return {
+            "status": "infeasible",
+            "message": f"No solution found after {elapsed}s. See diagnosis.",
+            "solver_status": status_name,
+            "solve_time_seconds": elapsed,
+            "overflow_count": 0,
+            "optimality_score": 0,
+            "progress_log": self.progress_log,
+            "diagnosis": diagnosis,
+            "schedule": [],
+        }
 
-        for f in self.data.faculty:
-            demand = sum(w.hours for w in f.workload)
-            avail = len(f.shift) * len(self.days) - len(f.blocked_slots) - lunch_deductions
-            if demand > f.max_load_hrs:
-                issues.append({"type": "FACULTY_OVERLOADED",
-                    "message": f"{f.name}: {demand}h demand > {f.max_load_hrs}h max_load",
-                    "fix": f"Increase max_load_hrs to {demand} or reduce workloads."})
-            if demand > avail:
-                issues.append({"type": "FACULTY_NO_TIME",
-                    "message": f"{f.name}: {demand}h demand > {avail}h available shift slots",
-                    "fix": "Extend shift hours or remove blocked slots."})
-            for w in f.workload:
-                for tg in w.target_groups:
-                    group_demand[tg] += w.hours
-
-        for tg, hrs in group_demand.items():
-            if hrs > usable:
-                issues.append({"type": "GROUP_OVERLOADED",
-                    "message": f"Group '{tg}': {hrs}h assigned, only {usable} usable slots/week",
-                    "fix": "Split group or reduce classes."})
-
-        phys_rooms = [r for r in self.data.rooms_config.rooms if r.id.upper() not in ("ONLINE", GHOST_ROOM_ID)]
-        total_cap = len(phys_rooms) * usable
-        total_demand = sum(w.hours for f in self.data.faculty for w in f.workload if not w.is_online)
-        if total_demand > total_cap:
-            issues.append({"type": "ROOM_CAPACITY",
-                "message": f"Demand {total_demand}h > room capacity {total_cap}h ({len(phys_rooms)} rooms)",
-                "fix": "Add rooms, extend hours, or move classes online."})
-
-        if not issues:
-            issues.append({"type": "CONSTRAINT_CONFLICT",
-                "message": "Constraints are too tight — no valid schedule exists.",
-                "fix": "Reduce consecutive_hours, add rooms/slots, or split groups."})
-
-        self._log(f"  Diagnosis: {len(issues)} issue(s) found")
-        for issue in issues:
-            self._log(f"    [{issue['type']}] {issue['message']}")
-
-        return {"issues": issues, "total_issues": len(issues)}
-
-    def _extract_infeasible_core(self) -> List[Dict[str, str]]:
-        """Extract a sufficient assumption core when the model is INFEASIBLE."""
+    def _extract_infeasible_core(self) -> Tuple[List[Dict[str, str]], str]:
+        """Extract a sufficient assumption core using the same hard constraint builders."""
         try:
             core_model = cp_model.CpModel()
-            vars_map: Dict[tuple, Any] = {}
-            count = 0
-            for f in self.data.faculty:
-                for w in f.workload:
-                    for r in self._get_rooms_for_workload(w):
-                        for d in self.days:
-                            for s in self.slots:
-                                if all((s + offset) in self.slot_set for offset in range(w.consecutive_hours)):
-                                    vars_map[(f.id, w.id, r, d, s)] = core_model.NewBoolVar(f"CV_{count}")
-                                    count += 1
-
-            lunch_map = self.data.college_settings.lunch_slot
-            room_slot_vars: Dict[tuple, List] = defaultdict(list)
-            faculty_slot_vars: Dict[tuple, List] = defaultdict(list)
-            group_slot_vars: Dict[tuple, List] = defaultdict(list)
-
-            for (f_id, w_id, r, d, s), var in vars_map.items():
-                f = self.faculty_map[f_id]
-                w = next(item for item in f.workload if item.id == w_id)
-                blocked_set = {(b.day, b.time) for b in f.blocked_slots}
-                daily_lunch = lunch_map.get(d)
-                valid = all(
-                    (s + off) != daily_lunch
-                    and (s + off) in f.shift
-                    and (d, s + off) not in blocked_set
-                    for off in range(w.consecutive_hours)
-                )
-                if not valid:
-                    core_model.Add(var == 0)
-                    continue
-                for off in range(w.consecutive_hours):
-                    t = s + off
-                    if r not in ("ONLINE", GHOST_ROOM_ID):
-                        room_slot_vars[(r, d, t)].append(var)
-                    faculty_slot_vars[(f_id, d, t)].append(var)
-                    for tg in w.target_groups:
-                        group_slot_vars[(tg, d, t)].append(var)
-
-            for vlist in room_slot_vars.values():
-                if len(vlist) > 1:
-                    core_model.Add(sum(vlist) <= 1)
-            for vlist in faculty_slot_vars.values():
-                if len(vlist) > 1:
-                    core_model.Add(sum(vlist) <= 1)
-            for vlist in group_slot_vars.values():
-                if len(vlist) > 1:
-                    core_model.Add(sum(vlist) <= 1)
+            vars_map = self._create_variables_on(core_model, prefix="CV")
+            room_slot_vars, faculty_slot_vars, group_slot_vars = self._build_overlap_indexes(vars_map)
+            self._apply_structural_constraints(core_model, room_slot_vars, faculty_slot_vars, group_slot_vars)
 
             assumptions: List[Any] = []
             labels: Dict[int, Dict[str, str]] = {}
@@ -632,32 +822,32 @@ class TimetableEngine:
 
             # Tagged HC-2 workload fulfillment
             for f in self.data.faculty:
-                for w in f.workload:
+                for spec in self.faculty_workloads[f.id]:
                     wvars = [
-                        vars_map[(f.id, w.id, r, d, s)]
-                        for r in self._get_rooms_for_workload(w)
+                        vars_map[(f.id, spec.id, r, d, s)]
+                        for r in self._get_rooms_for_workload(spec, f.id)
                         for d in self.days
                         for s in self.slots
-                        if (f.id, w.id, r, d, s) in vars_map
+                        if (f.id, spec.id, r, d, s) in vars_map
                     ]
                     if wvars:
-                        events_needed = w.hours // max(w.consecutive_hours, 1)
+                        events_needed = spec.hours // spec.consecutive_hours
                         lit = add_assumption({
                             "type": "WORKLOAD",
-                            "ref": f"{f.id}:{w.id}",
-                            "message": f"{f.name} workload '{w.subject}' requires {events_needed} block(s).",
+                            "ref": f"{f.id}:{spec.id}",
+                            "message": f"{f.name} workload '{spec.subject}' requires {events_needed} block(s).",
                         })
                         core_model.Add(sum(wvars) == events_needed).OnlyEnforceIf(lit)
 
             # Tagged HC-3 faculty load cap
             for f in self.data.faculty:
                 lvars = [
-                    vars_map[(f.id, w.id, r, d, s)] * w.consecutive_hours
-                    for w in f.workload
-                    for r in self._get_rooms_for_workload(w)
+                    vars_map[(f.id, spec.id, r, d, s)] * spec.consecutive_hours
+                    for spec in self.faculty_workloads[f.id]
+                    for r in self._get_rooms_for_workload(spec, f.id)
                     for d in self.days
                     for s in self.slots
-                    if (f.id, w.id, r, d, s) in vars_map
+                    if (f.id, spec.id, r, d, s) in vars_map
                 ]
                 if lvars:
                     lit = add_assumption({
@@ -667,38 +857,23 @@ class TimetableEngine:
                     })
                     core_model.Add(sum(lvars) <= f.max_load_hrs).OnlyEnforceIf(lit)
 
-            # Tagged HC-9 FORCE_PIN rules
-            for rule in getattr(self.data.college_settings, "custom_rules", []):
-                if str(getattr(rule, "action_type", "")).upper() != "FORCE_PIN":
-                    continue
-                w_id_target = getattr(rule, "condition_value", "")
-                try:
-                    r_t, d_t, s_t = str(getattr(rule, "action_value", "||")).split("|")
-                    s_int = int(s_t)
-                    pin_vars = [
-                        v for (fi, wi, r, d, s), v in vars_map.items()
-                        if w_id_target in wi and r == r_t and d == d_t and s == s_int
-                    ]
-                    if pin_vars:
-                        lit = add_assumption({
-                            "type": "RULE",
-                            "ref": str(getattr(rule, "id", "")),
-                            "message": f"FORCE_PIN rule '{getattr(rule, 'id', '')}' conflicts with other constraints.",
-                        })
-                        core_model.Add(sum(pin_vars) == 1).OnlyEnforceIf(lit)
-                except ValueError:
-                    continue
+            # Tagged HC-9 custom rules (FORCE_PIN, RESTRICT_TIME, FORCE_ROOM)
+            self._apply_custom_rules_on(core_model, vars_map, assume_fn=add_assumption)
 
             core_solver = cp_model.CpSolver()
             core_solver.parameters.max_time_in_seconds = 5.0
             core_solver.parameters.num_search_workers = 1
-            if core_solver.Solve(core_model) == cp_model.INFEASIBLE:
+            core_status = core_solver.Solve(core_model)
+            if core_status == cp_model.INFEASIBLE:
                 indices = list(core_solver.SufficientAssumptionsForInfeasibility())
                 core = [labels[idx] for idx in indices if idx in labels]
                 if core:
                     self._log(f"  Conflict core extracted: {len(core)} constraint(s)")
-                return core
-            return []
+                return core, "PROVEN"
+            if core_status == cp_model.UNKNOWN:
+                self._log("  [WARN] Conflict core solver timed out after 5s.")
+                return [], "TIMEOUT"
+            return [], "NONE"
         except Exception as exc:
             self._log(f"  [WARN] Conflict core extraction skipped: {exc}")
-            return []
+            return [], "ERROR"
