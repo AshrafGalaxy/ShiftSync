@@ -1,7 +1,11 @@
 const { Client } = require('pg');
+if (!process.env.DATABASE_URL) {
+  console.error('DATABASE_URL environment variable is required.');
+  process.exit(1);
+}
 const client = new Client({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
+  ssl: process.env.DATABASE_SSL === 'disable' ? false : { rejectUnauthorized: true }
 });
 async function run(label, sql) {
   try { await client.query(sql); console.log(`✅ ${label}`); }
