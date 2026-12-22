@@ -30,6 +30,7 @@ const ADMIN_LINKS = [
     { label: "GENERATE", section: true },
     { name: "Overview",           href: "/dashboard",           icon: LayoutDashboard, roles: ["admin"],             kbd: "⌘1" },
     { name: "Master Timetable",   href: "/dashboard/timetable", icon: CalendarDays,    roles: ["admin", "faculty"], kbd: "⌘2" },
+    { name: "My Schedule",        href: "/dashboard/student",   icon: GraduationCap,   roles: ["student"] },
     { label: "ANALYZE", section: true, roles: ["admin"] },
     { name: "Resource Heatmap",   href: "/dashboard/resources", icon: Map,             roles: ["admin"],             kbd: "⌘3" },
     { name: "Generation History", href: "/dashboard/history",   icon: History,         roles: ["admin"],             kbd: "⌘4" },
@@ -37,8 +38,8 @@ const ADMIN_LINKS = [
     { name: "Data Manager",       href: "/dashboard/manage",    icon: Database,        roles: ["admin"],             kbd: "⌘5" },
     { name: "Faculty",            href: "/dashboard/faculty",   icon: Users,           roles: ["admin", "faculty"], kbd: "⌘6" },
     { label: "SYSTEM", section: true },
-    { name: "Documentation",      href: "/dashboard/guide",     icon: BookOpen,        roles: ["admin", "faculty"] },
-    { name: "Settings",           href: "/dashboard/settings",  icon: Settings,        roles: ["admin", "faculty"] },
+    { name: "Documentation",      href: "/dashboard/guide",     icon: BookOpen,        roles: ["admin", "faculty", "student"] },
+    { name: "Settings",           href: "/dashboard/settings",  icon: Settings,        roles: ["admin", "faculty", "student"] },
 ];
 
 interface SidebarProps {
