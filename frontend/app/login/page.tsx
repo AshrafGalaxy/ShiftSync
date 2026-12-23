@@ -112,9 +112,9 @@ export default function LoginPage() {
       highlights={LOGIN_HIGHLIGHTS}
     >
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Sign in to your account</h1>
         <p className="text-muted-foreground text-sm">
-          You&apos;ll be routed automatically to your Admin, Faculty, or Student portal.
+          Enter your institute email to open your workspace.
         </p>
       </div>
 
@@ -180,7 +180,7 @@ export default function LoginPage() {
           {isLoading ? (
             <>
               <Loader2 className="mr-2 size-4 animate-spin" />
-              Authenticating...
+              Signing in...
             </>
           ) : (
             <>
@@ -192,9 +192,9 @@ export default function LoginPage() {
       </form>
 
       <p className="text-muted-foreground text-center text-sm">
-        Don&apos;t have an account?{" "}
+        New to ShiftSync?{" "}
         <Link href="/register" className="text-foreground font-medium underline-offset-4 hover:underline">
-          Register here
+          Create an account
         </Link>
       </p>
     </AuthShell>

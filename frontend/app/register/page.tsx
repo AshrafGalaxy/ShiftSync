@@ -135,8 +135,10 @@ export default function RegisterPage() {
       highlights={REGISTER_HIGHLIGHTS}
     >
       <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
-        <p className="text-muted-foreground text-sm">Register your institution to get started.</p>
+        <h1 className="text-2xl font-semibold tracking-tight">Set up your workspace</h1>
+        <p className="text-muted-foreground text-sm">
+          Create an administrator account for your institution.
+        </p>
       </div>
 
       <form onSubmit={handleRegister} className="space-y-4">
@@ -234,7 +236,7 @@ export default function RegisterPage() {
             </>
           ) : (
             <>
-              Register Institution
+              Create account
               <ArrowRight className="ml-2 size-4" />
             </>
           )}
