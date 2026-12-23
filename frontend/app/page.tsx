@@ -563,7 +563,7 @@ export default function LandingPage() {
                   { value: "0%", label: "Optimality gap" },
                 ].map((kpi) => (
                   <div key={kpi.label} className="text-center lg:text-left">
-                    <p className="font-mono text-xl sm:text-2xl font-bold text-foreground tabular-nums">
+                    <p className="font-sans text-xl sm:text-2xl font-bold text-foreground tracking-tight tabular-nums">
                       {kpi.value}
                     </p>
                     <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">

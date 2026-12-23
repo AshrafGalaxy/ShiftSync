@@ -49,9 +49,9 @@ export function PremiumLiveStats() {
             <div className="w-1.5 h-1.5 rounded-full bg-foreground/40 group-hover:bg-foreground transition-colors" />
             <p className="text-muted-foreground text-xs font-medium uppercase tracking-wider">{stat.label}</p>
           </div>
-          <div className="text-4xl font-bold text-foreground font-mono tracking-tight flex items-baseline gap-1">
+          <div className="text-4xl font-bold text-foreground font-sans tracking-tight tabular-nums flex items-baseline gap-1">
             <TickerNumber value={stat.value} />
-            <span className="text-xl text-muted-foreground font-sans">{stat.suffix}</span>
+            <span className="text-xl font-medium text-muted-foreground font-sans">{stat.suffix}</span>
           </div>
         </div>
       ))}

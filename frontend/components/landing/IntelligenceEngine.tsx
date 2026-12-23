@@ -161,7 +161,7 @@ export function IntelligenceEngine() {
                 </div>
 
                 <div className="flex flex-col items-center">
-                  <span className="text-xs uppercase font-mono tracking-widest text-muted-foreground mb-3">
+                  <span className="text-xs uppercase font-sans font-semibold tracking-widest text-muted-foreground tabular-nums mb-3">
                     Step {step.number}
                   </span>
                   <h3 className="text-lg font-semibold text-foreground mb-2">{step.title}</h3>

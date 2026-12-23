@@ -105,7 +105,7 @@ export function MorphingTimetable() {
           </span>
         </div>
         {phase === "generating" && (
-          <span className="text-xs text-amber-700 dark:text-amber-400 font-mono tabular-nums">
+          <span className="text-xs text-amber-700 dark:text-amber-400 font-sans font-medium tabular-nums">
             {visibleCells} / {FINAL_GRID.length} slots
           </span>
         )}
