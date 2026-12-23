@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { CookieNotice } from "@/components/legal/CookieNotice";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -37,6 +38,7 @@ export default function RootLayout({
           <TooltipProvider>
             {children}
             <Toaster position="bottom-right" closeButton />
+            <CookieNotice />
           </TooltipProvider>
         </ThemeProvider>
       </body>
