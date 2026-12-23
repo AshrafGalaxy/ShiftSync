@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="ShiftSync">
+  <rect x="0" y="0" width="64" height="64" rx="14" fill="#0B0F19" />
+  <g>
+    <polygon points="15.92,14.15 18.18,12.85 37.28,12.85 35.02,14.15" fill="#FFFFFF" />
+    <polygon points="35.02,14.15 37.28,12.85 37.28,18.25 35.02,19.55" fill="#FFFFFF" fill-opacity="0.45" />
+    <polygon points="24.22,19.55 26.48,19.55 26.48,26.15 24.22,27.45" fill="#FFFFFF" fill-opacity="0.45" />
+    <polygon points="15.92,14.15 35.02,14.15 35.02,19.55 24.22,19.55 24.22,27.45 15.92,27.45" fill="#FFFFFF" fill-opacity="0.82" />
+  </g>
+  <g>
+    <polygon points="37.52,14.15 39.78,12.85 48.08,12.85 45.82,14.15" fill="#FFFFFF" />
+    <polygon points="45.82,14.15 48.08,12.85 48.08,18.25 45.82,19.55" fill="#FFFFFF" fill-opacity="0.45" />
+    <polygon points="37.52,14.15 45.82,14.15 45.82,19.55 37.52,19.55" fill="#FFFFFF" fill-opacity="0.82" />
+  </g>
+  <g>
+    <polygon points="15.92,29.95 18.18,28.65 26.48,28.65 24.22,29.95" fill="#FFFFFF" />
+    <polygon points="24.22,29.95 26.48,28.65 26.48,34.05 24.22,35.35" fill="#FFFFFF" fill-opacity="0.45" />
+    <polygon points="15.92,29.95 24.22,29.95 24.22,35.35 15.92,35.35" fill="#FFFFFF" fill-opacity="0.82" />
+  </g>
+  <g>
+    <polygon points="26.72,29.95 28.98,28.65 48.08,28.65 45.82,29.95" fill="#FFFFFF" />
+    <polygon points="45.82,29.95 48.08,28.65 48.08,34.05 45.82,35.35" fill="#FFFFFF" fill-opacity="0.45" />
+    <polygon points="26.72,29.95 45.82,29.95 45.82,35.35 26.72,35.35" fill="#FFFFFF" fill-opacity="0.82" />
+  </g>
+  <g>
+    <polygon points="15.92,45.75 18.18,44.45 26.48,44.45 24.22,45.75" fill="#FFFFFF" />
+    <polygon points="24.22,45.75 26.48,44.45 26.48,49.85 24.22,51.15" fill="#FFFFFF" fill-opacity="0.45" />
+    <polygon points="15.92,45.75 24.22,45.75 24.22,51.15 15.92,51.15" fill="#FFFFFF" fill-opacity="0.82" />
+  </g>
+  <g>
+    <polygon points="37.52,37.85 39.78,36.55 48.08,36.55 45.82,37.85" fill="#FFFFFF" />
+    <polygon points="26.72,45.75 28.98,44.45 37.52,44.45 37.52,45.75" fill="#FFFFFF" />
+    <polygon points="45.82,37.85 48.08,36.55 48.08,49.85 45.82,51.15" fill="#FFFFFF" fill-opacity="0.45" />
+    <polygon points="37.52,37.85 45.82,37.85 45.82,51.15 26.72,51.15 26.72,45.75 37.52,45.75" fill="#FFFFFF" fill-opacity="0.82" />
+  </g>
+</svg>
