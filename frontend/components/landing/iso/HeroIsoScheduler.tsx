@@ -674,7 +674,7 @@ export function HeroIsoScheduler() {
               HC-6 · 0 Clashes
             </text>
             <text x="26" y="27" fill="var(--iso-muted)" fontSize="7.1" fontWeight="500">
-              9 hard rules · 12s solve
+              9 hard rules · live solver
             </text>
           </g>
         </motion.g>

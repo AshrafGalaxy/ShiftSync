@@ -171,7 +171,7 @@ function GenerateVisual({ active }: { active: boolean }) {
       >
         <span className="inline-flex items-center gap-2 text-xs text-muted-foreground font-medium">
           <span className="w-1.5 h-1.5 rounded-full bg-foreground animate-pulse" />
-          Benchmarked 40-faculty solve — 12s, 0 conflicts
+          Zero hard-constraint conflicts when feasible
         </span>
       </motion.div>
     </div>
