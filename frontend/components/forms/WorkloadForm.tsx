@@ -141,21 +141,21 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
     const facultyNameMap = new Map(existingFaculty.map(f => [f.id, f.name]));
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-4 max-w-xl mx-auto border border-slate-200 dark:border-slate-800 p-6 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-            <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-lg flex gap-3 text-sm text-blue-800 dark:text-blue-200 mb-4">
-                <Info className="w-5 h-5 shrink-0 mt-0.5" />
+        <form onSubmit={handleSubmit} className="space-y-4 max-w-xl mx-auto border border-border p-6 rounded-xl bg-card">
+            <div className="bg-accent/60 border border-primary/20 p-4 rounded-lg flex gap-3 text-sm text-accent-foreground mb-4">
+                <Info className="w-5 h-5 shrink-0 mt-0.5 text-primary" />
                 <div>
                     <strong>Workload Guide:</strong> Link subjects to faculty here. Use specific Target Groups (like `SY-CSDS-A` or batch `B1`) to prevent division overlaps. Lab sessions typically require 2 consecutive hours.
                 </div>
             </div>
 
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-50 mb-4">Assign Class to Faculty</h3>
+            <h3 className="text-lg font-semibold text-foreground mb-4">Assign Class to Faculty</h3>
 
             <div className="space-y-2">
                 <Label htmlFor="wl-faculty">Assign to Faculty</Label>
                 <select
                     id="wl-faculty"
-                    className="flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white focus:outline-none focus:ring-2 focus:ring-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:focus:ring-slate-300"
+                    className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50"
                     value={facultyId} onChange={e => setFacultyId(e.target.value)} required
                 >
                     <option value="" disabled>Select a faculty member...</option>
@@ -176,7 +176,7 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
                     <Label htmlFor="wl-type">Event Type</Label>
                     <select
                         id="wl-type"
-                        className="flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white focus:outline-none focus:ring-2 focus:ring-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:focus:ring-slate-300"
+                        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50"
                         value={type} onChange={e => {
                             setType(e.target.value);
                             if (e.target.value === "Lab" || e.target.value === "Tutorial") setConsecutiveHours("2");
@@ -195,15 +195,15 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
                 <Input id="wl-targets" required placeholder="SY-CSDS-A, B1" value={targetGroups} onChange={e => setTargetGroups(e.target.value)} />
             </div>
 
-            <div className="flex items-center space-x-3 my-2 bg-white dark:bg-slate-950 p-4 rounded-lg border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center space-x-3 my-2 bg-background p-4 rounded-lg border border-border">
                 <input
                     type="checkbox"
                     id="isOnline"
-                    className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600 dark:border-slate-700 dark:bg-slate-900"
+                    className="h-4 w-4 rounded border-input accent-primary focus:ring-ring/50"
                     checked={isOnline}
                     onChange={e => setIsOnline(e.target.checked)}
                 />
-                <Label htmlFor="isOnline" className="text-sm font-medium cursor-pointer text-slate-800 dark:text-slate-200">
+                <Label htmlFor="isOnline" className="text-sm font-medium cursor-pointer text-foreground">
                     Virtual / Online Class Bypass (Skips physical room allocation constraints)
                 </Label>
             </div>
@@ -226,7 +226,7 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
             <div className="space-y-2">
                 <Label htmlFor="wl-tags">Required Room Tags (Optional)</Label>
                 <Input id="wl-tags" placeholder="Computer_Lab" value={requiredTags} onChange={e => setRequiredTags(e.target.value)} />
-                <p className="text-[10px] text-slate-500">Maps to tags created in the Physical Rooms tab.</p>
+                <p className="text-[10px] text-muted-foreground">Maps to tags created in the Physical Rooms tab.</p>
             </div>
 
             <Button disabled={isSubmitting || existingFaculty.length === 0} type="submit" className="w-full mt-2">
@@ -234,30 +234,30 @@ export default function WorkloadForm({ onSuccess }: { onSuccess: () => void }) {
                 Save Workload Assignment
             </Button>
             {existingFaculty.length === 0 && (
-                <p className="text-xs text-red-500 text-center mt-2">You must create at least one faculty member before assigning workloads.</p>
+                <p className="text-xs text-destructive text-center mt-2">You must create at least one faculty member before assigning workloads.</p>
             )}
 
             {existingWorkloads.length > 0 && (
-                <div className="pt-6 mt-4 border-t border-slate-200 dark:border-slate-800">
-                    <h4 className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-                        <Server className="w-4 h-4 text-emerald-500" />
+                <div className="pt-6 mt-4 border-t border-border">
+                    <h4 className="text-sm font-medium text-foreground mb-3 flex items-center gap-2">
+                        <Server className="w-4 h-4 text-primary" />
                         Live Workload Records ({existingWorkloads.length})
                     </h4>
                     <div className="space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
                         {existingWorkloads.map((w) => (
-                            <div key={w.id} className="flex justify-between items-center bg-white dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-sm">
+                            <div key={w.id} className="flex justify-between items-center bg-background p-3 rounded-lg border border-border text-sm">
                                 <div>
-                                    <span className="font-semibold text-slate-800 dark:text-slate-200 block">{w.subject_code}</span>
-                                    <span className="text-xs text-slate-500">
+                                    <span className="font-semibold text-foreground block">{w.subject_code}</span>
+                                    <span className="text-xs text-muted-foreground">
                                         {w.type} • Targets: {w.target_groups?.join(", ")}
                                         {w.min_room_capacity ? ` • >=${w.min_room_capacity} seats` : ""}
                                     </span>
                                 </div>
                                 <div className="text-right">
-                                    <span className="font-mono text-xs text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded">
+                                    <span className="font-mono text-xs text-primary bg-accent px-2 py-1 rounded">
                                         {facultyNameMap.get(w.faculty_id) ?? `Faculty ${w.faculty_id.slice(0, 4)}`}
                                     </span>
-                                    <span className="block text-xs text-slate-500 mt-1">{w.weekly_hours}h/wk</span>
+                                    <span className="block text-xs text-muted-foreground mt-1">{w.weekly_hours}h/wk</span>
                                 </div>
                             </div>
                         ))}

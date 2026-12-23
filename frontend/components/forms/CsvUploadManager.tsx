@@ -180,18 +180,18 @@ function LivePreviewTable({
   const errorCount  = rowErrors?.filter(e => Object.keys(e).length > 0).length ?? 0;
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+    <div className="rounded-xl border border-border overflow-hidden shadow-xs">
       {/* Table header bar */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800">
-        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+      <div className="flex items-center justify-between px-4 py-2.5 bg-muted/60 border-b border-border">
+        <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
           <Eye className="w-3.5 h-3.5" />
           {isMock ? "Format Preview — 3 Sample Rows" : `Parsed Data — ${rows.length} rows`}
         </span>
         {!isMock && rowErrors && (
           <span className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
             errorCount === 0
-              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
-              : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400"
+              ? "bg-primary/15 text-primary"
+              : "bg-destructive/15 text-destructive"
           }`}>
             {errorCount === 0 ? `✅ All ${validCount} rows valid` : `❌ ${errorCount} rows have errors`}
           </span>
@@ -200,10 +200,10 @@ function LivePreviewTable({
 
       {/* Hint row for mock */}
       {isMock && (
-        <div className="flex gap-0 border-b border-dashed border-blue-200 dark:border-blue-800/40 bg-blue-50/40 dark:bg-blue-900/10 overflow-x-auto">
-          <div className="px-3 py-1.5 text-[10px] text-blue-400 font-mono whitespace-nowrap w-8 shrink-0">—</div>
+        <div className="flex gap-0 border-b border-dashed border-primary/25 bg-accent/50 overflow-x-auto">
+          <div className="px-3 py-1.5 text-[10px] text-primary font-mono whitespace-nowrap w-8 shrink-0">—</div>
           {schema.map(col => (
-            <div key={col.key} className="px-3 py-1.5 text-[10px] text-blue-400 font-mono whitespace-nowrap min-w-[90px]">
+            <div key={col.key} className="px-3 py-1.5 text-[10px] text-primary font-mono whitespace-nowrap min-w-[90px]">
               {col.hint}
             </div>
           ))}
@@ -214,18 +214,18 @@ function LivePreviewTable({
       <div className="overflow-x-auto max-h-56">
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10">
-            <tr className="bg-slate-100/80 dark:bg-slate-900/80 backdrop-blur">
-              <th className="px-3 py-2 text-left text-slate-400 font-normal w-8">#</th>
+            <tr className="bg-muted backdrop-blur">
+              <th className="px-3 py-2 text-left text-muted-foreground font-normal w-8">#</th>
               {schema.map(col => (
-                <th key={col.key} className="px-3 py-2 text-left font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap min-w-[90px]">
+                <th key={col.key} className="px-3 py-2 text-left font-mono font-semibold text-foreground whitespace-nowrap min-w-[90px]">
                   {col.key}
-                  {col.required && <span className="text-red-500 ml-0.5">*</span>}
+                  {col.required && <span className="text-destructive ml-0.5">*</span>}
                 </th>
               ))}
               {!isMock && <th className="px-3 py-2 w-8" />}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+          <tbody className="divide-y divide-border">
             {rows.map((row, i) => {
               const errors = rowErrors?.[i] ?? {};
               const hasError = Object.keys(errors).length > 0;
@@ -234,13 +234,13 @@ function LivePreviewTable({
                   key={i}
                   className={`transition-colors ${
                     isMock
-                      ? "opacity-55 bg-slate-50/30 dark:bg-slate-900/20"
+                      ? "opacity-65 bg-muted/20"
                       : hasError
-                      ? "bg-red-50/50 dark:bg-red-900/10"
-                      : "hover:bg-slate-50/50 dark:hover:bg-slate-900/20"
+                      ? "bg-destructive/5"
+                      : "hover:bg-muted/30"
                   }`}
                 >
-                  <td className="px-3 py-2 text-slate-400 tabular-nums">{i + 1}</td>
+                  <td className="px-3 py-2 text-muted-foreground tabular-nums">{i + 1}</td>
                   {schema.map(col => {
                     const val = row[col.key] ?? "";
                     const err = errors[col.key];
@@ -248,20 +248,20 @@ function LivePreviewTable({
                       <td
                         key={col.key}
                         className={`px-3 py-2 font-mono whitespace-nowrap ${
-                          err ? "bg-red-50 dark:bg-red-900/20 border-l-2 border-red-400" : ""
+                          err ? "bg-destructive/10 border-l-2 border-destructive" : ""
                         }`}
                       >
                         {err ? (
                           <div className="flex items-center gap-1.5">
-                            <span className={`${val ? "line-through opacity-40 text-slate-500" : "italic text-slate-400"}`}>
+                            <span className={`${val ? "line-through opacity-50 text-muted-foreground" : "italic text-muted-foreground"}`}>
                               {val || "empty"}
                             </span>
-                            <span className="text-[10px] bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 px-1.5 py-0.5 rounded font-sans font-medium">
+                            <span className="text-[10px] bg-destructive/15 text-destructive px-1.5 py-0.5 rounded font-sans font-medium">
                               {err}
                             </span>
                           </div>
                         ) : (
-                          <span className={val ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-600 italic"}>
+                          <span className={val ? "text-foreground" : "text-muted-foreground/60 italic"}>
                             {val || "—"}
                           </span>
                         )}
@@ -271,8 +271,8 @@ function LivePreviewTable({
                   {!isMock && (
                     <td className="px-3 py-2">
                       {hasError
-                        ? <XCircle className="w-3.5 h-3.5 text-red-500" />
-                        : <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                        ? <XCircle className="w-3.5 h-3.5 text-destructive" />
+                        : <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
                       }
                     </td>
                   )}
@@ -521,17 +521,17 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
   const allValid = rowErrors.length > 0 && rowErrors.every(e => Object.keys(e).length === 0);
 
   return (
-    <div className="space-y-5 border border-slate-200 dark:border-slate-800 p-6 rounded-xl bg-white dark:bg-slate-950 shadow-sm">
+    <div className="space-y-5 border border-border p-6 rounded-xl bg-card shadow-xs">
 
       {/* Header */}
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center shrink-0">
-            <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+          <div className="w-10 h-10 rounded-lg bg-accent flex items-center justify-center shrink-0">
+            <FileText className="w-5 h-5 text-primary" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-50">Bulk CSV Upload</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Upload rooms, faculty, or workloads from a CSV file. Preview the format below before uploading.</p>
+            <h3 className="text-base font-bold text-foreground">Bulk CSV Upload</h3>
+            <p className="text-xs text-muted-foreground">Upload rooms, faculty, or workloads from a CSV file. Preview the format below before uploading.</p>
           </div>
         </div>
         <Button variant="outline" size="sm" className="shrink-0 flex items-center gap-1.5 text-xs h-8" onClick={handleDownloadTemplate}>
@@ -546,15 +546,15 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
       </div>
 
       {/* Type selector */}
-      <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-lg">
+      <div className="flex bg-muted p-1 rounded-lg">
         {(["rooms", "faculty", "workloads"] as const).map(type => (
           <button
             key={type}
             onClick={() => handleTypeChange(type)}
             className={`flex-1 py-1.5 text-sm font-medium rounded-md capitalize transition-all ${
               uploadType === type
-                ? "bg-white dark:bg-slate-800 shadow-sm text-slate-900 dark:text-white"
-                : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                ? "bg-card shadow-xs text-foreground"
+                : "text-muted-foreground hover:text-foreground"
             }`}
           >
             {type}
@@ -578,20 +578,20 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
           onDrop={handleDrop}
           className={`border-2 border-dashed rounded-xl p-6 text-center transition-colors ${
             isDragging
-              ? "border-blue-500 bg-blue-50/50 dark:bg-blue-900/20"
-              : "border-slate-300 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500"
+              ? "border-primary bg-accent/60"
+              : "border-border hover:border-primary/60"
           }`}
         >
           <input type="file" accept=".csv" className="hidden" id="csv-upload" onChange={handleFileSelect} />
           <label htmlFor="csv-upload" className="cursor-pointer flex flex-col items-center gap-2.5">
-            <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
-              <Upload className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+            <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center">
+              <Upload className="w-5 h-5 text-primary" />
             </div>
             <div className="text-sm">
-              <span className="font-semibold text-blue-600 dark:text-blue-400 hover:underline">Click to browse</span>
-              <span className="text-slate-500 dark:text-slate-400"> or drag a .csv file here</span>
+              <span className="font-semibold text-primary hover:underline">Click to browse</span>
+              <span className="text-muted-foreground"> or drag a .csv file here</span>
             </div>
-            <p className="text-xs text-slate-400">The format preview above shows exactly what columns are expected</p>
+            <p className="text-xs text-muted-foreground">The format preview above shows exactly what columns are expected</p>
           </label>
         </div>
       )}
@@ -612,8 +612,8 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
             onClick={handleConfirmUpload}
             className={`flex items-center gap-1.5 flex-1 ${
               allValid
-                ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shadow-emerald-500/20"
-                : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
+                ? "bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
+                : "bg-muted text-muted-foreground cursor-not-allowed"
             }`}
           >
             {allValid ? (
@@ -626,15 +626,15 @@ export default function CsvUploadManager({ onSuccess }: { onSuccess?: () => void
       )}
 
       {stage === "uploading" && (
-        <div className="flex items-center justify-center gap-2 py-3 text-sm text-blue-600 dark:text-blue-400">
+        <div className="flex items-center justify-center gap-2 py-3 text-sm text-primary">
           <Loader2 className="w-4 h-4 animate-spin" /> Uploading {parsedRows.length} rows to database...
         </div>
       )}
 
       {stage === "done" && (
-        <div className="flex items-center justify-between gap-3 p-3 bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800/40 rounded-lg">
-          <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-            <CheckCircle2 className="w-4 h-4" /> Upload complete — data is live in the database.
+        <div className="flex items-center justify-between gap-3 p-3 bg-accent border border-primary/25 rounded-lg">
+          <div className="flex items-center gap-2 text-sm font-medium text-accent-foreground">
+            <CheckCircle2 className="w-4 h-4 text-primary" /> Upload complete — data is live in the database.
           </div>
           <Button variant="outline" size="sm" className="text-xs h-7" onClick={reset}>
             Upload More

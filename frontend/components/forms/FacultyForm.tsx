@@ -194,16 +194,16 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-5 max-w-xl mx-auto border border-slate-200 dark:border-slate-800 p-6 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-            <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-lg flex gap-3 text-sm text-blue-800 dark:text-blue-200">
-                <Info className="w-5 h-5 shrink-0 mt-0.5" />
+        <form onSubmit={handleSubmit} className="space-y-5 max-w-xl mx-auto border border-border p-6 rounded-xl bg-card">
+            <div className="bg-accent/60 border border-primary/20 p-4 rounded-lg flex gap-3 text-sm text-accent-foreground">
+                <Info className="w-5 h-5 shrink-0 mt-0.5 text-primary" />
                 <div>
-                    <strong>Faculty Constraints Guide:</strong> Paint shift hours in <span className="text-blue-600 font-semibold">blue</span> below, then mark unavailable slots in <span className="text-red-500 font-semibold">red</span>. Blocked slots auto-save only when editing an existing faculty member.
+                    <strong>Faculty Constraints Guide:</strong> Paint shift hours in <span className="text-primary font-semibold">navy</span> below, then mark unavailable slots in <span className="text-destructive font-semibold">red</span>. Blocked slots auto-save only when editing an existing faculty member.
                 </div>
             </div>
 
             <div className="flex items-center justify-between">
-                <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-50">
+                <h3 className="text-lg font-semibold text-foreground">
                     {editingId ? "Edit Faculty Rules" : "Add Faculty Member"}
                 </h3>
                 {editingId && (
@@ -242,11 +242,11 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
 
             <div className="space-y-2">
                 <Label className="flex items-center gap-2">
-                    <Sun className="w-4 h-4 text-blue-500" />
+                    <Sun className="w-4 h-4 text-primary" />
                     <span>Shift Hours</span>
-                    <span className="text-xs text-slate-500 font-normal ml-auto">Click hours to mark as <span className="text-blue-600 font-semibold">On-Shift</span></span>
+                    <span className="text-xs text-muted-foreground font-normal ml-auto">Click hours to mark as <span className="text-primary font-semibold">On-Shift</span></span>
                 </Label>
-                <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 overflow-x-auto">
+                <div className="bg-background border border-border rounded-lg p-3 overflow-x-auto">
                     <div className="flex gap-1.5 min-w-max">
                         {HOURS.map(hour => {
                             const active = shiftHours.has(hour);
@@ -256,18 +256,18 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
                                     key={hour}
                                     aria-pressed={active}
                                     onClick={() => toggleShiftHour(hour)}
-                                    className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg border text-xs font-mono font-medium transition-all select-none ${active
-                                        ? "bg-blue-500 border-blue-600 text-white shadow-inner shadow-blue-600/30"
-                                        : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                    className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg border text-xs font-mono font-medium transition-colors select-none ${active
+                                        ? "bg-primary border-primary text-primary-foreground shadow-xs"
+                                        : "bg-muted/50 border-border text-muted-foreground hover:bg-accent hover:text-foreground"
                                         }`}
                                 >
                                     <span>{hour % 12 || 12}:00</span>
-                                    <span className="text-[9px] font-normal opacity-70">{hour < 12 ? "AM" : "PM"}</span>
+                                    <span className="text-[9px] font-normal opacity-75">{hour < 12 ? "AM" : "PM"}</span>
                                 </button>
                             );
                         })}
                     </div>
-                    <p className="text-[10px] text-slate-400 mt-2">
+                    <p className="text-[10px] text-muted-foreground mt-2">
                         {shiftHours.size === 0
                             ? "No shift hours selected — select at least one hour."
                             : `${shiftHours.size} hour${shiftHours.size !== 1 ? "s" : ""} selected (${Math.min(...shiftHours)}:00 - ${Math.max(...shiftHours) + 1}:00)`}
@@ -277,26 +277,26 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
 
             <div className="space-y-2 relative">
                 <Label className="flex items-center gap-2">
-                    <Ban className="w-4 h-4 text-red-500" />
+                    <Ban className="w-4 h-4 text-destructive" />
                     <span>Absence Map</span>
-                    <span className="text-xs text-slate-500 font-normal ml-auto">Click to mark <span className="text-red-500 font-semibold">Unavailable</span></span>
+                    <span className="text-xs text-muted-foreground font-normal ml-auto">Click to mark <span className="text-destructive font-semibold">Unavailable</span></span>
                 </Label>
                 {autoSaved && (
-                    <span className="absolute right-0 top-0 text-[10px] text-emerald-600 dark:text-emerald-400 font-medium bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 px-2 py-0.5 rounded animate-in fade-in duration-200">
+                    <span className="absolute right-0 top-0 text-[10px] text-primary font-medium bg-accent border border-primary/20 px-2 py-0.5 rounded animate-in fade-in duration-200">
                         Auto-saved
                     </span>
                 )}
-                <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-2 md:p-3 overflow-x-auto">
+                <div className="bg-background border border-border rounded-lg p-2 md:p-3 overflow-x-auto">
                     <div className="flex gap-1.5 w-[520px] md:w-full">
                         <div className="flex flex-col gap-1 w-10 shrink-0 pt-6">
                             {DAYS.map(d => (
-                                <div key={d} className="h-8 flex items-center justify-center text-[10px] font-medium text-slate-500">{d}</div>
+                                <div key={d} className="h-8 flex items-center justify-center text-[10px] font-medium text-muted-foreground">{d}</div>
                             ))}
                         </div>
                         <div className="flex-1 flex gap-1">
                             {HOURS.map(hour => (
                                 <div key={hour} className="flex-1 flex flex-col gap-1 min-w-[30px]">
-                                    <div className="h-5 flex items-center justify-center text-[10px] text-slate-400 font-mono mb-1">{hour}</div>
+                                    <div className="h-5 flex items-center justify-center text-[10px] text-muted-foreground font-mono mb-1">{hour}</div>
                                     {DAYS.map(day => {
                                         const isBlocked = blockedSlots.some(s => s.day === day && s.time === hour);
                                         const inShift = shiftHours.has(hour);
@@ -308,12 +308,12 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
                                                 aria-label={`${day} ${hour}:00 ${isBlocked ? "blocked" : inShift ? "on shift" : "off shift"}`}
                                                 onClick={() => toggleBlocked(day, hour)}
                                                 title={isBlocked ? `${day} ${hour}:00 - Blocked` : inShift ? `${day} ${hour}:00 - On Shift` : `${day} ${hour}:00 - Off Shift`}
-                                                className={`h-8 rounded cursor-pointer transition-all border select-none ${
+                                                className={`h-8 rounded cursor-pointer transition-colors border select-none ${
                                                     isBlocked
-                                                        ? "bg-red-500 border-red-600 shadow-inner"
+                                                        ? "bg-destructive border-destructive shadow-inner"
                                                         : inShift
-                                                            ? "bg-blue-100 dark:bg-blue-500/20 border-blue-200 dark:border-blue-500/30 hover:bg-red-100 dark:hover:bg-red-500/20"
-                                                            : "bg-slate-100 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 hover:bg-red-50 dark:hover:bg-red-500/10 opacity-40"
+                                                            ? "bg-primary/15 border-primary/30 hover:bg-destructive/20"
+                                                            : "bg-muted/60 border-border hover:bg-destructive/15 opacity-55"
                                                 }`}
                                             />
                                         );
@@ -325,15 +325,15 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
                 </div>
             </div>
 
-            <Button disabled={isSubmitting} type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white">
+            <Button disabled={isSubmitting} type="submit" className="w-full">
                 {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
                 {editingId ? "Update Faculty Constraints" : "Save Faculty Constraints"}
             </Button>
 
             {existingFaculty.length > 0 && (
-                <div className="pt-4 mt-2 border-t border-slate-200 dark:border-slate-800">
-                    <h4 className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-                        <Server className="w-4 h-4 text-emerald-500" />
+                <div className="pt-4 mt-2 border-t border-border">
+                    <h4 className="text-sm font-medium text-foreground mb-3 flex items-center gap-2">
+                        <Server className="w-4 h-4 text-primary" />
                         Saved Faculty ({existingFaculty.length})
                     </h4>
                     <div className="space-y-2 max-h-48 overflow-y-auto pr-2">
@@ -342,12 +342,12 @@ export default function FacultyForm({ onSuccess }: { onSuccess: () => void }) {
                                 type="button"
                                 key={f.id}
                                 onClick={() => startEditing(f)}
-                                className={`w-full text-left flex flex-col bg-white dark:bg-slate-950 p-3 rounded-lg border text-sm transition-colors ${editingId === f.id ? "border-blue-500 ring-1 ring-blue-500" : "border-slate-200 dark:border-slate-800 hover:border-blue-300"}`}
+                                className={`w-full text-left flex flex-col bg-background p-3 rounded-lg border text-sm transition-colors ${editingId === f.id ? "border-primary ring-1 ring-primary" : "border-border hover:border-primary/40"}`}
                             >
-                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                <span className="font-semibold text-foreground">
                                     {f.name}{f.faculty_csv_id ? ` (${f.faculty_csv_id})` : ""}
                                 </span>
-                                <div className="flex gap-3 text-slate-500 text-xs mt-1">
+                                <div className="flex gap-3 text-muted-foreground text-xs mt-1">
                                     <span>Max: {f.max_load_hrs} hrs/wk</span>
                                     <span>Shift: {!f.shift_hours || f.shift_hours.length === 0 ? "Unset" : `${f.shift_hours[0]}:00-${f.shift_hours[f.shift_hours.length - 1] + 1}:00`}</span>
                                     <span>Blocked: {(f.blocked_slots || []).length} slots</span>

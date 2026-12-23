@@ -132,15 +132,15 @@ export default function InstitutionForm({ onSuccess }: { onSuccess: () => void }
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl mx-auto border border-slate-200 dark:border-slate-800 p-6 rounded-xl bg-slate-50 dark:bg-slate-900/50">
-            <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-lg flex gap-3 text-sm text-blue-800 dark:text-blue-200">
-                <Info className="w-5 h-5 shrink-0 mt-0.5" />
+        <form onSubmit={handleSubmit} className="space-y-6 max-w-2xl mx-auto border border-border p-6 rounded-xl bg-card">
+            <div className="bg-accent/60 border border-primary/20 p-4 rounded-lg flex gap-3 text-sm text-accent-foreground">
+                <Info className="w-5 h-5 shrink-0 mt-0.5 text-primary" />
                 <div>
                     <strong>Global Settings Guide:</strong> Define the foundational rules of your college here. These settings dictate the bounds of the generated timetable.
                 </div>
             </div>
 
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-50 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <h3 className="text-lg font-semibold text-foreground pt-2 border-t border-border">
                 Foundational Constraints
             </h3>
 
@@ -159,8 +159,8 @@ export default function InstitutionForm({ onSuccess }: { onSuccess: () => void }
                             aria-pressed={activeDays.includes(day)}
                             onClick={() => toggleDay(day)}
                             className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors border ${activeDays.includes(day)
-                                ? "bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900 dark:border-slate-100"
-                                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 dark:bg-slate-950 dark:text-slate-400 dark:border-slate-800 dark:hover:bg-slate-900"
+                                ? "bg-primary text-primary-foreground border-primary"
+                                : "bg-background text-muted-foreground border-border hover:bg-accent hover:text-foreground"
                                 }`}
                         >
                             {day}
@@ -174,7 +174,7 @@ export default function InstitutionForm({ onSuccess }: { onSuccess: () => void }
                     <Label htmlFor="inst-start">Shift Start Hour (24h)</Label>
                     <select
                         id="inst-start"
-                        className="flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white focus:outline-none focus:ring-2 focus:ring-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:focus:ring-slate-300"
+                        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50"
                         value={startHour} onChange={e => setStartHour(parseInt(e.target.value, 10))}
                     >
                         {[6, 7, 8, 9, 10, 11].map(h => <option key={h} value={h}>{h}:00</option>)}
@@ -184,7 +184,7 @@ export default function InstitutionForm({ onSuccess }: { onSuccess: () => void }
                     <Label htmlFor="inst-end">Shift End Hour (24h)</Label>
                     <select
                         id="inst-end"
-                        className="flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white focus:outline-none focus:ring-2 focus:ring-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:focus:ring-slate-300"
+                        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring/50"
                         value={endHour} onChange={e => setEndHour(parseInt(e.target.value, 10))}
                     >
                         {[13, 14, 15, 16, 17, 18, 19, 20].map(h => <option key={h} value={h}>{h}:00</option>)}
@@ -192,18 +192,18 @@ export default function InstitutionForm({ onSuccess }: { onSuccess: () => void }
                 </div>
             </div>
 
-            <div className="space-y-4 border border-slate-200 dark:border-slate-800 p-4 rounded-lg bg-white dark:bg-slate-950">
+            <div className="space-y-4 border border-border p-4 rounded-lg bg-background">
                 <div>
                     <Label className="text-base font-semibold">Dynamic Daily Lunch Blocks</Label>
-                    <p className="text-xs text-slate-500 mt-1">Assign a different lunch hour for each active day.</p>
+                    <p className="text-xs text-muted-foreground mt-1">Assign a different lunch hour for each active day.</p>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                     {activeDays.map(day => (
-                        <div key={day} className="space-y-1.5 p-2.5 bg-slate-50 dark:bg-slate-900 rounded-md border border-slate-100 dark:border-slate-800">
-                            <Label htmlFor={`inst-lunch-${day}`} className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">{day}</Label>
+                        <div key={day} className="space-y-1.5 p-2.5 bg-muted/50 rounded-md border border-border">
+                            <Label htmlFor={`inst-lunch-${day}`} className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{day}</Label>
                             <select
                                 id={`inst-lunch-${day}`}
-                                className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs ring-offset-white focus:outline-none focus:ring-2 focus:ring-slate-950 dark:border-slate-800 dark:bg-slate-950"
+                                className="flex h-9 w-full rounded-md border border-input bg-background px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-ring/50"
                                 value={lunchMap[day] ?? 13}
                                 onChange={e => updateLunchForDay(day, parseInt(e.target.value, 10))}
                             >

@@ -80,16 +80,16 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-4 max-w-xl mx-auto border border-slate-200 dark:border-slate-800 p-6 rounded-xl bg-slate-50 dark:bg-slate-900/50">
+        <form onSubmit={handleSubmit} className="space-y-4 max-w-xl mx-auto border border-border p-6 rounded-xl bg-card">
             {/* IN-APP USER GUIDE */}
-            <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/20 p-4 rounded-lg flex gap-3 text-sm text-blue-800 dark:text-blue-200 mb-4">
-                <Info className="w-5 h-5 shrink-0 mt-0.5" />
+            <div className="bg-accent/60 border border-primary/20 p-4 rounded-lg flex gap-3 text-sm text-accent-foreground mb-4">
+                <Info className="w-5 h-5 shrink-0 mt-0.5 text-primary" />
                 <div>
                     <strong>Rooms Guide:</strong> Add physical spaces available. Set accurate capacities so classes with a minimum room capacity (or configured batch sizes) are placed in suitable rooms. Use hardware tags like <code>Computer_Lab</code> or <code>Linux_Lab</code> to map workloads to matching rooms.
                 </div>
             </div>
 
-            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-50 mb-4">Add New Physical Room</h3>
+            <h3 className="text-lg font-semibold text-foreground mb-4">Add New Physical Room</h3>
 
             <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
@@ -99,7 +99,7 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
                 <div className="space-y-2">
                     <Label>Room Type</Label>
                     <select
-                        className="flex h-10 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 py-2 text-sm ring-offset-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-800 dark:bg-slate-950 dark:ring-offset-slate-950 dark:placeholder:text-slate-400 dark:focus:ring-slate-300"
+                        className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                         value={type} onChange={e => setType(e.target.value)}
                     >
                         <option value="theory">Theory (Classroom)</option>
@@ -126,16 +126,16 @@ export default function RoomForm({ onSuccess }: { onSuccess: () => void }) {
             </Button>
 
             {existingRooms.length > 0 && (
-                <div className="pt-6 mt-4 border-t border-slate-200 dark:border-slate-800">
-                    <h4 className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-                        <Server className="w-4 h-4 text-emerald-500" />
+                <div className="pt-6 mt-4 border-t border-border">
+                    <h4 className="text-sm font-medium text-foreground mb-3 flex items-center gap-2">
+                        <Server className="w-4 h-4 text-primary" />
                         Live Database Records ({existingRooms.length})
                     </h4>
                     <div className="space-y-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
                         {existingRooms.map((r, i) => (
-                            <div key={i} className="flex justify-between items-center bg-white dark:bg-slate-950 p-3 rounded-lg border border-slate-200 dark:border-slate-800 text-sm">
-                                <span className="font-semibold text-slate-800 dark:text-slate-200">{r.name}</span>
-                                <div className="flex gap-3 text-slate-500 text-xs">
+                            <div key={i} className="flex justify-between items-center bg-background p-3 rounded-lg border border-border text-sm">
+                                <span className="font-semibold text-foreground">{r.name}</span>
+                                <div className="flex gap-3 text-muted-foreground text-xs">
                                     <span>{r.type}</span>
                                     <span>Cap: {r.capacity}</span>
                                 </div>
