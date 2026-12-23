@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { ShiftSyncWordmark } from "@/components/brand/ShiftSyncIcon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ParticleText } from "./ParticleText";
 import { PremiumButton } from "./PremiumButton";
 import { PremiumLink } from "./PremiumLink";
@@ -154,7 +155,31 @@ export function GrainFooter() {
                 Privacy Policy
               </Link>
             </div>
-            <p>Powered by Google OR-Tools CP-SAT.</p>
+            <p>
+              Powered by{" "}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="font-medium text-foreground/85 underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-primary/60 cursor-help rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  >
+                    Google OR-Tools CP-SAT
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  sideOffset={8}
+                  className="max-w-xs flex-col items-start gap-1 px-3 py-2 text-left leading-relaxed text-wrap"
+                >
+                  <span className="font-semibold">Google OR-Tools</span>
+                  <span className="opacity-85">
+                    An open-source optimization suite by Google. ShiftSync uses its
+                    CP-SAT solver to compute conflict-free timetables.
+                  </span>
+                </TooltipContent>
+              </Tooltip>
+              .
+            </p>
           </div>
         </div>
       </div>
