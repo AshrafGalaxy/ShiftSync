@@ -156,11 +156,12 @@ Interactive OpenAPI docs are available locally at `http://127.0.0.1:8000/docs`.
 | `/dashboard/resources` | Admin | Room utilization heatmap and faculty workload sidebar |
 | `/dashboard/manage` | Admin | CRUD grids for faculty, rooms, workloads, and soft-delete archive |
 | `/dashboard/faculty` | Admin, Faculty | Personal schedule view and substitute request workflow |
+| `/dashboard/student` | Admin, Student | Read-only batch schedule view |
 | `/dashboard/history` | Admin | Saved generation archive, version activation, solver logs |
 | `/dashboard/guide` | Admin, Faculty | Setup checklist and constraint documentation |
 | `/dashboard/settings` | Admin, Faculty | Profile, institution hours, Google Calendar OAuth, account deletion |
 
-Next.js server route handlers live under `frontend/app/api/`: `/api/generate`, `/api/readiness`, `/api/email`, `/api/calendar/push`, and `/api/account`.
+Next.js server route handlers live under `frontend/app/api/` (`/api/auth/register`, `/api/generate`, `/api/readiness`, `/api/email`, `/api/calendar/status`, `/api/calendar/push`, `/api/calendar/disconnect`, `/api/account`) plus `/auth/callback` for PKCE OAuth.
 
 ---
 
@@ -170,9 +171,9 @@ Next.js server route handlers live under `frontend/app/api/`: `/api/generate`, `
 ShiftSync standardizes on three class types across schemas, UI, and solver models: `Theory`, `Lab`, and `Tutorial`. Legacy `Practical` inputs are normalized to `Lab`.
 
 ### Constraints Implemented in `backend/solver/engine.py`
-- **Hard constraints (HC-1 to HC-9):** Shift window compliance, dynamic lunch exclusion, blocked slots, exact weekly hours, faculty load caps, room/faculty/student-group non-overlap, parent-child subgroup exclusion, sliding fatigue limit, and `FORCE_PIN` locks.
-- **Domain pruning:** Required room tags filter feasible room variables before solving; online workloads bypass physical rooms.
-- **Soft objective:** Two linear penalty terms only: ghost room assignment (weight `100`) and late-start slot (weight `2`).
+- **Hard constraints (HC-1 to HC-9):** Shift window compliance, dynamic lunch exclusion, blocked slots, exact weekly hours, faculty load caps, room/faculty/student-group non-overlap, parent-child subgroup exclusion, sliding fatigue limit, and custom rules (`FORCE_PIN`, `RESTRICT_TIME`, `FORCE_ROOM`).
+- **Domain pruning:** Required room tags and minimum/group room capacity filter feasible room variables before solving; online workloads bypass physical rooms, and unmet room constraints degrade to ghost-room overflow slots.
+- **Soft objectives:** Linear penalties for ghost room assignment, late-start slots, idle gaps, and daily load balance.
 
 ### Empirical Benchmarks (Python 3.11.9, 4 CP-SAT workers, 30s limit)
 Measured directly against the production `TimetableEngine` in [docs/architecture_audit.md](docs/architecture_audit.md):
@@ -284,17 +285,18 @@ pytest tests/ -v --tb=short
 python smoke_test.py
 python test_dataset.py
 
-# Frontend typecheck, logic tests, and production build
+# Frontend typecheck, lint, logic/security tests, and production build
 cd ../frontend
 npx tsc --noEmit
-node --test tests/logic.test.mjs
+npx eslint . --max-warnings=0
+node --test tests/*.test.mjs
 npm run build
 ```
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on pushes and pull requests to `main`:
 - **Commit Message Policy:** Enforces Conventional Commits format, 50-character max subject length, and repository rules.
-- **Backend Tests:** Runs `pytest` on Python 3.11.
-- **Frontend Checks:** Runs `tsc --noEmit`, `tests/logic.test.mjs`, and `npm run build` on Node 20.
+- **Backend Tests:** Runs `pytest` and `pyrefly` checks on Python 3.11.
+- **Frontend Checks:** Runs `tsc --noEmit`, `eslint --max-warnings=0`, `tests/*.test.mjs`, and `npm run build` on Node 20.
 
 ---
 
@@ -308,15 +310,13 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on pushes and pull requests to 
 
 ---
 
-## <img src="docs/icons/list-checks.svg" width="22" height="22" style="vertical-align: middle;" /> Known Limitations and Roadmap
+## <img src="docs/icons/list-checks.svg" width="22" height="22" style="vertical-align: middle;" /> Known Notes and Open Follow-Ups
 
-Key verified gaps documented in [docs/architecture_audit.md](docs/architecture_audit.md):
-- API validator currently rejects missing room tags with HTTP `400` before ghost-room overflow can run via HTTP.
-- Room `capacity` is stored and validated but not yet enforced inside the CP-SAT model.
-- Soft objectives cover ghost rooms and late starts only (no idle-gap compactness or load-fairness terms yet).
-- `custom_rules` implements `FORCE_PIN` only (`RESTRICT_TIME` and `FORCE_ROOM` are not yet implemented).
-- `/api/v1/substitute-search` filters by shift window only and does not yet cross-check the active timetable.
-- `student` role exists in SQL enums only and is not yet implemented in UI or RLS.
+Current maintenance and UX items tracked outside the closed audit phases:
+- Historical benchmark details live in [docs/architecture_audit.md](docs/architecture_audit.md) (baseline captured prior to later solver capacity, custom-rule, and role updates).
+- Authenticated dashboard pages (`/dashboard`, `/dashboard/timetable`, `/dashboard/manage`, `/dashboard/faculty`, `/dashboard/student`) still merit a live logged-in visual/theme-switch polish pass alongside ongoing landing page refinements.
+- Frontend dependency `xlsx` remains unpatched on npm; evaluating a replacement such as `exceljs` is tracked as future maintenance.
+- `frontend/components/ConflictRefinerModal.tsx` is currently unused and can be wired in or removed.
 
 ---
 
@@ -331,7 +331,7 @@ Contributions are welcome, especially around solver constraints, API fixes, test
 5. Allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
 6. Allowed scopes (optional; omit when redundant like `docs:` or `ci:`): `web`, `api`, `solver`, `db`, `deps`, `repo`.
 7. Use canonical class types (`Theory`, `Lab`, `Tutorial`) consistently across code, schemas, and tests.
-8. Run backend `pytest`, frontend `tsc --noEmit`, `tests/logic.test.mjs`, and `npm run build` before opening a pull request.
+8. Run backend `pytest`, `pyrefly`, frontend `tsc --noEmit`, `eslint --max-warnings=0`, `node --test tests/*.test.mjs`, and `npm run build` before opening a pull request.
 
 ---
 
