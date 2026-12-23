@@ -2,8 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
-import { motion } from "framer-motion";
 import { Database, Building, Users, BookOpen, Loader2, Archive, RotateCcw, AlertTriangle, CheckCircle2, AlertCircle } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createClient } from "@/utils/supabase/client";
 import RoomGrid from "./_components/RoomGrid";
@@ -149,9 +151,9 @@ export default function ManagePage() {
 
     if (isLoading) {
         return (
-            <div className="h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-500">
-                <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
-                <p className="text-sm font-medium">Loading data registry...</p>
+            <div className="text-muted-foreground flex h-[60vh] flex-col items-center justify-center gap-3 text-sm">
+                <Loader2 className="size-6 animate-spin opacity-60" />
+                <p>Loading data registry...</p>
             </div>
         );
     }
@@ -160,46 +162,47 @@ export default function ManagePage() {
     const activeFaculty = faculty.filter(f => !f.is_archived);
 
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="space-y-6">
             <div className="flex flex-col gap-1">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 flex items-center gap-2">
-                    <Database className="w-6 h-6 text-blue-600" />
+                <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2">
+                    <Database className="text-muted-foreground size-5" />
                     Data Manager
                 </h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
+                <p className="text-muted-foreground text-sm">
                     View, edit, and delete individual records across all entity types.
                 </p>
             </div>
 
             {/* Summary Stats */}
-            <div className="grid grid-cols-3 gap-4">
+            <div className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:shadow-xs sm:grid-cols-3">
                 {[
-                    { label: "Active Rooms", count: activeRooms.length, icon: Building, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-500/10" },
-                    { label: "Active Faculty", count: activeFaculty.length, icon: Users, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-500/10" },
-                    { label: "Workloads", count: workloads.length, icon: BookOpen, color: "text-teal-500", bg: "bg-teal-50 dark:bg-teal-500/10" },
-                ].map((stat) => (
-                    <motion.div
-                        key={stat.label}
-                        initial={{ opacity: 0, y: 10 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="flex items-center gap-4 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm"
-                    >
-                        <div className={`w-10 h-10 rounded-lg ${stat.bg} flex items-center justify-center shrink-0`}>
-                            <stat.icon className={`w-5 h-5 ${stat.color}`} />
-                        </div>
-                        <div>
-                            <p className="text-2xl font-bold text-slate-900 dark:text-slate-50">{stat.count}</p>
-                            <p className="text-xs text-slate-500">{stat.label}</p>
-                        </div>
-                    </motion.div>
-                ))}
+                    { label: "Active Rooms", count: activeRooms.length, icon: Building },
+                    { label: "Active Faculty", count: activeFaculty.length, icon: Users },
+                    { label: "Workloads", count: workloads.length, icon: BookOpen },
+                ].map((stat) => {
+                    const Icon = stat.icon;
+                    return (
+                        <Card key={stat.label} className="gap-2 py-5">
+                            <CardHeader className="gap-2 pb-0">
+                                <div className="bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-lg border">
+                                    <Icon className="size-4" />
+                                </div>
+                                <CardDescription>{stat.label}</CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-3xl leading-none font-medium tracking-tight tabular-nums">
+                                    {stat.count}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    );
+                })}
             </div>
 
-            {/* ── Data Health Panel ─────────────────────────────────────────── */}
+            {/* Data Health Panel */}
             {(() => {
                 const issues: { type: "error" | "warning"; msg: string; tab?: string }[] = [];
 
-                // 1. Empty entities
                 if (activeRooms.length === 0)
                     issues.push({ type: "error", msg: "No active rooms configured. The solver needs at least one physical room.", tab: "rooms" });
                 if (activeFaculty.length === 0)
@@ -207,13 +210,11 @@ export default function ManagePage() {
                 if (workloads.length === 0)
                     issues.push({ type: "error", msg: "No workloads configured. Nothing to schedule.", tab: "workloads" });
 
-                // 2. Orphan workloads (faculty deleted/archived)
                 const facIds = new Set(activeFaculty.map(f => f.id));
                 const orphans = workloads.filter(w => !facIds.has(w.faculty_id));
                 if (orphans.length > 0)
                     issues.push({ type: "error", msg: `${orphans.length} workload(s) have no active assigned faculty. Re-assign or delete them.`, tab: "workloads" });
 
-                // 3. Overloaded active faculty
                 const loadMap: Record<string, number> = {};
                 workloads.forEach(w => { loadMap[w.faculty_id] = (loadMap[w.faculty_id] || 0) + w.weekly_hours; });
                 activeFaculty.forEach(f => {
@@ -222,7 +223,6 @@ export default function ManagePage() {
                         issues.push({ type: "warning", msg: `${f.full_name ?? "Faculty"} is overloaded: ${load} hrs assigned vs ${f.max_load_hrs} hrs max.`, tab: "faculty" });
                 });
 
-                // 4. Unresolvable room tags (active rooms only)
                 const allTags = new Set(activeRooms.flatMap(r => r.tags || []));
                 workloads.filter(w => !w.is_online).forEach(w => {
                     (w.required_tags || []).forEach(tag => {
@@ -231,7 +231,6 @@ export default function ManagePage() {
                     });
                 });
 
-                // 5. Consecutive > weekly hours
                 workloads.forEach(w => {
                     if (w.consecutive_hours > w.weekly_hours)
                         issues.push({ type: "error", msg: `Workload "${w.subject_code}": consecutive hours (${w.consecutive_hours}) > weekly hours (${w.weekly_hours}).`, tab: "workloads" });
@@ -241,10 +240,10 @@ export default function ManagePage() {
 
                 if (issues.length === 0) {
                     return (
-                        <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-sm text-emerald-700 dark:text-emerald-300">
-                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <div className="bg-muted/30 flex items-center gap-3 rounded-xl border px-4 py-3 text-sm">
+                            <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                             <span className="font-medium">Data looks healthy</span>
-                            <span className="text-emerald-600/70 dark:text-emerald-400/70">— No validation issues found across rooms, faculty, and workloads.</span>
+                            <span className="text-muted-foreground">— No validation issues found across rooms, faculty, and workloads.</span>
                         </div>
                     );
                 }
@@ -253,35 +252,48 @@ export default function ManagePage() {
                 const warnings = issues.filter(i => i.type === "warning");
 
                 return (
-                    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm overflow-hidden">
-                        <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
-                            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                                <AlertTriangle className="w-4 h-4 text-amber-500" />
+                    <div className="bg-card overflow-hidden rounded-xl border shadow-xs">
+                        <div className="bg-muted/40 flex items-center justify-between border-b px-4 py-2.5">
+                            <div className="flex items-center gap-2 text-sm font-medium">
+                                <AlertTriangle className="size-4 text-amber-500" />
                                 Data Health
                             </div>
-                            <div className="flex gap-2 text-[11px]">
-                                {errors.length > 0 && <span className="bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 px-2 py-0.5 rounded-full font-semibold">{errors.length} error{errors.length !== 1 ? "s" : ""}</span>}
-                                {warnings.length > 0 && <span className="bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 px-2 py-0.5 rounded-full font-semibold">{warnings.length} warning{warnings.length !== 1 ? "s" : ""}</span>}
+                            <div className="flex gap-2">
+                                {errors.length > 0 && (
+                                    <Badge variant="destructive" className="text-[11px] tabular-nums">
+                                        {errors.length} error{errors.length !== 1 ? "s" : ""}
+                                    </Badge>
+                                )}
+                                {warnings.length > 0 && (
+                                    <Badge variant="outline" className="text-[11px] tabular-nums">
+                                        {warnings.length} warning{warnings.length !== 1 ? "s" : ""}
+                                    </Badge>
+                                )}
                             </div>
                         </div>
-                        <div className="divide-y divide-slate-50 dark:divide-slate-800/60">
+                        <div className="divide-y">
                             {issues.slice(0, 8).map((issue, i) => (
-                                <div
+                                <button
                                     key={i}
-                                    className={`flex items-start gap-3 px-4 py-2.5 text-sm cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors ${
-                                        issue.type === "error" ? "border-l-2 border-red-400" : "border-l-2 border-amber-400"
-                                    }`}
+                                    type="button"
+                                    className="hover:bg-muted/30 flex w-full items-start gap-3 px-4 py-2.5 text-left text-sm transition-colors"
                                     onClick={() => issue.tab && setActiveTab(issue.tab)}
                                 >
                                     {issue.type === "error"
-                                        ? <AlertCircle className="w-3.5 h-3.5 text-red-500 shrink-0 mt-0.5" />
-                                        : <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />}
-                                    <span className={issue.type === "error" ? "text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-300"}>{issue.msg}</span>
-                                    {issue.tab && <span className="ml-auto text-[10px] text-slate-400 shrink-0">→ {issue.tab}</span>}
-                                </div>
+                                        ? <AlertCircle className="text-destructive mt-0.5 size-4 shrink-0" />
+                                        : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />}
+                                    <span className="flex-1">{issue.msg}</span>
+                                    {issue.tab && (
+                                        <span className="text-muted-foreground ml-auto shrink-0 text-xs">
+                                            → {issue.tab}
+                                        </span>
+                                    )}
+                                </button>
                             ))}
                             {issues.length > 8 && (
-                                <div className="px-4 py-2 text-[11px] text-slate-400 text-center">+{issues.length - 8} more issues hidden</div>
+                                <div className="text-muted-foreground px-4 py-2 text-center text-xs">
+                                    +{issues.length - 8} more issues hidden
+                                </div>
                             )}
                         </div>
                     </div>
@@ -289,18 +301,18 @@ export default function ManagePage() {
             })()}
 
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="bg-slate-100 dark:bg-slate-900 p-1">
+                <TabsList>
                     <TabsTrigger value="rooms" className="flex items-center gap-2">
-                        <Building className="w-4 h-4" /> Room Directory
+                        <Building className="size-4" /> Room Directory
                     </TabsTrigger>
                     <TabsTrigger value="faculty" className="flex items-center gap-2">
-                        <Users className="w-4 h-4" /> Faculty Roster
+                        <Users className="size-4" /> Faculty Roster
                     </TabsTrigger>
                     <TabsTrigger value="workloads" className="flex items-center gap-2">
-                        <BookOpen className="w-4 h-4" /> Workload Registry
+                        <BookOpen className="size-4" /> Workload Registry
                     </TabsTrigger>
                     <TabsTrigger value="archived" className="flex items-center gap-2">
-                        <Archive className="w-4 h-4" /> Archived
+                        <Archive className="size-4" /> Archived
                     </TabsTrigger>
                 </TabsList>
 
@@ -332,23 +344,24 @@ export default function ManagePage() {
 
                 <TabsContent value="archived" className="mt-4">
                     <div className="space-y-6">
-                        {/* Archived Rooms */}
                         <div>
-                            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-                                <Building className="w-4 h-4 text-purple-500" />
+                            <h3 className="mb-3 flex items-center gap-2 text-sm font-medium">
+                                <Building className="text-muted-foreground size-4" />
                                 Archived Rooms ({rooms.filter(r => r.is_archived).length})
                             </h3>
                             {rooms.filter(r => r.is_archived).length === 0 ? (
-                                <p className="text-sm text-slate-400 italic">No archived rooms.</p>
+                                <p className="text-muted-foreground text-sm">No archived rooms.</p>
                             ) : (
                                 <div className="space-y-2">
                                     {rooms.filter(r => r.is_archived).map(r => (
-                                        <div key={r.id} className="flex items-center justify-between p-3 rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/5">
+                                        <div key={r.id} className="bg-card flex items-center justify-between rounded-lg border p-3">
                                             <div>
-                                                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{r.name}</p>
-                                                <p className="text-xs text-slate-400">{r.type} · Capacity {r.capacity}</p>
+                                                <p className="text-sm font-medium">{r.name}</p>
+                                                <p className="text-muted-foreground text-xs">{r.type} · Capacity {r.capacity}</p>
                                             </div>
-                                            <button
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
                                                 disabled={restoringId === r.id}
                                                 onClick={async () => {
                                                     setRestoringId(r.id);
@@ -365,32 +378,33 @@ export default function ManagePage() {
                                                         setRestoringId(null);
                                                     }
                                                 }}
-                                                className="flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 font-medium px-3 py-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors disabled:opacity-50"
                                             >
-                                                {restoringId === r.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />} Restore
-                                            </button>
+                                                {restoringId === r.id ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <RotateCcw className="mr-1.5 size-3.5" />}
+                                                Restore
+                                            </Button>
                                         </div>
                                     ))}
                                 </div>
                             )}
                         </div>
-                        {/* Archived Faculty */}
                         <div>
-                            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-                                <Users className="w-4 h-4 text-blue-500" />
+                            <h3 className="mb-3 flex items-center gap-2 text-sm font-medium">
+                                <Users className="text-muted-foreground size-4" />
                                 Archived Faculty ({faculty.filter(f => f.is_archived).length})
                             </h3>
                             {faculty.filter(f => f.is_archived).length === 0 ? (
-                                <p className="text-sm text-slate-400 italic">No archived faculty.</p>
+                                <p className="text-muted-foreground text-sm">No archived faculty.</p>
                             ) : (
                                 <div className="space-y-2">
                                     {faculty.filter(f => f.is_archived).map(f => (
-                                        <div key={f.id} className="flex items-center justify-between p-3 rounded-lg border border-amber-200 dark:border-amber-500/20 bg-amber-50/50 dark:bg-amber-500/5">
+                                        <div key={f.id} className="bg-card flex items-center justify-between rounded-lg border p-3">
                                             <div>
-                                                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{f.full_name ?? "Unknown"}</p>
-                                                <p className="text-xs text-slate-400">Max {f.max_load_hrs} hrs/wk</p>
+                                                <p className="text-sm font-medium">{f.full_name ?? "Unknown"}</p>
+                                                <p className="text-muted-foreground text-xs">Max {f.max_load_hrs} hrs/wk</p>
                                             </div>
-                                            <button
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
                                                 disabled={restoringId === f.id}
                                                 onClick={async () => {
                                                     setRestoringId(f.id);
@@ -407,10 +421,10 @@ export default function ManagePage() {
                                                         setRestoringId(null);
                                                     }
                                                 }}
-                                                className="flex items-center gap-1.5 text-xs text-emerald-600 hover:text-emerald-700 font-medium px-3 py-1.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors disabled:opacity-50"
                                             >
-                                                {restoringId === f.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />} Restore
-                                            </button>
+                                                {restoringId === f.id ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <RotateCcw className="mr-1.5 size-3.5" />}
+                                                Restore
+                                            </Button>
                                         </div>
                                     ))}
                                 </div>

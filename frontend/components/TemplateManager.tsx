@@ -163,38 +163,35 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
 
     return (
         <>
-            <div className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm">
+            <div className="bg-card flex flex-col items-start justify-between gap-3 rounded-xl border p-4 shadow-xs sm:flex-row sm:items-center">
                 <div className="flex-1">
-                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Constraint Templates</p>
-                    <p className="text-xs text-slate-500 mt-0.5">
+                    <p className="text-sm font-medium">Constraint Templates</p>
+                    <p className="text-muted-foreground mt-0.5 text-xs">
                         {templates.length === 0
-                            ? "No saved templates. Save current rooms/faculty/workloads as a reusable semester config."
-                            : `${templates.length} saved template${templates.length !== 1 ? "s" : ""} - restore any semester config instantly.`}
+                            ? "No saved templates. Save current rooms, faculty, and workloads as a reusable semester config."
+                            : `${templates.length} saved template${templates.length !== 1 ? "s" : ""} — restore any semester config instantly.`}
                     </p>
                 </div>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setIsLoadOpen(true)}
-                    disabled={templates.length === 0}
-                    className="text-slate-600 border-slate-200 dark:border-slate-700"
-                >
-                    <FolderOpen className="w-4 h-4 mr-1.5" /> Load
-                </Button>
-                <Button
-                    size="sm"
-                    className="bg-blue-600 hover:bg-blue-700 text-white"
-                    onClick={() => setIsSaveOpen(true)}
-                >
-                    <BookmarkPlus className="w-4 h-4 mr-1.5" /> Save as Template
-                </Button>
+                <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setIsLoadOpen(true)}
+                        disabled={templates.length === 0}
+                    >
+                        <FolderOpen className="mr-1.5 size-4" /> Load
+                    </Button>
+                    <Button size="sm" onClick={() => setIsSaveOpen(true)}>
+                        <BookmarkPlus className="mr-1.5 size-4" /> Save as Template
+                    </Button>
+                </div>
             </div>
 
             <Dialog open={isSaveOpen} onOpenChange={o => !o && setIsSaveOpen(false)}>
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <BookmarkPlus className="w-4 h-4 text-blue-500" /> Save Current Config
+                            <BookmarkPlus className="text-muted-foreground size-4" /> Save Current Config
                         </DialogTitle>
                         <DialogDescription>
                             All current rooms, faculty settings, and workloads will be saved as a named snapshot.
@@ -212,13 +209,9 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                         />
                     </div>
                     <DialogFooter>
-                        <Button variant="ghost" onClick={() => setIsSaveOpen(false)}>Cancel</Button>
-                        <Button
-                            onClick={handleSave}
-                            disabled={isSaving || !templateName.trim()}
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
-                        >
-                            {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                        <Button variant="outline" onClick={() => setIsSaveOpen(false)}>Cancel</Button>
+                        <Button onClick={handleSave} disabled={isSaving || !templateName.trim()}>
+                            {isSaving ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                             Save Snapshot
                         </Button>
                     </DialogFooter>
@@ -229,57 +222,53 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <FolderOpen className="w-4 h-4 text-slate-500" /> Saved Templates
+                            <FolderOpen className="text-muted-foreground size-4" /> Saved Templates
                         </DialogTitle>
                         <DialogDescription>Select a template to preview before applying.</DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-2 py-2 max-h-[400px] overflow-y-auto pr-1">
+                    <div className="max-h-[400px] space-y-2 overflow-y-auto py-2 pr-1">
                         {isLoading ? (
-                            <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-slate-400" /></div>
+                            <div className="flex justify-center py-8"><Loader2 className="text-muted-foreground size-5 animate-spin" /></div>
                         ) : templates.length === 0 ? (
-                            <p className="text-center text-slate-400 py-8 text-sm">No templates saved yet.</p>
+                            <p className="text-muted-foreground py-8 text-center text-sm">No templates saved yet.</p>
                         ) : (
                             templates.map(t => (
                                 <div
                                     key={t.id}
-                                    className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 hover:border-blue-300 dark:hover:border-blue-500/40 transition-colors group"
+                                    className="bg-muted/30 hover:bg-muted/50 flex items-center gap-3 rounded-lg border p-3.5 transition-colors"
                                 >
-                                    <div className="flex-1 min-w-0">
-                                        <p className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">{t.name}</p>
-                                        <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                                            <Badge variant="secondary" className="text-[10px] gap-1 bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-500/20">
-                                                <Building className="w-3 h-3" /> {t.snapshot.rooms?.length ?? 0} rooms
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-medium">{t.name}</p>
+                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                            <Badge variant="secondary" className="gap-1 text-[10px] tabular-nums">
+                                                <Building className="size-3" /> {t.snapshot.rooms?.length ?? 0} rooms
                                             </Badge>
-                                            <Badge variant="secondary" className="text-[10px] gap-1 bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/20">
-                                                <Users className="w-3 h-3" /> {t.snapshot.faculty?.length ?? 0} faculty
+                                            <Badge variant="secondary" className="gap-1 text-[10px] tabular-nums">
+                                                <Users className="size-3" /> {t.snapshot.faculty?.length ?? 0} faculty
                                             </Badge>
-                                            <Badge variant="secondary" className="text-[10px] gap-1 bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-500/20">
-                                                <BookOpen className="w-3 h-3" /> {t.snapshot.workloads?.length ?? 0} workloads
+                                            <Badge variant="secondary" className="gap-1 text-[10px] tabular-nums">
+                                                <BookOpen className="size-3" /> {t.snapshot.workloads?.length ?? 0} workloads
                                             </Badge>
-                                            <span className="text-[10px] text-slate-400 flex items-center gap-1 ml-auto">
-                                                <Clock className="w-3 h-3" /> {formatDate(t.created_at)}
+                                            <span className="text-muted-foreground ml-auto flex items-center gap-1 text-[10px] tabular-nums">
+                                                <Clock className="size-3" /> {formatDate(t.created_at)}
                                             </span>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-1 shrink-0">
-                                        <Button
-                                            size="sm"
-                                            className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white"
-                                            onClick={() => handleSelectTemplate(t)}
-                                        >
-                                            Load <ChevronRight className="w-3 h-3 ml-1" />
+                                    <div className="flex shrink-0 items-center gap-1">
+                                        <Button size="sm" className="h-8 text-xs" onClick={() => handleSelectTemplate(t)}>
+                                            Load <ChevronRight className="ml-1 size-3" />
                                         </Button>
                                         <Button
-                                            size="sm"
+                                            size="icon"
                                             variant="ghost"
                                             aria-label={`Delete template ${t.name}`}
-                                            className="h-8 w-8 p-0 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/50"
+                                            className="text-muted-foreground hover:text-destructive size-8"
                                             onClick={() => handleDelete(t.id)}
                                             disabled={deletingId === t.id}
                                         >
                                             {deletingId === t.id
-                                                ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                                : <Trash2 className="w-3.5 h-3.5" />}
+                                                ? <Loader2 className="size-3.5 animate-spin" />
+                                                : <Trash2 className="size-3.5" />}
                                         </Button>
                                     </div>
                                 </div>
@@ -293,7 +282,7 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <AlertTriangle className="w-4 h-4 text-amber-500" /> Confirm Template Load
+                            <AlertTriangle className="size-4 text-amber-500" /> Confirm Template Load
                         </DialogTitle>
                         <DialogDescription>
                             Loading <strong>&quot;{selectedTemplate?.name}&quot;</strong> will replace all current configuration atomically.
@@ -301,25 +290,21 @@ export default function TemplateManager({ institutionId, onTemplateLoaded }: Pro
                     </DialogHeader>
                     {selectedTemplate && (
                         <div className="space-y-3 py-2">
-                            <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/20 text-sm text-amber-800 dark:text-amber-200">
-                                <p className="font-semibold mb-2">This will overwrite:</p>
+                            <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
+                                <p className="mb-2 font-medium">This will overwrite:</p>
                                 <ul className="space-y-1 text-xs">
-                                    <li className="flex items-center gap-2"><Building className="w-3.5 h-3.5" /> All rooms replaced with <strong>{selectedTemplate.snapshot.rooms?.length ?? 0}</strong> rooms</li>
-                                    <li className="flex items-center gap-2"><Users className="w-3.5 h-3.5" /> All faculty settings replaced with <strong>{selectedTemplate.snapshot.faculty?.length ?? 0}</strong> records</li>
-                                    <li className="flex items-center gap-2"><BookOpen className="w-3.5 h-3.5" /> All workloads replaced with <strong>{selectedTemplate.snapshot.workloads?.length ?? 0}</strong> workloads (UUIDs remapped automatically)</li>
+                                    <li className="flex items-center gap-2"><Building className="size-3.5" /> All rooms replaced with <strong>{selectedTemplate.snapshot.rooms?.length ?? 0}</strong> rooms</li>
+                                    <li className="flex items-center gap-2"><Users className="size-3.5" /> All faculty settings replaced with <strong>{selectedTemplate.snapshot.faculty?.length ?? 0}</strong> records</li>
+                                    <li className="flex items-center gap-2"><BookOpen className="size-3.5" /> All workloads replaced with <strong>{selectedTemplate.snapshot.workloads?.length ?? 0}</strong> workloads</li>
                                 </ul>
                             </div>
-                            <p className="text-xs text-slate-500">This action cannot be undone. Save a snapshot of your current config first if needed.</p>
+                            <p className="text-muted-foreground text-xs">This action cannot be undone. Save a snapshot of your current config first if needed.</p>
                         </div>
                     )}
                     <DialogFooter>
-                        <Button variant="ghost" onClick={() => setIsDiffOpen(false)}>Cancel</Button>
-                        <Button
-                            onClick={handleApplyTemplate}
-                            disabled={isApplying}
-                            className="bg-amber-600 hover:bg-amber-700 text-white"
-                        >
-                            {isApplying ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                        <Button variant="outline" onClick={() => setIsDiffOpen(false)}>Cancel</Button>
+                        <Button onClick={handleApplyTemplate} disabled={isApplying}>
+                            {isApplying ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                             Yes, Apply Template
                         </Button>
                     </DialogFooter>

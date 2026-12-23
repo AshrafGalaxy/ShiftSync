@@ -109,13 +109,13 @@ function PreviewGrid({ schema, rows, rowErrors }: {
 }) {
   const errorCount = rowErrors.filter(e => Object.keys(e).length > 0).length;
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-2 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800">
-        <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{rows.length} rows parsed</span>
-        <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${
+    <div className="rounded-xl border overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-2 bg-muted/40 border-b">
+        <span className="text-xs font-medium text-muted-foreground">{rows.length} rows parsed</span>
+        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
           errorCount === 0
-            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400"
-            : "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400"
+            ? "bg-muted text-foreground"
+            : "bg-destructive/15 text-destructive"
         }`}>
           {errorCount === 0 ? "All rows valid" : `${errorCount} rows have errors`}
         </span>
@@ -123,35 +123,35 @@ function PreviewGrid({ schema, rows, rowErrors }: {
       <div className="overflow-x-auto max-h-52">
         <table className="w-full text-xs">
           <thead className="sticky top-0">
-            <tr className="bg-slate-100 dark:bg-slate-900">
-              <th className="px-2 py-2 text-slate-400 font-normal w-8 text-center">#</th>
+            <tr className="bg-muted/60">
+              <th className="px-2 py-2 text-muted-foreground font-normal w-8 text-center">#</th>
               {schema.map(col => (
-                <th key={col.key} className="px-3 py-2 text-left font-mono font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                  {col.key}{col.required && <span className="text-red-500 ml-0.5">*</span>}
+                <th key={col.key} className="px-3 py-2 text-left font-mono font-medium text-muted-foreground whitespace-nowrap">
+                  {col.key}{col.required && <span className="text-destructive ml-0.5">*</span>}
                 </th>
               ))}
               <th className="w-8" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+          <tbody className="divide-y">
             {rows.map((row, i) => {
               const errors = rowErrors[i] ?? {};
               const hasErr = Object.keys(errors).length > 0;
               return (
-                <tr key={i} className={hasErr ? "bg-red-50/50 dark:bg-red-900/10" : "hover:bg-slate-50/50 dark:hover:bg-slate-900/20"}>
-                  <td className="px-2 py-2 text-center text-slate-400 tabular-nums">{i + 1}</td>
+                <tr key={i} className={hasErr ? "bg-destructive/5" : "hover:bg-muted/20"}>
+                  <td className="px-2 py-2 text-center text-muted-foreground tabular-nums">{i + 1}</td>
                   {schema.map(col => {
                     const val = row[col.key] ?? "";
                     const err = errors[col.key];
                     return (
-                      <td key={col.key} className={`px-3 py-2 font-mono whitespace-nowrap ${err ? "bg-red-50 dark:bg-red-900/20 border-l-2 border-red-400" : ""}`}>
+                      <td key={col.key} className={`px-3 py-2 font-mono whitespace-nowrap ${err ? "bg-destructive/10" : ""}`}>
                         {err ? (
                           <span className="flex items-center gap-1.5">
-                            <span className="line-through opacity-40 text-slate-500">{val || "empty"}</span>
-                            <span className="text-[10px] bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 px-1.5 py-0.5 rounded">{err}</span>
+                            <span className="line-through opacity-50">{val || "empty"}</span>
+                            <span className="text-[10px] bg-destructive/15 text-destructive px-1.5 py-0.5 rounded">{err}</span>
                           </span>
                         ) : (
-                          <span className={val ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-600 italic"}>
+                          <span className={val ? "text-foreground" : "text-muted-foreground italic"}>
                             {val || "—"}
                           </span>
                         )}
@@ -159,7 +159,7 @@ function PreviewGrid({ schema, rows, rowErrors }: {
                     );
                   })}
                   <td className="px-2 py-2 text-center">
-                    {hasErr ? <XCircle className="w-3.5 h-3.5 text-red-500 inline" /> : <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 inline" />}
+                    {hasErr ? <XCircle className="size-3.5 text-destructive inline" /> : <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400 inline" />}
                   </td>
                 </tr>
               );
@@ -319,19 +319,19 @@ function PasteMode({ type, schema, onSuccess }: { type: "rooms" | "faculty" | "w
 
   return (
     <div className="space-y-4">
-      <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-lg p-3">
-        <p className="text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">Paste column order (fixed):</p>
+      <div className="bg-muted/30 border rounded-lg p-3">
+        <p className="text-xs font-medium text-muted-foreground mb-2">Paste column order (fixed):</p>
         <div className="flex flex-wrap gap-1.5">
           {schema.map((col, i) => (
-            <span key={col.key} className="inline-flex items-center gap-1 text-xs font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 rounded">
-              <span className="text-slate-400">{i + 1}.</span>
-              <span className="text-slate-700 dark:text-slate-200">{col.key}</span>
-              {col.required && <span className="text-red-500">*</span>}
+            <span key={col.key} className="inline-flex items-center gap-1 text-xs font-mono bg-background border px-2 py-0.5 rounded">
+              <span className="text-muted-foreground">{i + 1}.</span>
+              <span>{col.key}</span>
+              {col.required && <span className="text-destructive">*</span>}
             </span>
           ))}
         </div>
-        <p className="text-[11px] text-slate-400 mt-2">
-          Select data in Excel / Google Sheets, copy, click below, and paste. Headers are optional. Use semicolons (;) for arrays.
+        <p className="text-xs text-muted-foreground mt-2">
+          Select data in Excel or Google Sheets, copy, click below, and paste. Headers are optional. Use semicolons (;) for arrays.
         </p>
       </div>
 
@@ -343,13 +343,13 @@ function PasteMode({ type, schema, onSuccess }: { type: "rooms" | "faculty" | "w
             onPaste={handlePaste}
             aria-label="Paste spreadsheet cells"
             placeholder="Click here, then paste your copied cells (Ctrl+V)..."
-            className="w-full h-32 px-4 py-3 text-sm font-mono border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-xl bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400 placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:border-blue-400 dark:focus:border-blue-500 resize-none transition-colors"
+            className="w-full h-32 px-4 py-3 text-sm font-mono border-2 border-dashed border-border rounded-xl bg-muted/20 text-muted-foreground placeholder:text-transparent focus:outline-none focus:border-ring resize-none transition-colors"
           />
           <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none gap-2">
-            <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
-              <ClipboardPaste className="w-5 h-5 text-blue-500 dark:text-blue-400" />
+            <div className="size-10 rounded-full bg-muted border flex items-center justify-center">
+              <ClipboardPaste className="size-5 text-muted-foreground" />
             </div>
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Click above, then paste</p>
+            <p className="text-sm font-medium text-muted-foreground">Click here, then paste (Ctrl+V)</p>
           </div>
         </div>
       ) : (
@@ -358,17 +358,15 @@ function PasteMode({ type, schema, onSuccess }: { type: "rooms" | "faculty" | "w
           <div className="flex gap-2">
             <Button variant="outline" size="sm" className="flex items-center gap-1.5"
               onClick={() => { setRows([]); setRowErrors([]); setIsPasted(false); }}>
-              <RotateCcw className="w-3.5 h-3.5" /> Paste Again
+              <RotateCcw className="size-3.5" /> Paste Again
             </Button>
             <Button size="sm"
               disabled={!allValid || isSubmitting}
               onClick={handleSubmit}
-              className={`flex-1 flex items-center justify-center gap-1.5 ${
-                allValid ? "bg-emerald-600 hover:bg-emerald-700 text-white" : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
-              }`}>
-              {isSubmitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
-                : allValid ? <><CheckCircle2 className="w-4 h-4" /> Submit {rows.length} rows <ArrowRight className="w-3.5 h-3.5" /></>
-                : <><XCircle className="w-4 h-4" /> Fix errors first</>}
+              className="flex-1 flex items-center justify-center gap-1.5">
+              {isSubmitting ? <><Loader2 className="size-4 animate-spin" /> Saving...</>
+                : allValid ? <><CheckCircle2 className="size-4" /> Submit {rows.length} rows <ArrowRight className="size-3.5" /></>
+                : <><XCircle className="size-4" /> Fix errors first</>}
             </Button>
           </div>
         </div>
@@ -564,26 +562,26 @@ export default function SpreadsheetEditor({
   };
 
   return (
-    <div className="space-y-4 border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-950 shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between px-5 pt-5 pb-0">
+    <div className="space-y-4 border rounded-xl bg-card shadow-xs overflow-hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 pt-5 pb-0">
         <div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-50">
+          <h3 className="text-sm font-semibold">
             Add {typeLabel[type]}
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Choose how you&apos;d like to enter data
           </p>
         </div>
-        <div className="flex bg-slate-100 dark:bg-slate-900 p-1 rounded-lg gap-0.5">
+        <div className="flex bg-muted p-1 rounded-lg gap-0.5 w-fit">
           {MODE_TABS.map(tab => (
             <button
               type="button"
               key={tab.key}
               onClick={() => setMode(tab.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                 mode === tab.key
-                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
-                  : "text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                  ? "bg-background text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
               }`}
             >
               {tab.icon}
@@ -593,8 +591,8 @@ export default function SpreadsheetEditor({
         </div>
       </div>
 
-      <div className="mx-5 px-3 py-2 rounded-lg bg-blue-50/60 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-900/30">
-        <p className="text-[11px] text-blue-700 dark:text-blue-400">
+      <div className="mx-5 px-3 py-2 rounded-lg bg-muted/40 border">
+        <p className="text-xs text-muted-foreground">
           {mode === "form"  && "Fill the form to add a single entry. Great for quick additions or edits."}
           {mode === "paste" && "Copy cells from Excel or Google Sheets and paste them here directly."}
           {mode === "sheet" && "Type row by row in this live spreadsheet. Tab across cells, Enter to add a new row."}
