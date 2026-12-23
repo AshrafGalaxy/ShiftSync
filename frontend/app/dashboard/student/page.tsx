@@ -156,9 +156,9 @@ export default function StudentSchedulePage() {
 
     if (isLoading) {
         return (
-            <div className="h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-500">
-                <Loader2 className="w-7 h-7 animate-spin text-sky-500" />
-                <p className="text-sm">Loading schedule...</p>
+            <div className="text-muted-foreground flex h-[60vh] flex-col items-center justify-center gap-3 text-sm">
+                <Loader2 className="size-6 animate-spin opacity-60" />
+                <p>Loading schedule...</p>
             </div>
         );
     }
@@ -168,38 +168,38 @@ export default function StudentSchedulePage() {
         .filter((g) => g.items.length > 0);
 
     return (
-        <div className="space-y-6 max-w-5xl mx-auto">
+        <div className="mx-auto max-w-5xl space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2">
-                        <CalendarDays className="w-6 h-6 text-sky-500" />
+                    <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+                        <CalendarDays className="text-muted-foreground size-5" />
                         My Schedule
                     </h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    <p className="text-muted-foreground mt-0.5 text-sm">
                         {institutionName} &middot; Read-only student view
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-xs px-3 py-1">
+                    <Badge variant="outline" className="px-3 py-1 text-xs font-medium">
                         {batchGroup ? `Batch: ${batchGroup}` : "All Batches"}
                     </Badge>
                     <Button variant="outline" size="sm" onClick={() => { void loadSchedule(); }}>
-                        <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
+                        <RefreshCw className="mr-1.5 size-3.5" />
                         Refresh
                     </Button>
                 </div>
             </div>
 
             {error && (
-                <Card className="border-red-200 dark:border-red-900/50 bg-red-50/60 dark:bg-red-950/20">
-                    <CardContent className="p-4 text-sm text-red-700 dark:text-red-300">
+                <Card className="border-destructive/30 bg-destructive/5">
+                    <CardContent className="text-destructive p-4 text-sm">
                         {error}
                     </CardContent>
                 </Card>
             )}
 
             {!error && byDay.length === 0 && (
-                <Card>
+                <Card className="shadow-xs">
                     <CardHeader>
                         <CardTitle className="text-base">
                             {hasActiveTimetable ? "No classes scheduled" : "No published timetable yet"}
@@ -217,38 +217,38 @@ export default function StudentSchedulePage() {
 
             <div className="grid gap-4">
                 {byDay.map(({ day, items }) => (
-                    <Card key={day}>
+                    <Card key={day} className="shadow-xs">
                         <CardHeader className="pb-3">
-                            <CardTitle className="text-base">{day}</CardTitle>
+                            <CardTitle className="text-base font-semibold">{day}</CardTitle>
                         </CardHeader>
                         <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             {items.map((slot, idx) => (
                                 <div
                                     key={`${day}-${slot.time_slot}-${slot.subject}-${idx}`}
-                                    className={`rounded-lg border p-3 space-y-1.5 ${
+                                    className={`space-y-1.5 rounded-lg border p-3 ${
                                         slot.needs_room_assignment
-                                            ? "border-amber-300 bg-amber-50/60 dark:border-amber-700 dark:bg-amber-950/20"
-                                            : "border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/40"
+                                            ? "border-amber-500/40 bg-amber-500/10"
+                                            : "bg-muted/30 border-border"
                                     }`}
                                 >
                                     <div className="flex items-center justify-between gap-2">
-                                        <span className="text-xs font-mono text-slate-500 flex items-center gap-1">
-                                            <Clock className="w-3 h-3" />
+                                        <span className="text-muted-foreground flex items-center gap-1 font-mono text-xs tabular-nums">
+                                            <Clock className="size-3" />
                                             {formatHour(slot.time_slot)}
                                         </span>
                                         <Badge variant="secondary" className="text-[10px]">
                                             {slot.type ?? "Theory"}
                                         </Badge>
                                     </div>
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                    <p className="text-sm font-medium">
                                         {slot.subject}
                                     </p>
-                                    <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1">
-                                        <MapPin className="w-3 h-3 shrink-0" />
+                                    <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                                        <MapPin className="size-3 shrink-0" />
                                         {slot.room}
                                     </p>
-                                    <p className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1">
-                                        <User className="w-3 h-3 shrink-0" />
+                                    <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+                                        <User className="size-3 shrink-0" />
                                         {slot.faculty_name ?? slot.faculty_id ?? "TBD"}
                                     </p>
                                 </div>

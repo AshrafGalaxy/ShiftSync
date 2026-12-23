@@ -13,6 +13,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 const ALL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TIMEZONES = [
@@ -333,8 +334,8 @@ export default function SettingsPage() {
 
     if (!isMounted) {
         return (
-            <div className="w-full h-[60vh] flex items-center justify-center">
-                <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+            <div className="flex h-[60vh] w-full items-center justify-center">
+                <Loader2 className="text-muted-foreground size-6 animate-spin" />
             </div>
         );
     }
@@ -342,13 +343,12 @@ export default function SettingsPage() {
     const isAdmin = userRole === "admin";
 
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-4xl mx-auto py-6 px-4 sm:px-6">
-            <div className="flex flex-col gap-2">
-                <h1 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 flex items-center gap-3">
-                    <User className="w-8 h-8 text-blue-600 dark:text-blue-500" />
+        <div className="mx-auto max-w-4xl space-y-6 pb-10">
+            <div className="flex flex-col gap-1">
+                <h1 className="text-2xl font-semibold tracking-tight">
                     {isAdmin ? "Admin Settings" : "Account Settings"}
                 </h1>
-                <p className="text-slate-500 dark:text-slate-400">
+                <p className="text-muted-foreground text-sm">
                     {isAdmin
                         ? "Manage your account, institution configuration, solver tuning, and integrations."
                         : "Manage your profile name and password."}
@@ -356,11 +356,11 @@ export default function SettingsPage() {
             </div>
 
             {/* Profile + Security */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+            <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+                <Card className="shadow-xs">
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-xl">
-                            <User className="w-5 h-5 text-slate-500" />
+                        <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                            <User className="text-muted-foreground size-4" />
                             Profile
                         </CardTitle>
                         <CardDescription>Your personal account details.</CardDescription>
@@ -373,24 +373,24 @@ export default function SettingsPage() {
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="settings-email">Email</Label>
-                                <Input id="settings-email" value={email} disabled className="bg-slate-50 dark:bg-slate-900 opacity-70" />
+                                <Input id="settings-email" value={email} disabled className="bg-muted/50 opacity-80" />
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="settings-inst-id">Institution ID</Label>
-                                <Input id="settings-inst-id" value={institutionId} disabled className="font-mono text-xs bg-slate-50 dark:bg-slate-900 opacity-70" />
+                                <Input id="settings-inst-id" value={institutionId} disabled className="bg-muted/50 font-mono text-xs opacity-80" />
                             </div>
                             <Button type="submit" disabled={isSavingName} className="w-full">
-                                {isSavingName ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                                {isSavingName ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Save className="mr-2 size-4" />}
                                 Save Profile
                             </Button>
                         </form>
                     </CardContent>
                 </Card>
 
-                <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+                <Card className="shadow-xs">
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-xl">
-                            <Lock className="w-5 h-5 text-slate-500" />
+                        <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                            <Lock className="text-muted-foreground size-4" />
                             Security
                         </CardTitle>
                         <CardDescription>Update your password (minimum 8 characters).</CardDescription>
@@ -422,7 +422,7 @@ export default function SettingsPage() {
                                 />
                             </div>
                             <Button type="submit" disabled={isSavingPassword} className="w-full">
-                                {isSavingPassword ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Key className="w-4 h-4 mr-2" />}
+                                {isSavingPassword ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Key className="mr-2 size-4" />}
                                 Update Password
                             </Button>
                         </form>
@@ -433,10 +433,10 @@ export default function SettingsPage() {
             {isAdmin && instDbId && (
                 <>
                     {/* Institution, Group Sizes & Solver Preferences */}
-                    <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+                    <Card className="shadow-xs">
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-xl">
-                                <Building2 className="w-5 h-5 text-blue-500" />
+                            <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                                <Building2 className="text-muted-foreground size-4" />
                                 Institution &amp; Solver Configuration
                             </CardTitle>
                             <CardDescription>
@@ -445,7 +445,7 @@ export default function SettingsPage() {
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={handleSaveInstitution} className="space-y-6">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div className="space-y-2">
                                         <Label htmlFor="settings-inst-name">Institution Name</Label>
                                         <Input id="settings-inst-name" value={instName} onChange={e => setInstName(e.target.value)} required />
@@ -456,7 +456,7 @@ export default function SettingsPage() {
                                             id="settings-tz"
                                             value={timezone}
                                             onChange={e => setTimezone(e.target.value)}
-                                            className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950"
+                                            className="border-input bg-background flex h-9 w-full rounded-md border px-3 py-1 text-sm focus:ring-2 focus:ring-ring focus:outline-none"
                                         >
                                             {TIMEZONES.map(tz => <option key={tz} value={tz}>{tz}</option>)}
                                         </select>
@@ -464,7 +464,7 @@ export default function SettingsPage() {
                                 </div>
 
                                 <div className="space-y-2">
-                                    <Label className="flex items-center gap-2"><Sun className="w-4 h-4 text-amber-500" /> Active Days</Label>
+                                    <Label className="flex items-center gap-2"><Sun className="text-muted-foreground size-4" /> Active Days</Label>
                                     <div className="flex flex-wrap gap-2">
                                         {ALL_DAYS.map(day => {
                                             const active = activeDays.includes(day);
@@ -484,9 +484,9 @@ export default function SettingsPage() {
                                                             }));
                                                         }
                                                     }}
-                                                    className={`px-3 py-1.5 rounded-md text-sm font-medium border transition-colors ${active
-                                                        ? "bg-blue-600 text-white border-blue-600"
-                                                        : "bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800"
+                                                    className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${active
+                                                        ? "bg-primary text-primary-foreground border-primary"
+                                                        : "bg-background text-muted-foreground border-input hover:text-foreground"
                                                         }`}
                                                 >
                                                     {day}
@@ -496,14 +496,14 @@ export default function SettingsPage() {
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                     <div className="space-y-2">
-                                        <Label htmlFor="settings-start-hour" className="flex items-center gap-1.5"><Clock className="w-4 h-4" /> Start Hour</Label>
+                                        <Label htmlFor="settings-start-hour" className="flex items-center gap-1.5"><Clock className="text-muted-foreground size-4" /> Start Hour</Label>
                                         <select
                                             id="settings-start-hour"
                                             value={startHour}
                                             onChange={e => setStartHour(parseInt(e.target.value, 10))}
-                                            className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950"
+                                            className="border-input bg-background flex h-9 w-full rounded-md border px-3 py-1 text-sm focus:ring-2 focus:ring-ring focus:outline-none"
                                         >
                                             {[6, 7, 8, 9, 10, 11].map(h => <option key={h} value={h}>{format12Hour(h)}</option>)}
                                         </select>
@@ -514,7 +514,7 @@ export default function SettingsPage() {
                                             id="settings-end-hour"
                                             value={endHour}
                                             onChange={e => setEndHour(parseInt(e.target.value, 10))}
-                                            className="flex h-10 w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-800 dark:bg-slate-950"
+                                            className="border-input bg-background flex h-9 w-full rounded-md border px-3 py-1 text-sm focus:ring-2 focus:ring-ring focus:outline-none"
                                         >
                                             {[13, 14, 15, 16, 17, 18, 19, 20, 21].map(h => <option key={h} value={h}>{format12Hour(h)}</option>)}
                                         </select>
@@ -523,15 +523,15 @@ export default function SettingsPage() {
 
                                 <div className="space-y-2">
                                     <Label>Per-Day Lunch Slots</Label>
-                                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                         {activeDays.map(day => (
                                             <div key={day} className="space-y-1">
-                                                <Label htmlFor={`settings-lunch-${day}`} className="text-xs text-slate-500">{day}</Label>
+                                                <Label htmlFor={`settings-lunch-${day}`} className="text-muted-foreground text-xs">{day}</Label>
                                                 <select
                                                     id={`settings-lunch-${day}`}
                                                     value={lunchByDay[day] ?? 13}
                                                     onChange={e => setLunchByDay(prev => ({ ...prev, [day]: parseInt(e.target.value, 10) }))}
-                                                    className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
+                                                    className="border-input bg-background flex h-9 w-full rounded-md border px-2 py-1 text-xs focus:ring-2 focus:ring-ring focus:outline-none"
                                                 >
                                                     {Array.from({ length: Math.max(1, endHour - startHour) }, (_, i) => startHour + i).map(h => (
                                                         <option key={h} value={h}>{format12Hour(h)}</option>
@@ -542,34 +542,34 @@ export default function SettingsPage() {
                                     </div>
                                 </div>
 
-                                <div className="space-y-2 pt-4 border-t border-slate-200 dark:border-slate-800">
+                                <div className="space-y-2 border-t pt-4">
                                     <Label htmlFor="settings-group-sizes" className="flex items-center gap-2">
-                                        <Users className="w-4 h-4 text-teal-500" />
-                                        Group Sizes for Room Capacity (one per line: <code>GROUP=COUNT</code>)
+                                        <Users className="text-muted-foreground size-4" />
+                                        Group Sizes for Room Capacity (one per line: <code className="font-mono text-xs">GROUP=COUNT</code>)
                                     </Label>
-                                    <textarea
+                                    <Textarea
                                         id="settings-group-sizes"
                                         rows={4}
                                         value={groupSizesText}
                                         onChange={e => setGroupSizesText(e.target.value)}
                                         placeholder={"SY-A=60\nSY-B=55\nSY-A1=30"}
-                                        className="w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-xs font-mono dark:border-slate-800 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                        className="font-mono text-xs"
                                     />
                                 </div>
 
-                                <div className="space-y-3 pt-4 border-t border-slate-200 dark:border-slate-800">
-                                    <Label className="flex items-center gap-2 text-base">
-                                        <SlidersHorizontal className="w-4 h-4 text-violet-500" />
+                                <div className="space-y-3 border-t pt-4">
+                                    <Label className="flex items-center gap-2 text-sm font-medium">
+                                        <SlidersHorizontal className="text-muted-foreground size-4" />
                                         Solver Optimization Preferences
                                     </Label>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                                         <div className="space-y-1.5">
                                             <Label htmlFor="pref-period" className="text-xs">Preferred Period</Label>
                                             <select
                                                 id="pref-period"
                                                 value={preferPeriod}
                                                 onChange={e => setPreferPeriod(e.target.value as "" | "morning" | "afternoon")}
-                                                className="flex h-9 w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-800 dark:bg-slate-950"
+                                                className="border-input bg-background flex h-9 w-full rounded-md border px-2 py-1 text-xs focus:ring-2 focus:ring-ring focus:outline-none"
                                             >
                                                 <option value="">No preference</option>
                                                 <option value="morning">Morning</option>
@@ -600,7 +600,7 @@ export default function SettingsPage() {
                                 </div>
 
                                 <Button type="submit" disabled={isSavingInst} className="w-full sm:w-auto">
-                                    {isSavingInst ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                                    {isSavingInst ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Save className="mr-2 size-4" />}
                                     Save Institution &amp; Solver Settings
                                 </Button>
                             </form>
@@ -608,10 +608,10 @@ export default function SettingsPage() {
                     </Card>
 
                     {/* Google Calendar OAuth Integration */}
-                    <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+                    <Card className="shadow-xs">
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-xl">
-                                <Calendar className="w-5 h-5 text-purple-500" />
+                            <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                                <Calendar className="text-muted-foreground size-4" />
                                 Google Calendar Integration
                             </CardTitle>
                             <CardDescription>
@@ -620,41 +620,40 @@ export default function SettingsPage() {
                         </CardHeader>
                         <CardContent className="space-y-4">
                             {isCalendarConnected ? (
-                                <div className="flex items-center gap-3 p-4 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-sm text-emerald-800 dark:text-emerald-200">
-                                    <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
+                                <div className="bg-muted/30 flex items-center gap-3 rounded-lg border p-4 text-sm">
+                                    <ShieldCheck className="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                                     <div>
                                         <p className="font-medium">Google Calendar is connected.</p>
-                                        <p className="text-xs mt-0.5 text-emerald-600 dark:text-emerald-400">Use &quot;Push to Google Calendar&quot; in the Timetable export menu to sync.</p>
+                                        <p className="text-muted-foreground mt-0.5 text-xs">Use &quot;Push to Google Calendar&quot; in the Timetable export menu to sync.</p>
                                     </div>
                                 </div>
                             ) : (
-                                <div className="p-4 rounded-lg bg-purple-50 dark:bg-purple-500/10 border border-purple-200 dark:border-purple-500/20 text-xs text-purple-800 dark:text-purple-200 space-y-1">
-                                    <p className="font-semibold">Prerequisites for Google Calendar Sync:</p>
-                                    <ol className="list-decimal pl-4 space-y-0.5">
+                                <div className="bg-muted/30 text-muted-foreground space-y-1.5 rounded-lg border p-4 text-xs">
+                                    <p className="text-foreground font-medium">Prerequisites for Google Calendar Sync:</p>
+                                    <ol className="list-decimal space-y-1 pl-4">
                                         <li>Enable Google Calendar API and Google OAuth provider in your auth settings.</li>
-                                        <li>Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> on the server for offline refresh.</li>
-                                        <li>Add redirect URI: <code>{typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : "/auth/callback"}</code></li>
+                                        <li>Set <code className="font-mono text-foreground">GOOGLE_CLIENT_ID</code> and <code className="font-mono text-foreground">GOOGLE_CLIENT_SECRET</code> on the server for offline refresh.</li>
+                                        <li>Add redirect URI: <code className="font-mono text-foreground">{typeof window !== "undefined" ? `${window.location.origin}/auth/callback` : "/auth/callback"}</code></li>
                                     </ol>
                                 </div>
                             )}
                             <div className="flex flex-wrap gap-3">
                                 <Button
                                     variant="outline"
-                                    className="border-purple-200 hover:bg-purple-50 hover:text-purple-700 dark:border-purple-900/40"
                                     disabled={isConnectingCalendar}
                                     onClick={handleConnectGoogle}
                                 >
-                                    {isConnectingCalendar ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Calendar className="w-4 h-4 mr-2" />}
+                                    {isConnectingCalendar ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Calendar className="mr-2 size-4" />}
                                     {isCalendarConnected ? "Reconnect Google Account" : "Connect Google Calendar"}
                                 </Button>
                                 {isCalendarConnected && (
                                     <Button
                                         variant="outline"
-                                        className="border-red-200 text-red-600 hover:bg-red-50"
+                                        className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
                                         disabled={isDisconnectingCalendar}
                                         onClick={handleDisconnectGoogle}
                                     >
-                                        {isDisconnectingCalendar ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                                        {isDisconnectingCalendar ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
                                         Disconnect
                                     </Button>
                                 )}
@@ -663,33 +662,33 @@ export default function SettingsPage() {
                     </Card>
 
                     {/* Danger Zone (Admin only) */}
-                    <Card className="border-red-200/60 dark:border-red-900/40 shadow-sm bg-red-50/30 dark:bg-red-950/10">
+                    <Card className="border-destructive/30 bg-destructive/5 shadow-xs">
                         <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-red-700 dark:text-red-400">
-                                <Trash2 className="w-5 h-5" />
+                            <CardTitle className="text-destructive flex items-center gap-2 text-base font-semibold">
+                                <Trash2 className="size-4" />
                                 Danger Zone
                             </CardTitle>
-                            <CardDescription className="text-red-600/80 dark:text-red-400/70">
-                                Permanently delete your account and all associated institution data. This action is <strong>irreversible</strong>.
+                            <CardDescription>
+                                Permanently delete your account and all associated institution data. This action is <strong className="text-foreground">irreversible</strong>.
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             {!showDeleteZone ? (
                                 <Button
                                     variant="outline"
-                                    className="border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 dark:border-red-900/40 dark:text-red-400 dark:hover:bg-red-950/40"
+                                    className="text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive"
                                     onClick={() => setShowDeleteZone(true)}
                                 >
-                                    <Trash2 className="w-4 h-4 mr-2" />
+                                    <Trash2 className="mr-2 size-4" />
                                     Delete Institution &amp; Account
                                 </Button>
                             ) : (
-                                <div className="space-y-4 animate-in slide-in-from-top-2 duration-300">
-                                    <div className="flex items-start gap-3 p-4 rounded-lg border border-red-200 dark:border-red-800/40 bg-red-50 dark:bg-red-950/30 text-sm text-red-800 dark:text-red-200">
-                                        <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-red-500" />
+                                <div className="space-y-4">
+                                    <div className="border-destructive/30 bg-background flex items-start gap-3 rounded-lg border p-4 text-sm">
+                                        <AlertTriangle className="text-destructive mt-0.5 size-4 shrink-0" />
                                         <div>
-                                            <p className="font-semibold">This will permanently delete:</p>
-                                            <ul className="list-disc pl-4 mt-1 space-y-0.5 text-xs text-red-700 dark:text-red-300">
+                                            <p className="font-medium">This will permanently delete:</p>
+                                            <ul className="text-muted-foreground mt-1 list-disc space-y-0.5 pl-4 text-xs">
                                                 <li>Your admin account and all linked faculty/student accounts</li>
                                                 <li>All rooms, faculty, workloads, substitutions, and timetables</li>
                                                 <li>The entire institution record</li>
@@ -697,15 +696,15 @@ export default function SettingsPage() {
                                         </div>
                                     </div>
                                     <div className="space-y-2">
-                                        <Label htmlFor="settings-delete-confirm" className="text-red-700 dark:text-red-400 font-medium">
-                                            Type <span className="font-mono bg-red-100 dark:bg-red-950 px-1.5 py-0.5 rounded">DELETE</span> to confirm
+                                        <Label htmlFor="settings-delete-confirm" className="font-medium">
+                                            Type <span className="bg-muted rounded px-1.5 py-0.5 font-mono text-xs">DELETE</span> to confirm
                                         </Label>
                                         <Input
                                             id="settings-delete-confirm"
                                             placeholder="DELETE"
                                             value={deleteConfirm}
                                             onChange={e => setDeleteConfirm(e.target.value)}
-                                            className="border-red-200 dark:border-red-800/50 focus-visible:ring-red-500 font-mono"
+                                            className="font-mono"
                                         />
                                     </div>
                                     <div className="flex gap-3">
@@ -713,11 +712,12 @@ export default function SettingsPage() {
                                             Cancel
                                         </Button>
                                         <Button
+                                            variant="destructive"
                                             disabled={deleteConfirm !== "DELETE" || isDeletingAccount}
                                             onClick={handleDeleteAccount}
-                                            className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+                                            className="flex-1"
                                         >
-                                            {isDeletingAccount ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Trash2 className="w-4 h-4 mr-2" />}
+                                            {isDeletingAccount ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Trash2 className="mr-2 size-4" />}
                                             Permanently Delete Everything
                                         </Button>
                                     </div>
