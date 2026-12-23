@@ -118,16 +118,16 @@ function extractSlots(matrixData: unknown): TimetableSlot[] {
 
 // ── Slot type colour ────────────────────────────────────────────────────
 function slotColor(slot: TimetableSlot) {
-    if (slot.is_online) return "bg-indigo-500";
-    if (slot.type === "Lab") return "bg-teal-500";
-    if (slot.type === "Tutorial") return "bg-purple-500";
-    return "bg-blue-500";
+    if (slot.is_online) return "bg-primary/60";
+    if (slot.type === "Lab") return "bg-primary";
+    if (slot.type === "Tutorial") return "bg-muted-foreground/60";
+    return "bg-primary/80";
 }
 
 function slotBadgeClass(slot: TimetableSlot) {
-    if (slot.is_online) return "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-200";
-    if (slot.type === "Lab") return "bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-200";
-    return "bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200";
+    if (slot.is_online) return "bg-accent text-accent-foreground border-primary/20";
+    if (slot.type === "Lab") return "bg-primary/15 text-primary border-primary/30";
+    return "bg-muted text-muted-foreground border-border";
 }
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -418,34 +418,34 @@ function AdminFacultyDirectory() {
                                     <table className="w-full text-xs border-collapse">
                                         <thead>
                                             <tr>
-                                                <th className="w-20 py-2 text-left text-slate-400 font-medium">Time</th>
+                                                <th className="w-20 py-2 text-left text-muted-foreground font-medium">Time</th>
                                                 {DAYS.map(d => (
-                                                    <th key={d} className="py-2 px-1 text-center text-slate-600 dark:text-slate-400 font-semibold">{d}</th>
+                                                    <th key={d} className="py-2 px-1 text-center text-muted-foreground font-semibold">{d}</th>
                                                 ))}
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {ALL_SLOTS.map(slot => (
-                                                <tr key={slot} className="border-t border-slate-100 dark:border-slate-800">
-                                                    <td className="py-1.5 pr-3 text-slate-400 font-mono text-[10px] whitespace-nowrap">{formatTime(slot)}</td>
+                                                <tr key={slot} className="border-t border-border">
+                                                    <td className="py-1.5 pr-3 text-muted-foreground font-mono text-[10px] whitespace-nowrap">{formatTime(slot)}</td>
                                                     {DAYS.map(day => {
                                                         const s = slotMap[day]?.[slot];
                                                         return (
                                                             <td key={day} className="px-1 py-1 h-14">
                                                                 {s ? (
-                                                                    <div className={`h-full rounded-lg p-1.5 flex flex-col justify-between ${
-                                                                        s.is_online ? "bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800"
-                                                                        : s.type === "Lab" || s.type === "Practical" ? "bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800"
-                                                                        : "bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800"
+                                                                    <div className={`h-full rounded-lg p-1.5 flex flex-col justify-between border ${
+                                                                        s.is_online ? "bg-accent border-primary/25"
+                                                                        : s.type === "Lab" || s.type === "Practical" ? "bg-primary/10 border-primary/30 border-l-2 border-l-primary"
+                                                                        : "bg-card border-border"
                                                                     }`}>
-                                                                        <p className="font-bold text-[10px] text-slate-800 dark:text-slate-100 truncate leading-tight">{s.subject}</p>
+                                                                        <p className="font-bold text-[10px] text-foreground truncate leading-tight">{s.subject}</p>
                                                                         <div className="flex items-center justify-between mt-0.5">
-                                                                            <span className="text-[9px] text-slate-500 truncate">{s.room}</span>
-                                                                            <span className="text-[9px] text-slate-400 shrink-0 ml-1">{s.target_groups?.[0] ?? ""}</span>
+                                                                            <span className="text-[9px] text-muted-foreground truncate">{s.room}</span>
+                                                                            <span className="text-[9px] text-muted-foreground shrink-0 ml-1">{s.target_groups?.[0] ?? ""}</span>
                                                                         </div>
                                                                     </div>
                                                                 ) : (
-                                                                    <div className="h-full rounded-lg bg-slate-50 dark:bg-slate-900/30 border border-dashed border-slate-100 dark:border-slate-800/50" />
+                                                                    <div className="h-full rounded-lg bg-muted/40 border border-dashed border-border" />
                                                                 )}
                                                             </td>
                                                         );
@@ -923,8 +923,8 @@ function FacultyPersonalPortal({
     };
 
     if (isLoading) return (
-        <div className="h-[50vh] flex items-center justify-center gap-3 text-slate-500">
-            <Loader2 className="w-7 h-7 animate-spin text-blue-500" />
+        <div className="h-[50vh] flex items-center justify-center gap-3 text-muted-foreground">
+            <Loader2 className="w-7 h-7 animate-spin text-primary" />
             <span className="text-sm">Loading your schedule...</span>
         </div>
     );
@@ -941,17 +941,16 @@ function FacultyPersonalPortal({
     return (
         <div className="space-y-6 max-w-5xl mx-auto animate-in fade-in duration-500">
             {/* Profile hero */}
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 bg-white dark:bg-slate-950 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm relative overflow-hidden">
-                <div className="absolute right-0 top-0 w-64 h-64 bg-blue-500/10 blur-[80px] rounded-full pointer-events-none" />
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 bg-card rounded-2xl border border-border shadow-xs relative overflow-hidden">
                 <div className="flex items-center gap-5 relative z-10">
-                    <Avatar className="w-20 h-20 border-4 border-white dark:border-slate-950 shadow-md">
-                        <AvatarFallback className="bg-gradient-to-tr from-blue-600 to-indigo-600 text-white text-2xl font-bold">
+                    <Avatar className="w-20 h-20 border-2 border-border shadow-xs">
+                        <AvatarFallback className="bg-primary text-primary-foreground text-2xl font-bold">
                             {getInitials(overrideName ?? profile.full_name ?? "FA")}
                         </AvatarFallback>
                     </Avatar>
                     <div>
-                        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-50">{overrideName ?? profile.full_name}</h1>
-                        <p className="text-slate-500 dark:text-slate-400 capitalize">
+                        <h1 className="text-2xl font-bold text-foreground">{overrideName ?? profile.full_name}</h1>
+                        <p className="text-muted-foreground capitalize">
                             {overrideAsId ? (
                                 <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
                                     <span>🎭</span> Admin Preview Mode
@@ -959,21 +958,21 @@ function FacultyPersonalPortal({
                             ) : profile.role}
                         </p>
                         <div className="flex items-center gap-3 mt-2 flex-wrap">
-                            <Badge variant="secondary" className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            <Badge variant="secondary">
                                 <Clock className="w-3 h-3 mr-1" />
                                 Shift: {formatTime(shiftStart)} – {formatTime(shiftEnd)}
                             </Badge>
-                            <Badge variant="outline" className="text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-900">
+                            <Badge variant="outline" className="text-primary border-primary/25">
                                 {facultySetting?.max_load_hrs ?? "—"} hrs/wk max
                             </Badge>
-                            <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900">
+                            <Badge variant="outline" className="text-foreground border-border">
                                 {allSlots.length} slots assigned
                             </Badge>
                         </div>
                     </div>
                 </div>
                 <div className="flex items-center gap-2 relative z-10 flex-wrap">
-                    <Button variant="ghost" size="sm" className="text-slate-500 hover:text-slate-900" onClick={fetchData}>
+                    <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground" onClick={fetchData}>
                         <RefreshCw className="w-4 h-4 mr-1.5" /> Refresh
                     </Button>
                 </div>
@@ -984,8 +983,8 @@ function FacultyPersonalPortal({
                 <div className="md:col-span-2 space-y-4">
                     <Tabs value={activeTab} onValueChange={v => setActiveTab(v as "today" | "week")}>
                         <div className="flex items-center justify-between">
-                            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-50 flex items-center gap-2">
-                                <Calendar className="w-5 h-5 text-blue-500" /> Schedule
+                            <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
+                                <Calendar className="w-5 h-5 text-primary" /> Schedule
                             </h2>
                             <TabsList className="h-8">
                                 <TabsTrigger value="today" className="text-xs h-7 px-3">Today ({todayDay})</TabsTrigger>
@@ -1001,40 +1000,40 @@ function FacultyPersonalPortal({
                                 </div>
                             )}
                             {todaySlots.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center py-16 text-center text-slate-400 bg-white dark:bg-slate-950 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
-                                    <BookOpen className="w-10 h-10 mb-3 text-slate-300" />
-                                    <p className="font-medium text-slate-500">No classes today</p>
+                                <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground bg-card rounded-xl border border-dashed border-border">
+                                    <BookOpen className="w-10 h-10 mb-3 opacity-40" />
+                                    <p className="font-medium text-foreground">No classes today</p>
                                     <p className="text-sm mt-1">Generate a timetable or switch to Full Week view.</p>
                                 </div>
                             ) : (
                                 <div className="space-y-3">
                                     {todaySlots.map((slot, idx) => (
                                         <motion.div key={`${slot.workload_id}-${slot.time_slot}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.06 }}>
-                                            <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden">
+                                            <Card className="border-border shadow-xs hover:border-primary/30 transition-colors relative overflow-hidden">
                                                 <div className={`absolute left-0 top-0 bottom-0 w-1 ${slotColor(slot)}`} />
                                                 <CardContent className="p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                                                     <div className="flex gap-6 items-center w-full sm:w-auto">
                                                         <div className="text-center w-24 shrink-0">
-                                                            <p className="text-sm font-bold text-slate-900 dark:text-slate-50">{formatTime(slot.time_slot)}</p>
-                                                            <p className="text-xs text-slate-400 mt-0.5">1 hr block</p>
+                                                            <p className="text-sm font-bold text-foreground">{formatTime(slot.time_slot)}</p>
+                                                            <p className="text-xs text-muted-foreground mt-0.5">1 hr block</p>
                                                         </div>
-                                                        <div className="flex-1 border-l border-slate-100 dark:border-slate-800 pl-6 space-y-1 py-1">
+                                                        <div className="flex-1 border-l border-border pl-6 space-y-1 py-1">
                                                             <div className="flex items-center gap-2 mb-1 flex-wrap">
                                                                 <Badge variant="outline" className={`text-[10px] px-1.5 ${slotBadgeClass(slot)}`}>
                                                                     {slot.is_online ? "ONLINE" : slot.type.toUpperCase()}
                                                                 </Badge>
                                                                 {slot.target_groups.map(tg => (
-                                                                    <span key={tg} className="text-[10px] font-semibold text-slate-500">{tg}</span>
+                                                                    <span key={tg} className="text-[10px] font-semibold text-muted-foreground">{tg}</span>
                                                                 ))}
                                                             </div>
-                                                            <h3 className="font-bold text-lg text-slate-900 dark:text-slate-50">{slot.subject}</h3>
-                                                            <div className="text-sm text-slate-500 flex items-center gap-1.5 pt-0.5">
+                                                            <h3 className="font-bold text-lg text-foreground">{slot.subject}</h3>
+                                                            <div className="text-sm text-muted-foreground flex items-center gap-1.5 pt-0.5">
                                                                 {slot.is_online ? <Wifi className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5" />}
                                                                 {slot.room}
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <Button variant="ghost" className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50" onClick={() => { setSelectedSlot(slot); setIsAbsentModalOpen(true); setSubstitutes([]); setSentRequests(new Set()); }}>
+                                                    <Button variant="ghost" className="text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => { setSelectedSlot(slot); setIsAbsentModalOpen(true); setSubstitutes([]); setSentRequests(new Set()); }}>
                                                         <UserX className="w-4 h-4 mr-2" /> Mark Absent
                                                     </Button>
                                                 </CardContent>
@@ -1048,42 +1047,42 @@ function FacultyPersonalPortal({
                         {/* Full week tab */}
                         <TabsContent value="week" className="mt-4">
                             {allSlots.length === 0 ? (
-                                <div className="text-center py-12 text-slate-400 bg-white dark:bg-slate-950 rounded-xl border border-dashed border-slate-200 dark:border-slate-800">
+                                <div className="text-center py-12 text-muted-foreground bg-card rounded-xl border border-dashed border-border">
                                     <BookOpen className="w-10 h-10 mx-auto mb-3 opacity-30" />
                                     <p className="font-medium">No schedule available for this generation</p>
                                 </div>
                             ) : (
-                                <div className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+                                <div className="bg-card border border-border rounded-xl overflow-x-auto">
                                     <table className="w-full text-xs border-collapse">
                                         <thead>
-                                            <tr className="border-b border-slate-100 dark:border-slate-800">
-                                                <th className="w-20 py-3 px-4 text-left text-slate-400 font-medium">Time</th>
+                                            <tr className="border-b border-border">
+                                                <th className="w-20 py-3 px-4 text-left text-muted-foreground font-medium">Time</th>
                                                 {activeDays.map(d => (
-                                                    <th key={d} className={`py-3 px-2 text-center font-semibold ${d === todayDay ? "text-blue-600 dark:text-blue-400" : "text-slate-600 dark:text-slate-400"}`}>
-                                                        {d}{d === todayDay && <span className="ml-1 text-[9px] bg-blue-100 dark:bg-blue-900/30 text-blue-600 px-1 rounded">Today</span>}
+                                                    <th key={d} className={`py-3 px-2 text-center font-semibold ${d === todayDay ? "text-primary" : "text-muted-foreground"}`}>
+                                                        {d}{d === todayDay && <span className="ml-1 text-[9px] bg-accent text-primary px-1 rounded">Today</span>}
                                                     </th>
                                                 ))}
                                             </tr>
                                         </thead>
                                         <tbody>
                                             {activeHours.map(slot => (
-                                                <tr key={slot} className="border-t border-slate-100 dark:border-slate-800/50">
-                                                    <td className="py-1.5 px-4 text-slate-400 font-mono text-[10px]">{formatTime(slot)}</td>
+                                                <tr key={slot} className="border-t border-border">
+                                                    <td className="py-1.5 px-4 text-muted-foreground font-mono text-[10px]">{formatTime(slot)}</td>
                                                     {activeDays.map(day => {
                                                         const s = weekMap[day]?.[slot];
                                                         return (
                                                             <td key={day} className="px-1 py-1 h-14">
                                                                 {s ? (
-                                                                    <div className={`h-full rounded-lg p-1.5 flex flex-col justify-between cursor-pointer hover:opacity-90 transition-opacity ${
-                                                                        s.is_online ? "bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800"
-                                                                        : s.type === "Lab" || s.type === "Practical" ? "bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800"
-                                                                        : "bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800"
+                                                                    <div className={`h-full rounded-lg p-1.5 flex flex-col justify-between cursor-pointer hover:opacity-90 transition-opacity border ${
+                                                                        s.is_online ? "bg-accent border-primary/25"
+                                                                        : s.type === "Lab" || s.type === "Practical" ? "bg-primary/10 border-primary/30 border-l-2 border-l-primary"
+                                                                        : "bg-card border-border"
                                                                     }`} onClick={() => { setSelectedSlot(s); setIsAbsentModalOpen(true); setSubstitutes([]); setSentRequests(new Set()); }}>
-                                                                        <p className="font-bold text-[10px] text-slate-800 dark:text-slate-100 truncate leading-tight">{s.subject}</p>
-                                                                        <span className="text-[9px] text-slate-500 truncate">{s.room}</span>
+                                                                        <p className="font-bold text-[10px] text-foreground truncate leading-tight">{s.subject}</p>
+                                                                        <span className="text-[9px] text-muted-foreground truncate">{s.room}</span>
                                                                     </div>
                                                                 ) : (
-                                                                    <div className="h-full rounded-lg bg-slate-50 dark:bg-slate-900/20 border border-dashed border-slate-100 dark:border-slate-800/30" />
+                                                                    <div className="h-full rounded-lg bg-muted/40 border border-dashed border-border" />
                                                                 )}
                                                             </td>
                                                         );
@@ -1100,26 +1099,26 @@ function FacultyPersonalPortal({
 
                 {/* Right column — requests + notifications */}
                 <div className="space-y-4">
-                    <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+                    <Card className="border-border shadow-xs">
                         <CardHeader className="pb-3">
                             <CardTitle className="text-base flex items-center gap-2">
-                                <AlertTriangle className="w-4 h-4 text-orange-500" />
+                                <AlertTriangle className="w-4 h-4 text-amber-500" />
                                 Pending Requests
-                                {inboundRequests.length > 0 && <Badge className="ml-auto text-xs bg-orange-500 text-white">{inboundRequests.length}</Badge>}
+                                {inboundRequests.length > 0 && <Badge className="ml-auto text-xs bg-amber-500 text-white">{inboundRequests.length}</Badge>}
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-3">
                             {inboundRequests.length === 0 ? (
-                                <p className="text-xs text-slate-400 text-center py-4">No pending substitute requests.</p>
+                                <p className="text-xs text-muted-foreground text-center py-4">No pending substitute requests.</p>
                             ) : inboundRequests.map(req => (
-                                <div key={req.id} className="p-3 rounded-lg border border-orange-200 dark:border-orange-900/50 bg-orange-50/50 dark:bg-orange-500/5 text-sm">
-                                    <p className="font-medium text-slate-900 dark:text-slate-50 mb-0.5">{req.subject_code}</p>
-                                    <p className="text-slate-500 text-xs mb-1">{req.requester?.full_name ?? "A colleague"} · {req.day} {formatTime(req.time_slot)} · {req.room}</p>
+                                <div key={req.id} className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-sm">
+                                    <p className="font-medium text-foreground mb-0.5">{req.subject_code}</p>
+                                    <p className="text-muted-foreground text-xs mb-1">{req.requester?.full_name ?? "A colleague"} · {req.day} {formatTime(req.time_slot)} · {req.room}</p>
                                     <div className="flex gap-2 mt-2">
-                                        <Button size="sm" className="h-7 text-xs flex-1 bg-emerald-600 hover:bg-emerald-700 text-white" disabled={respondingTo === req.id} onClick={() => respondToRequest(req.id, true)}>
+                                        <Button size="sm" className="h-7 text-xs flex-1" disabled={respondingTo === req.id} onClick={() => respondToRequest(req.id, true)}>
                                             {respondingTo === req.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <ThumbsUp className="w-3 h-3 mr-1" />} Accept
                                         </Button>
-                                        <Button size="sm" variant="outline" className="h-7 text-xs flex-1 text-red-600 border-red-200 hover:bg-red-50" disabled={respondingTo === req.id} onClick={() => respondToRequest(req.id, false)}>
+                                        <Button size="sm" variant="outline" className="h-7 text-xs flex-1 text-destructive border-destructive/30 hover:bg-destructive/10" disabled={respondingTo === req.id} onClick={() => respondToRequest(req.id, false)}>
                                             <ThumbsDown className="w-3 h-3 mr-1" /> Decline
                                         </Button>
                                     </div>
@@ -1128,26 +1127,26 @@ function FacultyPersonalPortal({
                         </CardContent>
                     </Card>
 
-                    <Card className="border-slate-200/60 dark:border-slate-800/60 shadow-sm">
+                    <Card className="border-border shadow-xs">
                         <CardHeader className="pb-3">
                             <div className="flex items-center justify-between">
                                 <CardTitle className="text-base flex items-center gap-2">
-                                    <Bell className="w-4 h-4 text-blue-500" /> Notifications
-                                    {unreadCount > 0 && <Badge className="text-xs bg-blue-600 text-white">{unreadCount}</Badge>}
+                                    <Bell className="w-4 h-4 text-primary" /> Notifications
+                                    {unreadCount > 0 && <Badge className="text-xs bg-primary text-primary-foreground">{unreadCount}</Badge>}
                                 </CardTitle>
-                                {unreadCount > 0 && <Button variant="ghost" size="sm" className="h-6 text-xs text-slate-400 hover:text-slate-700" onClick={markAllRead}>Mark all read</Button>}
+                                {unreadCount > 0 && <Button variant="ghost" size="sm" className="h-6 text-xs text-muted-foreground hover:text-foreground" onClick={markAllRead}>Mark all read</Button>}
                             </div>
                         </CardHeader>
                         <CardContent className="space-y-2 max-h-72 overflow-y-auto custom-scrollbar">
                             {notifications.length === 0 ? (
-                                <p className="text-xs text-slate-400 text-center py-4">No notifications yet.</p>
+                                <p className="text-xs text-muted-foreground text-center py-4">No notifications yet.</p>
                             ) : notifications.map(n => (
-                                <div key={n.id} className={`p-2.5 rounded-lg text-xs transition-colors ${n.is_read ? "bg-transparent text-slate-500" : "bg-blue-50 dark:bg-blue-500/10 text-slate-700 dark:text-slate-300 border border-blue-100 dark:border-blue-500/20"}`}>
+                                <div key={n.id} className={`p-2.5 rounded-lg text-xs transition-colors ${n.is_read ? "bg-transparent text-muted-foreground" : "bg-accent text-foreground border border-primary/20"}`}>
                                     <div className="flex items-start gap-2">
-                                        <div className={`w-1.5 h-1.5 rounded-full mt-1 shrink-0 ${n.is_read ? "bg-slate-300" : "bg-blue-500"}`} />
+                                        <div className={`w-1.5 h-1.5 rounded-full mt-1 shrink-0 ${n.is_read ? "bg-muted-foreground/40" : "bg-primary"}`} />
                                         <p className="leading-relaxed">{n.message}</p>
                                     </div>
-                                    <p className="text-[10px] text-slate-400 mt-1 pl-3.5">{new Date(n.created_at).toLocaleString()}</p>
+                                    <p className="text-[10px] text-muted-foreground mt-1 pl-3.5">{new Date(n.created_at).toLocaleString()}</p>
                                 </div>
                             ))}
                         </CardContent>
@@ -1159,35 +1158,35 @@ function FacultyPersonalPortal({
             <Dialog open={isAbsentModalOpen} onOpenChange={o => { if (!o) setIsAbsentModalOpen(false); }}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2"><UserX className="w-5 h-5 text-red-500" />Mark Absent & Find Substitute</DialogTitle>
+                        <DialogTitle className="flex items-center gap-2"><UserX className="w-5 h-5 text-destructive" />Mark Absent & Find Substitute</DialogTitle>
                         <DialogDescription>{selectedSlot && `Marking absent for "${selectedSlot.subject}" — ${selectedSlot.day} at ${formatTime(selectedSlot.time_slot)}.`}</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-2">
                         {substitutes.length === 0 ? (
                             <div className="flex justify-center py-4">
-                                <Button onClick={findSubstitutes} disabled={isSearchingSub} className="w-full h-12 bg-blue-600 hover:bg-blue-700 text-white shadow-md">
+                                <Button onClick={findSubstitutes} disabled={isSearchingSub} className="w-full h-12">
                                     {isSearchingSub ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Searching available faculty...</> : <><Search className="w-4 h-4 mr-2" />Search Available Substitutes</>}
                                 </Button>
                             </div>
                         ) : (
                             <div className="space-y-3 max-h-[320px] overflow-y-auto pr-1">
-                                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{substitutes.length} faculty on shift</p>
+                                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{substitutes.length} faculty on shift</p>
                                 <AnimatePresence>
                                     {substitutes.map((sub, i) => {
                                         const alreadySent = sentRequests.has(sub.faculty_id);
                                         const isSending = sendingRequestTo === sub.faculty_id;
                                         return (
-                                            <motion.div key={sub.faculty_id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
+                                            <motion.div key={sub.faculty_id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.07 }} className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/40">
                                                 <div className="flex items-center gap-3">
-                                                    <Avatar className="w-9 h-9 border border-slate-200 dark:border-slate-700">
-                                                        <AvatarFallback className="text-xs bg-gradient-to-tr from-teal-500 to-blue-500 text-white">{getInitials(sub.name)}</AvatarFallback>
+                                                    <Avatar className="w-9 h-9 border border-border">
+                                                        <AvatarFallback className="text-xs bg-primary text-primary-foreground">{getInitials(sub.name)}</AvatarFallback>
                                                     </Avatar>
                                                     <div>
-                                                        <p className="font-semibold text-sm text-slate-900 dark:text-slate-50">{sub.name}</p>
-                                                        <p className="text-[10px] text-slate-400">{sub.status}</p>
+                                                        <p className="font-semibold text-sm text-foreground">{sub.name}</p>
+                                                        <p className="text-[10px] text-muted-foreground">{sub.status}</p>
                                                     </div>
                                                 </div>
-                                                <Button size="sm" disabled={alreadySent || isSending} onClick={() => sendRequest(sub)} className={`text-xs ${alreadySent ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300 border border-emerald-200" : "bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900"}`} variant={alreadySent ? "outline" : "default"}>
+                                                <Button size="sm" disabled={alreadySent || isSending} onClick={() => sendRequest(sub)} className={`text-xs ${alreadySent ? "bg-accent text-primary border border-primary/25" : ""}`} variant={alreadySent ? "outline" : "default"}>
                                                     {isSending ? <Loader2 className="w-3 h-3 animate-spin" /> : alreadySent ? <><CheckCircle2 className="w-3 h-3 mr-1" />Sent</> : <><Send className="w-3 h-3 mr-1" />Request</>}
                                                 </Button>
                                             </motion.div>
@@ -1243,15 +1242,15 @@ export default function FacultyPage() {
     }, [supabase, router]);
 
     if (isLoading) return (
-        <div className="h-[60vh] flex items-center justify-center gap-3 text-slate-500">
-            <Loader2 className="w-8 h-8 animate-spin text-violet-500" />
+        <div className="h-[60vh] flex items-center justify-center gap-3 text-muted-foreground">
+            <Loader2 className="w-8 h-8 animate-spin text-primary" />
         </div>
     );
 
-    if (!profile) return <div className="text-center py-20 text-slate-400">Not authenticated.</div>;
+    if (!profile) return <div className="text-center py-20 text-muted-foreground">Not authenticated.</div>;
 
     if (profile.role === "student") {
-        return <div className="text-center py-20 text-slate-400">Redirecting to your schedule...</div>;
+        return <div className="text-center py-20 text-muted-foreground">Redirecting to your schedule...</div>;
     }
 
     // Faculty users → their own portal
