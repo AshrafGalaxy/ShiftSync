@@ -389,60 +389,61 @@ export default function LandingPage() {
       {/* §1 Grain Overlay */}
       <GrainOverlay />
 
-      {/* ── Navigation (Floating Island with True Midline Centering) ── */}
-      <nav className="fixed top-3 sm:top-4 inset-x-0 z-50 px-4 sm:px-6 pointer-events-none">
+      {/* ── Navigation (Concentric Floating Island · Responsive Across Breakpoints) ── */}
+      <nav className="fixed top-2.5 sm:top-3.5 inset-x-0 z-50 px-3 sm:px-5 lg:px-6 pointer-events-none">
         <div
-          className={`pointer-events-auto mx-auto max-w-6xl rounded-2xl border transition-all duration-300 ${
+          className={`pointer-events-auto mx-auto max-w-6xl rounded-xl border transition-all duration-300 ${
             isScrolled || mobileMenuOpen
               ? "border-border bg-background/90 backdrop-blur-xl shadow-md shadow-primary/[0.05]"
-              : "border-border/70 bg-background/75 backdrop-blur-lg shadow-xs"
+              : "border-border/75 bg-background/80 backdrop-blur-lg shadow-xs"
           }`}
         >
-          <div className="h-14 px-4 sm:px-5 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
+          {/* Uniform p-1.5 (6px) + inner rounded-md (8px) = exact concentric rounded-xl (14px) */}
+          <div className="p-1.5 flex items-center justify-between gap-2 md:gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-4">
             <Link
               href="/"
-              className="flex items-center gap-2.5 justify-self-start rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              className="flex h-9 shrink-0 items-center gap-2.5 justify-self-start rounded-md pl-0.5 pr-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-              <ShiftSyncIcon size={28} variant="tile" />
-              <span className="font-semibold text-base tracking-tight text-foreground">
+              <ShiftSyncIcon size={32} variant="tile" className="rounded-[8px]" />
+              <span className="font-semibold text-base tracking-tight text-foreground whitespace-nowrap">
                 ShiftSync
               </span>
             </Link>
 
-            <div className="hidden md:flex items-center justify-self-center gap-6 lg:gap-7">
+            <div className="hidden md:flex items-center justify-self-center gap-4 lg:gap-7">
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.name}
                   href={link.href}
-                  className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                  className="text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground transition-colors rounded-md px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                 >
                   {link.name}
                 </a>
               ))}
             </div>
 
-            <div className="hidden md:flex items-center justify-self-end gap-2">
+            <div className="hidden md:flex shrink-0 items-center justify-self-end gap-1.5 lg:gap-2">
               <ThemeToggle />
               <Link
                 href="/login"
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                className="inline-flex h-9 items-center text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground transition-colors px-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
               >
                 Sign In
               </Link>
-              <Link href="/register">
-                <PremiumButton icon={<ArrowRight className="w-3.5 h-3.5" />} className="h-8.5 px-3.5 text-sm">
+              <Link href="/register" className="shrink-0">
+                <PremiumButton icon={<ArrowRight className="w-3.5 h-3.5" />} className="h-9 px-3.5 text-sm rounded-md">
                   Get Started
                 </PremiumButton>
               </Link>
             </div>
 
-            <div className="flex items-center gap-1 md:hidden">
+            <div className="flex shrink-0 items-center gap-1 md:hidden">
               <ThemeToggle />
               <Button
                 aria-label="Toggle navigation menu"
                 variant="ghost"
                 size="icon"
-                className="size-8"
+                className="size-9 rounded-md"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               >
                 {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
@@ -458,27 +459,27 @@ export default function LandingPage() {
                 exit={{ opacity: 0, height: 0 }}
                 className="md:hidden overflow-hidden border-t border-border/70"
               >
-                <div className="px-4 py-4 space-y-1">
+                <div className="p-2.5 space-y-1">
                   {NAV_LINKS.map((link) => (
                     <a
                       key={link.name}
                       href={link.href}
                       onClick={() => setMobileMenuOpen(false)}
-                      className="block py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                      className="block rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                     >
                       {link.name}
                     </a>
                   ))}
-                  <div className="pt-3 mt-2 space-y-2 border-t border-border/70">
+                  <div className="pt-2 mt-2 space-y-1.5 border-t border-border/70">
                     <Link
                       href="/login"
                       onClick={() => setMobileMenuOpen(false)}
-                      className="block py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                      className="block rounded-md px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
                     >
                       Sign In
                     </Link>
                     <Link href="/register" onClick={() => setMobileMenuOpen(false)} className="block">
-                      <Button className="w-full">
+                      <Button className="w-full h-9 rounded-md">
                         Get Started
                       </Button>
                     </Link>
