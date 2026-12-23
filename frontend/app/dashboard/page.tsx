@@ -2,17 +2,28 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Play, CheckCircle2, Clock, Users, Building, GraduationCap, Database, Loader2, RefreshCcw, AlertOctagon, Download, Settings, UploadCloud, FlaskConical, BookOpen, ChevronRight, BarChart3, AlertCircle, ScrollText, AlertTriangle, XCircle } from "lucide-react";
+import { Play, CheckCircle2, Clock, Users, Building, GraduationCap, Database, Loader2, RefreshCcw, AlertOctagon, Download, Settings, UploadCloud, FlaskConical, BookOpen, ChevronRight, BarChart3, AlertCircle, ScrollText, AlertTriangle, XCircle, Lightbulb } from "lucide-react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { createClient } from "@/utils/supabase/client";
 
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import RoomForm from "@/components/forms/RoomForm";
 import FacultyForm from "@/components/forms/FacultyForm";
@@ -21,7 +32,6 @@ import WorkloadForm from "@/components/forms/WorkloadForm";
 import CsvUploadManager from "@/components/forms/CsvUploadManager";
 import SpreadsheetEditor from "@/components/SpreadsheetEditor";
 import TemplateManager from "@/components/TemplateManager";
-import { ConflictRefinerModal } from "@/components/ConflictRefinerModal";
 import SolverConsoleModal from "@/components/SolverConsoleModal";
 
 export default function DashboardOverview() {
@@ -48,28 +58,20 @@ export default function DashboardOverview() {
     const [isLiveStreaming, setIsLiveStreaming] = useState(false);
     const liveLogsEndRef = useRef<HTMLDivElement | null>(null);
 
-    const [stats, setStats] = useState<{ name: string; value: number | string; icon: React.ComponentType<{ className?: string }>; color: string; bg: string; sub?: string }[]>([
-        { name: "Total Faculty", value: 0 as number | string, icon: Users, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-500/10" },
-        { name: "Available Rooms", value: 0 as number | string, icon: Building, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-500/10" },
-        { name: "Total Workloads", value: 0 as number | string, icon: GraduationCap, color: "text-teal-500", bg: "bg-teal-50 dark:bg-teal-500/10" },
-        { name: "Grid Heatmap (Load)", value: "0%", icon: Database, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-500/10" },
+    const [stats, setStats] = useState<{ name: string; value: number | string; icon: React.ComponentType<{ className?: string }>; tone: "neutral" | "warning" | "destructive"; sub?: string; scheduledPct?: number }[]>([
+        { name: "Total Faculty", value: 0, icon: Users, tone: "neutral" },
+        { name: "Available Rooms", value: 0, icon: Building, tone: "neutral" },
+        { name: "Weekly Demand", value: "0 hrs", icon: GraduationCap, tone: "neutral" },
+        { name: "Grid Load", value: "0%", icon: Database, tone: "neutral" },
     ]);
     const [lastGenerationDate, setLastGenerationDate] = useState<string | null>(null);
     const [lastGenSummary, setLastGenSummary] = useState<{score:number|null; slots:number; status:string; date:string} | null>(null);
-    interface DiagnosisIssue {
-        constraint: string;
-        entity: string;
-        message: string;
-        fix_hint: string;
-        tab_hint: string;
-    }
-    const [conflictDiagnosis, setConflictDiagnosis] = useState<{ total_issues: number; critical: DiagnosisIssue[]; warnings: DiagnosisIssue[] } | null>(null);
     const [instId, setInstId] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState("global");
 
     const router = useRouter();
 
-    const supabase = createClient();
+    const [supabase] = useState(() => createClient());
 
     useEffect(() => {
         const timer = setTimeout(() => { setIsMounted(true); }, 0);
@@ -263,21 +265,22 @@ export default function DashboardOverview() {
             const totalDemand = workloads?.reduce((acc, w) => acc + (w.weekly_hours || 0), 0) || 0;
             const densityRatio = totalCapacity > 0 ? Math.round((totalDemand / totalCapacity) * 100) : 0;
 
-            // Determine density card color
-            let densityColor = "text-emerald-500";
-            let densityBg = "bg-emerald-50 dark:bg-emerald-500/10";
+            // Determine density tone
+            let densityTone: "neutral" | "warning" | "destructive" = "neutral";
             let densityAlert = "";
-            if (densityRatio > 85) { densityColor = "text-amber-500"; densityBg = "bg-amber-50 dark:bg-amber-500/10"; }
-            if (densityRatio > 100) { densityColor = "text-red-500"; densityBg = "bg-red-50 dark:bg-red-500/10"; densityAlert = " !"; }
+            if (densityRatio > 85) { densityTone = "warning"; }
+            if (densityRatio > 100) { densityTone = "destructive"; densityAlert = "!"; }
 
             const latestTs = latestRes.data;
+            let latestSlots = 0;
             if (latestTs) {
                 const schedule = Array.isArray(latestTs.matrix_data)
                     ? latestTs.matrix_data
                     : (latestTs.matrix_data?.schedule ?? []);
+                latestSlots = schedule.length;
                 setLastGenSummary({
                     score: latestTs.matrix_data?.optimality_score ?? null,
-                    slots: schedule.length,
+                    slots: latestSlots,
                     status: latestTs.status,
                     date: new Date(latestTs.created_at).toLocaleString(),
                 });
@@ -287,10 +290,17 @@ export default function DashboardOverview() {
             if (facultyCount > 0 && roomCount > 0) void fetchReadiness(instId);
 
             setStats([
-                { name: "Total Faculty", value: facultyCount, icon: Users, color: "text-blue-500", bg: "bg-blue-50 dark:bg-blue-500/10" },
-                { name: "Available Rooms", value: roomCount, icon: Building, color: "text-purple-500", bg: "bg-purple-50 dark:bg-purple-500/10" },
-                { name: "Weekly Demand", value: `${totalDemand} hrs`, sub: `${workloadsCount} workload${workloadsCount !== 1 ? 's' : ''} configured`, icon: GraduationCap, color: "text-teal-500", bg: "bg-teal-50 dark:bg-teal-500/10" },
-                { name: "Grid Heatmap (Load)", value: `${densityRatio}%${densityAlert}`, icon: Database, color: densityColor, bg: densityBg },
+                { name: "Total Faculty", value: facultyCount, icon: Users, tone: facultyCount === 0 ? "warning" : "neutral", sub: "Active teaching staff" },
+                { name: "Available Rooms", value: roomCount, icon: Building, tone: roomCount === 0 ? "warning" : "neutral", sub: "Active theory & lab rooms" },
+                {
+                    name: "Weekly Demand",
+                    value: `${totalDemand} hrs`,
+                    sub: `${workloadsCount} workload${workloadsCount !== 1 ? "s" : ""} configured`,
+                    icon: GraduationCap,
+                    tone: totalDemand === 0 ? "warning" : "neutral",
+                    scheduledPct: latestSlots > 0 && totalDemand > 0 ? Math.min(100, Math.round((latestSlots / totalDemand) * 100)) : undefined,
+                },
+                { name: "Grid Load", value: `${densityRatio}%${densityAlert}`, icon: Database, tone: densityTone, sub: "Demand vs room capacity" },
             ]);
 
             if (latestTs) {
@@ -674,29 +684,29 @@ export default function DashboardOverview() {
 
     if (!isMounted) {
         return (
-            <div className="w-full h-[60vh] flex items-center justify-center">
-                <div className="text-slate-400 font-medium">Checking live Database state...</div>
+            <div className="flex h-[60vh] w-full items-center justify-center">
+                <div className="text-muted-foreground flex items-center gap-2 text-sm">
+                    <Loader2 className="size-4 animate-spin" />
+                    Loading workspace...
+                </div>
             </div>
         );
     }
 
     return (
-        <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="space-y-6">
 
             {/* Page Header */}
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Overview</h1>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Manage institutional data and trigger timetable generation.</p>
+                    <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+                    <p className="text-muted-foreground mt-0.5 text-sm">
+                        Manage institutional data and trigger timetable generation.
+                    </p>
                 </div>
-                <div className="flex gap-2">
-                    <Button
-                        onClick={exportTemplate}
-                        variant="outline"
-                        size="sm"
-                        className="h-9 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 border-slate-200 dark:border-slate-800"
-                    >
-                        <Download className="w-3.5 h-3.5 mr-1.5" />
+                <div className="flex flex-wrap gap-2">
+                    <Button onClick={exportTemplate} variant="outline" size="sm">
+                        <Download className="mr-1.5 size-3.5" />
                         Export JSON
                     </Button>
                     <Button
@@ -704,405 +714,397 @@ export default function DashboardOverview() {
                         disabled={isSeeding || isClearing}
                         variant="outline"
                         size="sm"
-                        className="h-9 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 border-red-200 dark:border-red-900/30"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
                     >
-                        {isClearing ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <AlertOctagon className="w-3.5 h-3.5 mr-1.5" />}
-                        {isClearing ? "Clearing..." : "Nuke Database"}
+                        {isClearing ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <AlertOctagon className="mr-1.5 size-3.5" />}
+                        {isClearing ? "Clearing..." : "Clear Data"}
                     </Button>
                 </div>
             </div>
 
-            <Dialog open={confirmClearOpen} onOpenChange={(o) => { if (!isClearing) setConfirmClearOpen(o); }}>
-                <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900">
-                    <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2 text-red-600">
-                            <AlertTriangle className="w-5 h-5" />
+            <AlertDialog open={confirmClearOpen} onOpenChange={(o) => { if (!isClearing) setConfirmClearOpen(o); }}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                            <AlertTriangle className="text-destructive size-5" />
                             Clear Institution Data?
-                        </DialogTitle>
-                        <DialogDescription>
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
                             This permanently deletes all workloads, faculty records, and rooms for this institution (active and archived). Generated history is preserved, and this action cannot be undone.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter className="gap-2 sm:gap-0">
-                        <Button variant="outline" disabled={isClearing} onClick={() => setConfirmClearOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button variant="destructive" disabled={isClearing} onClick={() => { void clearDatabase(); }}>
-                            {isClearing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                            Permanently Clear All Data
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            {/* ── Last-Generation Summary Strip ─────────────────────────── */}
-            {lastGenSummary && (
-                <div className="flex flex-wrap items-center gap-3 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
-                    {/* Status badge */}
-                    <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-md ${
-                        lastGenSummary.status === 'success' ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
-                        : lastGenSummary.status === 'success_with_overflow' ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
-                        : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300'
-                    }`}>
-                        <span className="flex items-center gap-1">
-                            {lastGenSummary.status === 'success'
-                                ? <><CheckCircle2 className="w-3 h-3" /> Success</>
-                                : lastGenSummary.status === 'success_with_overflow'
-                                ? <><AlertTriangle className="w-3 h-3" /> Overflow</>
-                                : <><XCircle className="w-3 h-3" /> Failed</>}
-                        </span>
-                    </span>
-                    {/* Score mini-bar */}
-                    {lastGenSummary.score != null && (
-                        <div className="flex items-center gap-2">
-                            <div className="w-20 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                                <div
-                                    className={`h-full rounded-full ${
-                                        lastGenSummary.score >= 90 ? 'bg-emerald-500' : lastGenSummary.score >= 70 ? 'bg-amber-500' : 'bg-red-500'
-                                    }`}
-                                    style={{ width: `${lastGenSummary.score}%` }}
-                                />
-                            </div>
-                            <span className="text-xs font-bold text-slate-700 dark:text-slate-300">{lastGenSummary.score}/100</span>
-                        </div>
-                    )}
-                    <span className="text-xs text-slate-500">{lastGenSummary.slots} slots scheduled</span>
-                    <span className="text-xs text-slate-400 ml-auto">{lastGenSummary.date}</span>
-                    <button onClick={() => router.push('/dashboard/history')} className="text-[10px] font-semibold text-violet-600 dark:text-violet-400 hover:underline shrink-0">View History →</button>
-                </div>
-            )}
-
-            {/* ── AI Solver Engine Card ───────────────────────────────────── */}
-            <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-md relative overflow-hidden transition-all duration-300 hover:shadow-lg hover:border-violet-200 dark:hover:border-violet-800/40">
-                {/* Ambient glow */}
-                <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-violet-500/6 to-transparent blur-[80px] rounded-full pointer-events-none" />
-
-                <CardHeader className="pb-4">
-                    {/* Title row with inline refresh */}
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2.5">
-                            <div className="relative">
-                                <div className="w-8 h-8 rounded-xl bg-violet-600 flex items-center justify-center shadow-md shadow-violet-500/30">
-                                    <BarChart3 className="w-4 h-4 text-white" />
-                                </div>
-                                <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white dark:border-slate-900 animate-pulse" />
-                            </div>
-                            <div>
-                                <CardTitle className="text-lg font-bold leading-tight">AI Solver Engine</CardTitle>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Generate a collision-free timetable conforming to all constraints</p>
-                            </div>
-                        </div>
-                        {/* Small icon-only refresh button */}
-                        <button
-                            onClick={fetchDashboardStats}
-                            title="Re-run pre-flight checks"
-                            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 transition-all hover:shadow-sm shrink-0"
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={isClearing}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={isClearing}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                void clearDatabase();
+                            }}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                         >
-                            <RefreshCcw className="w-3.5 h-3.5" />
-                        </button>
-                    </div>
+                            {isClearing && <Loader2 className="mr-2 size-4 animate-spin" />}
+                            Permanently Clear All Data
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
-                    {/* Pre-flight readiness panel */}
-                    <div className="mt-4">
-                        {readiness ? (
-                            <div className={`rounded-xl border p-3.5 ${
-                                readiness.ready
-                                    ? 'bg-emerald-50/80 border-emerald-200 dark:bg-emerald-900/10 dark:border-emerald-800/40'
-                                    : 'bg-red-50/80 border-red-200 dark:bg-red-900/10 dark:border-red-800/40'
-                            }`}>
-                                <div className="flex items-center gap-2.5">
-                                    <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                                        readiness.ready
-                                            ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600'
-                                            : 'bg-red-100 dark:bg-red-900/30 text-red-600'
-                                    }`}>
-                                        {readiness.ready
-                                            ? <CheckCircle2 className="w-4 h-4" />
-                                            : <AlertCircle className="w-4 h-4" />}
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className={`text-sm font-semibold ${
-                                            readiness.ready ? 'text-emerald-800 dark:text-emerald-200' : 'text-red-800 dark:text-red-200'
-                                        }`}>
-                                            {readiness.ready ? 'Pre-Flight Checks Passed' : `${readiness.total_issues} issue(s) detected`}
-                                        </p>
-                                        {/* Score bar */}
-                                        <div className="mt-1.5 flex items-center gap-2">
-                                            <div className="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                                                <div
-                                                    className={`h-full rounded-full transition-all duration-700 ${
-                                                        readiness.score >= 90 ? 'bg-emerald-500' :
-                                                        readiness.score >= 60 ? 'bg-amber-500' : 'bg-red-500'
-                                                    }`}
-                                                    style={{ width: `${readiness.score}%` }}
-                                                />
-                                            </div>
-                                            <span className={`text-[10px] font-bold shrink-0 ${
-                                                readiness.score >= 90 ? 'text-emerald-600 dark:text-emerald-400' :
-                                                readiness.score >= 60 ? 'text-amber-600 dark:text-amber-400' : 'text-red-600 dark:text-red-400'
-                                            }`}>{readiness.score}/100</span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Issues list — wraps on mobile */}
-                                {!readiness.ready && readiness.critical && readiness.critical.length > 0 && (
-                                    <div className="mt-3 space-y-1.5">
-                                        {readiness.critical.map((iss, i: number) => (
-                                            <div key={i} className="bg-white dark:bg-slate-800/80 rounded-lg border border-red-100 dark:border-red-900/30 p-2.5">
-                                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                                    <p className="text-xs text-slate-700 dark:text-slate-300 flex-1 min-w-0">
-                                                        <span className="font-bold text-red-600 dark:text-red-400 mr-1">[{iss.constraint}]</span>
-                                                        {iss.message}
-                                                    </p>
-                                                    {iss.tab_hint && (
-                                                        <button
-                                                            className="shrink-0 text-[11px] font-semibold text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800 rounded-md px-2 py-0.5 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors flex items-center gap-1"
-                                                            onClick={() => {
-                                                                const m: Record<string, string> = { rooms: "rooms", faculty: "faculty", workloads: "workloads", global: "global" };
-                                                                if (iss.tab_hint && m[iss.tab_hint]) {
-                                                                    setActiveTab(m[iss.tab_hint]);
-                                                                    document.getElementById("data-ingestion-card")?.scrollIntoView({ behavior: "smooth" });
-                                                                } else router.push("/dashboard/manage");
-                                                            }}
-                                                        >
-                                                            Fix <ChevronRight className="w-3 h-3" />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="p-3 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-900/30 dark:border-slate-800/50 flex items-center gap-2.5">
-                                <div className="w-4 h-4 rounded-full border-2 border-slate-300 border-t-blue-500 animate-spin shrink-0" />
-                                <span className="text-sm text-slate-500">Running pre-flight diagnostics...</span>
-                            </div>
-                        )}
-                    </div>
-                </CardHeader>
-
-                <CardContent className="pt-0 pb-5 px-6">
-                    <motion.div
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        className="space-y-3"
-                    >
-                                {/* Premium centered CTA — not full-width */}
-                                <div className="flex justify-center py-1">
-                                    <Button
-                                        onClick={startGeneration}
-                                        className={`relative h-11 px-8 rounded-full text-sm font-bold text-white shadow-lg transition-all duration-200 hover:scale-[1.03] active:scale-[0.97] overflow-hidden ${
-                                            isDbReady
-                                                ? "bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 shadow-violet-500/40 hover:shadow-violet-500/60 hover:shadow-xl"
-                                                : "bg-slate-400 dark:bg-slate-700 shadow-none cursor-not-allowed"
-                                        }`}
-                                    >
-                                        {isDbReady && (
-                                            <>
-                                                <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent animate-shimmer pointer-events-none" />
-                                                <span className="absolute inset-0 rounded-full ring-1 ring-white/20 pointer-events-none" />
-                                            </>
-                                        )}
-                                        <Play className={`w-4 h-4 mr-2 shrink-0 relative z-10 ${isDbReady ? "fill-white/30" : "fill-white/10"}`} />
-                                        <span className="relative z-10 tracking-wide">{isDbReady ? "Generate Timetable" : "Setup Required"}</span>
-                                    </Button>
-                                </div>
-
-                                {/* Smart Suggestions — from readiness data */}
-                                {readiness && readiness.warnings && readiness.warnings.length > 0 && (
-                                    <div className="rounded-xl border border-amber-200 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-900/10 overflow-hidden">
-                                        <div className="flex items-center gap-1.5 px-3 py-2 border-b border-amber-200/60 dark:border-amber-800/30">
-                                            <span>ðŸ’¡</span>
-                                            <p className="text-[10px] font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400">Smart Suggestions</p>
-                                            <span className="ml-auto text-[10px] font-semibold text-amber-600 dark:text-amber-500 bg-amber-100 dark:bg-amber-900/40 px-1.5 py-0.5 rounded-full">{readiness.warnings.length}</span>
-                                        </div>
-                                        <div className="divide-y divide-amber-100 dark:divide-amber-800/20">
-                                            {readiness.warnings.slice(0, 4).map((w, i: number) => (
-                                                <div key={i} className="flex items-start gap-2 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                                                    <span className="shrink-0 mt-0.5 text-amber-500">â€º</span>
-                                                    <span className="flex-1">{w.message ?? JSON.stringify(w)}</span>
-                                                    {w.tab_hint && (
-                                                        <button
-                                                            onClick={() => {
-                                                                const m: Record<string,string> = { rooms: "rooms", faculty: "faculty", workloads: "workloads", global: "global" };
-                                                                if (w.tab_hint && m[w.tab_hint]) { setActiveTab(m[w.tab_hint]); document.getElementById("data-ingestion-card")?.scrollIntoView({ behavior: "smooth" }); }
-                                                                else router.push("/dashboard/manage");
-                                                            }}
-                                                            className="shrink-0 text-[10px] font-semibold text-amber-600 dark:text-amber-400 border border-amber-300 dark:border-amber-700 rounded px-1.5 py-0.5 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors flex items-center gap-0.5"
-                                                        >
-                                                            Fix <ChevronRight className="w-2.5 h-2.5" />
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                        <p className="text-[10px] text-amber-600 dark:text-amber-500 px-3 py-1.5 border-t border-amber-200/60 dark:border-amber-800/30">Ghost-room fallback handles unresolvable slots automatically.</p>
-                                    </div>
-                                )}
-
-                                {/* Compact hint row */}
-                                <div className="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500 px-0.5">
-                                    <span className="flex items-center gap-1">
-                                        <Clock className="w-3.5 h-3.5" />
-                                        Solving time varies with dataset size
-                                    </span>
-                                    <span className="text-blue-500 dark:text-blue-400 font-medium">Pinned slots stay fixed on shuffle</span>
-                                </div>
-
-                                {/* ── Inline Live / Last Log Panel ────────────────────────── */}
-                                {(isLiveStreaming || lastRunLogs.length > 0) && (
-                                    <div className="rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
-                                        {/* panel header */}
-                                        <div className="flex items-center justify-between px-3.5 py-2 bg-slate-900 border-b border-slate-800">
-                                            <div className="flex items-center gap-2">
-                                                <div className="flex gap-1">
-                                                    <div className="w-2 h-2 rounded-full bg-red-500/70" />
-                                                    <div className="w-2 h-2 rounded-full bg-amber-500/70" />
-                                                    <div className="w-2 h-2 rounded-full bg-emerald-500/70" />
-                                                </div>
-                                                <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider">
-                                                    {isLiveStreaming ? "Live Engine Feed" : "Last Engine Trace"}
-                                                </span>
-                                                {isLiveStreaming && (
-                                                    <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-mono">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                                        SOLVING
-                                                    </span>
-                                                )}
-                                                {!isLiveStreaming && lastRunScore !== null && (
-                                                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                                                        lastRunScore >= 90 ? 'bg-emerald-900/50 text-emerald-400' :
-                                                        lastRunScore >= 70 ? 'bg-amber-900/50 text-amber-400' :
-                                                        'bg-red-900/50 text-red-400'
-                                                    }`}>Score {lastRunScore}/100</span>
-                                                )}
-                                            </div>
-                                            {!isLiveStreaming && (
-                                                <span className="text-[10px] text-slate-600 font-mono">{lastGenerationDate}</span>
-                                            )}
-                                        </div>
-
-                                        {/* log lines */}
-                                        <div className="p-3 font-mono text-[11px] text-slate-400 space-y-0.5 max-h-36 overflow-y-auto custom-scrollbar">
-                                            {(isLiveStreaming ? liveLogs : (showAllLogs ? lastRunLogs : lastRunLogs.slice(-5))).map((line, i) => (
-                                                <div key={i} className={`leading-relaxed ${
-                                                    line.includes('[ERROR]') || line.includes('FATAL') ? 'text-red-400' :
-                                                    line.includes('[SUCCESS]') || line.includes('OPTIMAL') ? 'text-emerald-400' :
-                                                    line.includes('[STEP') ? 'text-violet-400 font-semibold' :
-                                                    'text-slate-400'
-                                                }`}>{line}</div>
-                                            ))}
-                                            <div ref={liveLogsEndRef} />
-                                        </div>
-
-                                        {/* show-all toggle (only for last run, not live) */}
-                                        {!isLiveStreaming && lastRunLogs.length > 5 && (
-                                            <button
-                                                onClick={() => setShowAllLogs(p => !p)}
-                                                className="w-full py-1.5 text-[10px] font-mono text-slate-600 hover:text-slate-400 hover:bg-slate-900/60 transition-colors border-t border-slate-800"
-                                            >
-                                                {showAllLogs ? '▲ Collapse' : `▼ Show all ${lastRunLogs.length} lines`}
-                                            </button>
-                                        )}
-
-                                        {/* View in History shortcut */}
-                                        {!isLiveStreaming && lastRunLogs.length > 0 && (
-                                            <button
-                                                onClick={() => router.push('/dashboard/history')}
-                                                className="w-full flex items-center justify-center gap-1.5 py-1.5 text-[10px] font-mono text-violet-500 hover:text-violet-400 hover:bg-violet-950/30 transition-colors border-t border-slate-800"
-                                            >
-                                                <ScrollText className="w-3 h-3" />
-                                                View Full Logs in Generation History
-                                                <ChevronRight className="w-3 h-3" />
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-                            </motion.div>
-                </CardContent>
-
-            </Card>
-
-            {/* ── KPI Cards ─────────────────────────────────────────────────────── */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* KPI Cards (Studio Admin MetricCards pattern) */}
+            <div className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:shadow-xs sm:grid-cols-2 xl:grid-cols-4">
                 {stats.map((stat) => {
-                    const numVal = typeof stat.value === 'number' ? stat.value : parseFloat(String(stat.value));
-                    const isPercent = String(stat.value).includes('%');
-                    const status: { label: string; color: string } =
-                        isPercent
-                            ? numVal > 100
-                                ? { label: "Over capacity", color: "text-red-500" }
-                                : numVal > 85
-                                    ? { label: "High load", color: "text-amber-500" }
-                                    : { label: "Healthy", color: "text-emerald-500" }
-                            : numVal === 0
-                                ? { label: "Not configured", color: "text-amber-500" }
-                                : { label: "Configured", color: "text-emerald-500" };
-
-                    // left-border color per card
-                    const borderColor =
-                        stat.color.includes('blue') ? 'border-l-blue-500'
-                        : stat.color.includes('purple') ? 'border-l-purple-500'
-                        : stat.color.includes('teal') ? 'border-l-teal-500'
-                        : stat.color.includes('emerald') ? 'border-l-emerald-500'
-                        : stat.color.includes('amber') ? 'border-l-amber-500'
-                        : 'border-l-red-500';
-
-                    const gradientFrom =
-                        stat.color.includes('blue') ? 'from-blue-50/70 dark:from-blue-900/10'
-                        : stat.color.includes('purple') ? 'from-purple-50/70 dark:from-purple-900/10'
-                        : stat.color.includes('teal') ? 'from-teal-50/70 dark:from-teal-900/10'
-                        : stat.color.includes('emerald') ? 'from-emerald-50/70 dark:from-emerald-900/10'
-                        : stat.color.includes('amber') ? 'from-amber-50/70 dark:from-amber-900/10'
-                        : 'from-red-50/70 dark:from-red-900/10';
+                    const numVal = typeof stat.value === "number" ? stat.value : parseFloat(String(stat.value));
+                    const isPercent = String(stat.value).includes("%");
+                    const badgeLabel = isPercent
+                        ? numVal > 100
+                            ? "Over capacity"
+                            : numVal > 85
+                                ? "High load"
+                                : "Healthy"
+                        : numVal === 0
+                            ? "Not configured"
+                            : "Configured";
+                    const badgeVariant =
+                        stat.tone === "destructive"
+                            ? "destructive"
+                            : stat.tone === "warning"
+                                ? "outline"
+                                : "secondary";
+                    const Icon = stat.icon;
 
                     return (
-                        <Card
-                            key={stat.name}
-                            className={`border-l-4 ${borderColor} bg-white dark:bg-slate-900 bg-gradient-to-br ${gradientFrom} dark:to-slate-900 shadow-sm transition-all duration-300 hover:shadow-md hover:-translate-y-0.5 cursor-default overflow-hidden`}
-                        >
-                            <CardContent className="p-5">
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">{stat.name}</p>
-                                        <h3 className={`text-3xl font-black mt-1.5 leading-none ${stat.color}`}>{stat.value}</h3>
-                                        {stat.sub && (
-                                            <p className="text-[11px] text-slate-400 mt-0.5">{stat.sub}</p>
-                                        )}
-                                        <p className={`text-[11px] font-medium mt-1.5 flex items-center gap-1 ${status.color}`}>
-                                            {status.label === "Over capacity" || status.label === "High load"
-                                                ? <><AlertTriangle className="w-3 h-3" />{status.label}</>
-                                                : status.label === "Not configured"
-                                                    ? <><AlertCircle className="w-3 h-3" />{status.label}</>
-                                                    : <><CheckCircle2 className="w-3 h-3" />{status.label}</>}
-                                        </p>
-                                        {/* Completion bar for Weekly Demand card */}
-                                        {stat.name === "Weekly Demand" && lastGenSummary && lastGenSummary.slots > 0 && numVal > 0 && (
-                                            <div className="mt-2">
-                                                <div className="flex justify-between text-[9px] text-slate-400 mb-0.5">
-                                                    <span>Scheduled</span>
-                                                    <span>{Math.min(100, Math.round((lastGenSummary.slots / numVal) * 100))}%</span>
-                                                </div>
-                                                <div className="w-full h-1 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
-                                                    <div className="h-full rounded-full bg-teal-500 transition-all" style={{ width: `${Math.min(100, Math.round((lastGenSummary.slots / numVal) * 100))}%` }} />
-                                                </div>
-                                            </div>
-                                        )}
+                        <Card key={stat.name} className="gap-3 py-5">
+                            <CardHeader className="gap-2 pb-0">
+                                <div className="flex items-center justify-between">
+                                    <div className="bg-muted text-muted-foreground flex size-7 items-center justify-center rounded-lg border">
+                                        <Icon className="size-4" />
                                     </div>
-                                    <div className={`w-11 h-11 rounded-2xl ${stat.bg} flex items-center justify-center shadow-inner shrink-0`}>
-                                        <stat.icon className={`w-5 h-5 ${stat.color}`} />
-                                    </div>
+                                    <Badge variant={badgeVariant} className="gap-1 text-[11px] font-medium">
+                                        {stat.tone === "destructive" || stat.tone === "warning" ? (
+                                            <AlertTriangle className="size-3" />
+                                        ) : (
+                                            <CheckCircle2 className="size-3" />
+                                        )}
+                                        {badgeLabel}
+                                    </Badge>
                                 </div>
+                                <CardDescription>{stat.name}</CardDescription>
+                            </CardHeader>
+                            <CardContent className="flex flex-col gap-1.5">
+                                <div className="text-3xl leading-none font-medium tracking-tight tabular-nums">
+                                    {stat.value}
+                                </div>
+                                {stat.sub && (
+                                    <p className="text-muted-foreground text-xs">{stat.sub}</p>
+                                )}
+                                {stat.scheduledPct !== undefined && (
+                                    <div className="mt-1 space-y-1">
+                                        <div className="text-muted-foreground flex justify-between text-[11px] tabular-nums">
+                                            <span>Scheduled</span>
+                                            <span>{stat.scheduledPct}%</span>
+                                        </div>
+                                        <Progress value={stat.scheduledPct} className="h-1.5" />
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     );
                 })}
             </div>
 
-            {/* Constraint Templates — Phase 31 */}
+            {/* Last-Generation Summary Strip */}
+            {lastGenSummary && (
+                <div className="bg-card flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 shadow-xs">
+                    <Badge
+                        variant={
+                            lastGenSummary.status === "success"
+                                ? "secondary"
+                                : lastGenSummary.status === "success_with_overflow"
+                                    ? "outline"
+                                    : "destructive"
+                        }
+                        className="gap-1"
+                    >
+                        {lastGenSummary.status === "success" ? (
+                            <>
+                                <CheckCircle2 className="size-3" />
+                                Success
+                            </>
+                        ) : lastGenSummary.status === "success_with_overflow" ? (
+                            <>
+                                <AlertTriangle className="size-3" />
+                                Overflow
+                            </>
+                        ) : (
+                            <>
+                                <XCircle className="size-3" />
+                                Failed
+                            </>
+                        )}
+                    </Badge>
+                    {lastGenSummary.score != null && (
+                        <div className="flex items-center gap-2">
+                            <Progress value={lastGenSummary.score} className="h-1.5 w-24" />
+                            <span className="text-xs font-medium tabular-nums">
+                                {lastGenSummary.score}/100
+                            </span>
+                        </div>
+                    )}
+                    <span className="text-muted-foreground text-xs tabular-nums">
+                        {lastGenSummary.slots} slots scheduled
+                    </span>
+                    <span className="text-muted-foreground ml-auto text-xs tabular-nums">
+                        {lastGenSummary.date}
+                    </span>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => router.push("/dashboard/history")}
+                    >
+                        View History
+                        <ChevronRight className="ml-1 size-3" />
+                    </Button>
+                </div>
+            )}
+
+            {/* Solver Engine Card */}
+            <Card className="shadow-xs">
+                <CardHeader className="pb-4">
+                    <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3">
+                            <div className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-lg">
+                                <BarChart3 className="size-4" />
+                            </div>
+                            <div>
+                                <CardTitle className="text-base font-semibold tracking-tight">
+                                    Solver Engine
+                                </CardTitle>
+                                <CardDescription className="text-xs">
+                                    Generate a collision-free timetable conforming to all constraints.
+                                </CardDescription>
+                            </div>
+                        </div>
+                        <Button
+                            variant="outline"
+                            size="icon"
+                            className="size-8 shrink-0"
+                            onClick={fetchDashboardStats}
+                            aria-label="Re-run pre-flight checks"
+                            title="Re-run pre-flight checks"
+                        >
+                            <RefreshCcw className="size-3.5" />
+                        </Button>
+                    </div>
+
+                    {/* Pre-flight readiness panel */}
+                    <div className="mt-3">
+                        {readiness ? (
+                            <div
+                                className={`rounded-lg border p-3.5 ${
+                                    readiness.ready
+                                        ? "bg-muted/40 border-border"
+                                        : "border-destructive/30 bg-destructive/5"
+                                }`}
+                            >
+                                <div className="flex items-center gap-3">
+                                    <div className="bg-background flex size-7 shrink-0 items-center justify-center rounded-full border">
+                                        {readiness.ready ? (
+                                            <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-400" />
+                                        ) : (
+                                            <AlertCircle className="text-destructive size-4" />
+                                        )}
+                                    </div>
+                                    <div className="min-w-0 flex-1 space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="text-sm font-medium">
+                                                {readiness.ready
+                                                    ? "Pre-Flight Checks Passed"
+                                                    : `${readiness.total_issues} issue(s) detected`}
+                                            </p>
+                                            <span className="text-muted-foreground text-xs font-medium tabular-nums">
+                                                {readiness.score}/100
+                                            </span>
+                                        </div>
+                                        <Progress value={readiness.score} className="h-1.5" />
+                                    </div>
+                                </div>
+
+                                {!readiness.ready && readiness.critical && readiness.critical.length > 0 && (
+                                    <div className="mt-3 space-y-1.5">
+                                        {readiness.critical.map((iss, i: number) => (
+                                            <div
+                                                key={i}
+                                                className="bg-background flex flex-wrap items-start justify-between gap-2 rounded-md border px-3 py-2"
+                                            >
+                                                <p className="text-xs leading-snug">
+                                                    <span className="text-destructive mr-1.5 font-mono font-medium">
+                                                        [{iss.constraint}]
+                                                    </span>
+                                                    {iss.message}
+                                                </p>
+                                                {iss.tab_hint && (
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="h-6 px-2 text-[11px]"
+                                                        onClick={() => {
+                                                            const m: Record<string, string> = { rooms: "rooms", faculty: "faculty", workloads: "workloads", global: "global" };
+                                                            if (iss.tab_hint && m[iss.tab_hint]) {
+                                                                setActiveTab(m[iss.tab_hint]);
+                                                                document.getElementById("data-ingestion-card")?.scrollIntoView({ behavior: "smooth" });
+                                                            } else router.push("/dashboard/manage");
+                                                        }}
+                                                    >
+                                                        Fix
+                                                        <ChevronRight className="ml-0.5 size-3" />
+                                                    </Button>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="bg-muted/30 flex items-center gap-2.5 rounded-lg border p-3">
+                                <Loader2 className="text-muted-foreground size-4 animate-spin shrink-0" />
+                                <span className="text-muted-foreground text-sm">Running pre-flight diagnostics...</span>
+                            </div>
+                        )}
+                    </div>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                    <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                        <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                            <span className="inline-flex items-center gap-1.5">
+                                <Clock className="size-3.5" />
+                                Solving time varies with dataset size
+                            </span>
+                            <span>Pinned slots stay fixed on shuffle</span>
+                        </div>
+                        <Button
+                            onClick={startGeneration}
+                            disabled={!isDbReady}
+                            size="lg"
+                            className="w-full sm:w-auto"
+                        >
+                            <Play className="mr-2 size-4" />
+                            {isDbReady ? "Generate Timetable" : "Setup Required"}
+                        </Button>
+                    </div>
+
+                    {/* Smart Suggestions */}
+                    {readiness && readiness.warnings && readiness.warnings.length > 0 && (
+                        <div className="bg-muted/20 overflow-hidden rounded-lg border">
+                            <div className="bg-muted/40 flex items-center gap-2 border-b px-3 py-2">
+                                <Lightbulb className="text-muted-foreground size-3.5" />
+                                <p className="text-xs font-medium">Suggestions</p>
+                                <Badge variant="secondary" className="ml-auto h-5 px-1.5 text-[10px] tabular-nums">
+                                    {readiness.warnings.length}
+                                </Badge>
+                            </div>
+                            <div className="divide-y">
+                                {readiness.warnings.slice(0, 4).map((w, i: number) => (
+                                    <div key={i} className="flex items-start gap-2.5 px-3 py-2 text-xs">
+                                        <ChevronRight className="text-muted-foreground mt-0.5 size-3 shrink-0" />
+                                        <span className="flex-1 leading-snug">{w.message ?? JSON.stringify(w)}</span>
+                                        {w.tab_hint && (
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-6 px-2 text-[11px]"
+                                                onClick={() => {
+                                                    const m: Record<string, string> = { rooms: "rooms", faculty: "faculty", workloads: "workloads", global: "global" };
+                                                    if (w.tab_hint && m[w.tab_hint]) {
+                                                        setActiveTab(m[w.tab_hint]);
+                                                        document.getElementById("data-ingestion-card")?.scrollIntoView({ behavior: "smooth" });
+                                                    } else router.push("/dashboard/manage");
+                                                }}
+                                            >
+                                                Fix
+                                            </Button>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                            <p className="text-muted-foreground border-t px-3 py-1.5 text-[11px]">
+                                Ghost-room fallback handles unresolvable slots automatically.
+                            </p>
+                        </div>
+                    )}
+
+                    {/* Inline Live / Last Log Panel */}
+                    {(isLiveStreaming || lastRunLogs.length > 0) && (
+                        <div className="overflow-hidden rounded-lg border bg-zinc-950">
+                            <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-3.5 py-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="font-mono text-[10px] tracking-wider text-zinc-400 uppercase">
+                                        {isLiveStreaming ? "Live Engine Feed" : "Last Engine Trace"}
+                                    </span>
+                                    {isLiveStreaming && (
+                                        <Badge variant="outline" className="h-4 border-emerald-500/40 px-1.5 font-mono text-[10px] text-emerald-400">
+                                            SOLVING
+                                        </Badge>
+                                    )}
+                                    {!isLiveStreaming && lastRunScore !== null && (
+                                        <Badge variant="secondary" className="h-4 px-1.5 font-mono text-[10px] tabular-nums">
+                                            Score {lastRunScore}/100
+                                        </Badge>
+                                    )}
+                                </div>
+                                {!isLiveStreaming && (
+                                    <span className="font-mono text-[10px] text-zinc-500">{lastGenerationDate}</span>
+                                )}
+                            </div>
+
+                            <div className="max-h-36 space-y-0.5 overflow-y-auto p-3 font-mono text-[11px] text-zinc-400">
+                                {(isLiveStreaming ? liveLogs : (showAllLogs ? lastRunLogs : lastRunLogs.slice(-5))).map((line, i) => (
+                                    <div
+                                        key={i}
+                                        className={`leading-relaxed ${
+                                            line.includes("[ERROR]") || line.includes("FATAL")
+                                                ? "text-red-400"
+                                                : line.includes("[SUCCESS]") || line.includes("OPTIMAL")
+                                                    ? "text-emerald-400"
+                                                    : line.includes("[STEP")
+                                                        ? "font-medium text-zinc-200"
+                                                        : "text-zinc-400"
+                                        }`}
+                                    >
+                                        {line}
+                                    </div>
+                                ))}
+                                <div ref={liveLogsEndRef} />
+                            </div>
+
+                            {!isLiveStreaming && lastRunLogs.length > 5 && (
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAllLogs((p) => !p)}
+                                    className="w-full border-t border-zinc-800 py-1.5 font-mono text-[10px] text-zinc-400 transition-colors hover:bg-zinc-900 hover:text-zinc-200"
+                                >
+                                    {showAllLogs ? "Collapse trace" : `Show all ${lastRunLogs.length} lines`}
+                                </button>
+                            )}
+
+                            {!isLiveStreaming && lastRunLogs.length > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => router.push("/dashboard/history")}
+                                    className="flex w-full items-center justify-center gap-1.5 border-t border-zinc-800 py-1.5 font-mono text-[10px] text-zinc-300 transition-colors hover:bg-zinc-900"
+                                >
+                                    <ScrollText className="size-3" />
+                                    View Full Logs in Generation History
+                                    <ChevronRight className="size-3" />
+                                </button>
+                            )}
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+
+            {/* Constraint Templates */}
             {instId && (
                 <TemplateManager
                     institutionId={instId}
@@ -1110,178 +1112,154 @@ export default function DashboardOverview() {
                 />
             )}
 
-
-            <div className="w-full space-y-4 pb-8">
-                {/* Main Data Ingestion (Full Width) */}
-                <div className="w-full space-y-4">
-                    <Card id="data-ingestion-card" className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm h-full">
-                        <CardHeader>
-                            <CardTitle>Master Data Ingestion</CardTitle>
-                            <CardDescription>Upload or modify institutional constraints and capacities.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                                {/* ── Startup-grade tab navigation ─────────────────────────── */}
-                                <TabsList className="w-full h-auto p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto flex-nowrap whitespace-nowrap flex gap-0.5 mb-5">
-                                    {[
-                                        { value: "global", icon: <Settings className="w-3.5 h-3.5" />, label: "Global Settings", activeClass: "data-[state=active]:from-blue-600 data-[state=active]:to-indigo-600" },
-                                        { value: "csv", icon: <UploadCloud className="w-3.5 h-3.5" />, label: "Upload CSV", activeClass: "data-[state=active]:from-emerald-600 data-[state=active]:to-teal-600" },
-                                        { value: "rooms", icon: <Building className="w-3.5 h-3.5" />, label: "Rooms", activeClass: "data-[state=active]:from-blue-600 data-[state=active]:to-indigo-600" },
-                                        { value: "faculty", icon: <Users className="w-3.5 h-3.5" />, label: "Faculty", activeClass: "data-[state=active]:from-blue-600 data-[state=active]:to-indigo-600" },
-                                        { value: "workloads", icon: <BookOpen className="w-3.5 h-3.5" />, label: "Workloads", activeClass: "data-[state=active]:from-blue-600 data-[state=active]:to-indigo-600" },
-                                        { value: "demo_data", icon: <FlaskConical className="w-3.5 h-3.5" />, label: "Demo Environment", activeClass: "data-[state=active]:from-teal-600 data-[state=active]:to-emerald-600" },
-                                    ].map(tab => (
+            <div className="w-full pb-8">
+                <Card id="data-ingestion-card" className="shadow-xs">
+                    <CardHeader>
+                        <CardTitle className="text-base font-semibold tracking-tight">
+                            Master Data Ingestion
+                        </CardTitle>
+                        <CardDescription>
+                            Upload or modify institutional constraints and capacities.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                            <TabsList className="mb-5 flex h-auto w-full flex-nowrap gap-1 overflow-x-auto p-1 whitespace-nowrap">
+                                {[
+                                    { value: "global", icon: Settings, label: "Global Settings" },
+                                    { value: "csv", icon: UploadCloud, label: "Upload CSV" },
+                                    { value: "rooms", icon: Building, label: "Rooms" },
+                                    { value: "faculty", icon: Users, label: "Faculty" },
+                                    { value: "workloads", icon: BookOpen, label: "Workloads" },
+                                    { value: "demo_data", icon: FlaskConical, label: "Demo Environment" },
+                                ].map((tab) => {
+                                    const Icon = tab.icon;
+                                    return (
                                         <TabsTrigger
                                             key={tab.value}
                                             value={tab.value}
-                                            className={`
-                                                flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex-shrink-0
-                                                text-slate-500 dark:text-slate-400
-                                                hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800/60
-                                                data-[state=active]:bg-gradient-to-r ${tab.activeClass}
-                                                data-[state=active]:text-white
-                                                data-[state=active]:shadow-md
-                                            `}
+                                            className="flex shrink-0 items-center gap-1.5 px-3 py-1.5 text-xs font-medium"
                                         >
-                                            {tab.icon}
+                                            <Icon className="size-3.5" />
                                             <span>{tab.label}</span>
                                         </TabsTrigger>
-                                    ))}
-                                </TabsList>
+                                    );
+                                })}
+                            </TabsList>
 
-                                {/* ── Form content areas — consistent min-height prevents layout jump ── */}
-                                <TabsContent value="global" className="mt-0">
-                                    <div className="min-h-[420px]">
-                                        <InstitutionForm onSuccess={() => { toast.success("Global constraints saved!"); fetchDashboardStats(); }} />
-                                    </div>
-                                </TabsContent>
+                            <TabsContent value="global" className="mt-0">
+                                <div className="min-h-[420px]">
+                                    <InstitutionForm onSuccess={() => { toast.success("Global constraints saved!"); fetchDashboardStats(); }} />
+                                </div>
+                            </TabsContent>
 
-                                <TabsContent value="csv" className="mt-0">
-                                    <div className="min-h-[420px]">
-                                        <CsvUploadManager onSuccess={() => fetchDashboardStats()} />
-                                    </div>
-                                </TabsContent>
+                            <TabsContent value="csv" className="mt-0">
+                                <div className="min-h-[420px]">
+                                    <CsvUploadManager onSuccess={() => fetchDashboardStats()} />
+                                </div>
+                            </TabsContent>
 
-                                <TabsContent value="rooms" className="mt-0">
-                                    <div className="min-h-[420px]">
-                                        <SpreadsheetEditor type="rooms" onSuccess={() => { toast.success("Room added!"); fetchDashboardStats(); }}>
-                                            <RoomForm onSuccess={() => { toast.success("Room added!"); fetchDashboardStats(); }} />
-                                        </SpreadsheetEditor>
-                                    </div>
-                                </TabsContent>
+                            <TabsContent value="rooms" className="mt-0">
+                                <div className="min-h-[420px]">
+                                    <SpreadsheetEditor type="rooms" onSuccess={() => { toast.success("Room added!"); fetchDashboardStats(); }}>
+                                        <RoomForm onSuccess={() => { toast.success("Room added!"); fetchDashboardStats(); }} />
+                                    </SpreadsheetEditor>
+                                </div>
+                            </TabsContent>
 
-                                <TabsContent value="faculty" className="mt-0">
-                                    <div className="min-h-[420px]">
-                                        <SpreadsheetEditor type="faculty" onSuccess={() => { toast.success("Faculty saved!"); fetchDashboardStats(); }}>
-                                            <FacultyForm onSuccess={() => { toast.success("Faculty settings saved!"); fetchDashboardStats(); }} />
-                                        </SpreadsheetEditor>
-                                    </div>
-                                </TabsContent>
+                            <TabsContent value="faculty" className="mt-0">
+                                <div className="min-h-[420px]">
+                                    <SpreadsheetEditor type="faculty" onSuccess={() => { toast.success("Faculty saved!"); fetchDashboardStats(); }}>
+                                        <FacultyForm onSuccess={() => { toast.success("Faculty settings saved!"); fetchDashboardStats(); }} />
+                                    </SpreadsheetEditor>
+                                </div>
+                            </TabsContent>
 
-                                <TabsContent value="workloads" className="mt-0">
-                                    <div className="min-h-[420px]">
-                                        <SpreadsheetEditor type="workloads" onSuccess={() => { toast.success("Workload saved!"); fetchDashboardStats(); }}>
-                                            <WorkloadForm onSuccess={() => { toast.success("Workload mapped successfully!"); fetchDashboardStats(); }} />
-                                        </SpreadsheetEditor>
-                                    </div>
-                                </TabsContent>
+                            <TabsContent value="workloads" className="mt-0">
+                                <div className="min-h-[420px]">
+                                    <SpreadsheetEditor type="workloads" onSuccess={() => { toast.success("Workload saved!"); fetchDashboardStats(); }}>
+                                        <WorkloadForm onSuccess={() => { toast.success("Workload mapped successfully!"); fetchDashboardStats(); }} />
+                                    </SpreadsheetEditor>
+                                </div>
+                            </TabsContent>
 
-                                <TabsContent value="demo_data" className="mt-0">
-                                    <div className="min-h-[420px] rounded-xl border border-teal-200 dark:border-teal-800/40 bg-teal-50/30 dark:bg-teal-900/5 p-5 flex flex-col gap-4">
-                                        {/* Header */}
-                                        <div className="flex items-start gap-3">
-                                            <div className="w-9 h-9 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center shrink-0 mt-0.5">
-                                                <FlaskConical className="w-5 h-5 text-teal-600 dark:text-teal-400" />
-                                            </div>
-                                            <div>
-                                                <h3 className="font-semibold text-slate-900 dark:text-slate-50 flex items-center gap-2">
-                                                    Demo Environment
-                                                    <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
-                                                </h3>
-                                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                                    Select a preset scenario, click <span className="font-semibold text-teal-600 dark:text-teal-400">Save to Database</span>, then <span className="font-semibold text-teal-600 dark:text-teal-400">Generate Timetable</span> above.
-                                                </p>
-                                            </div>
+                            <TabsContent value="demo_data" className="mt-0">
+                                <div className="bg-muted/20 flex min-h-[420px] flex-col gap-4 rounded-lg border p-5">
+                                    <div className="flex items-start gap-3">
+                                        <div className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-lg border">
+                                            <FlaskConical className="text-muted-foreground size-4" />
                                         </div>
-
-                                        {/* Preset selector */}
-                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                            {DEMO_PRESETS.map((p, i) => (
-                                                <button
-                                                    key={i}
-                                                    onClick={() => { setSelectedPreset(i); setJsonPayload(JSON.stringify(p.json, null, 2)); }}
-                                                    className={`text-left p-3 rounded-xl border-2 transition-all text-xs font-semibold ${selectedPreset === i ? "border-teal-500 bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-200 shadow-md shadow-teal-500/10" : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-teal-300"}`}
-                                                >
-                                                    {p.label}
-                                                </button>
-                                            ))}
+                                        <div>
+                                            <h3 className="text-sm font-semibold">Demo Environment</h3>
+                                            <p className="text-muted-foreground mt-0.5 text-xs">
+                                                Select a preset scenario, click <span className="text-foreground font-medium">Save to Database</span>, then run <span className="text-foreground font-medium">Generate Timetable</span> above.
+                                            </p>
                                         </div>
+                                    </div>
 
-                                        {/* Description */}
-                                        <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs text-slate-600 dark:text-slate-400">
-                                            {DEMO_PRESETS[selectedPreset].description}
-                                        </div>
-
-                                        {/* JSON editor */}
-                                        <textarea
-                                            value={jsonPayload}
-                                            onChange={(e) => setJsonPayload(e.target.value)}
-                                            className="flex-1 w-full min-h-[200px] p-4 font-mono text-xs rounded-xl border-2 border-teal-200 dark:border-teal-800/50 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-inner resize-y"
-                                            spellCheck="false"
-                                        />
-
-                                        {/* Actions */}
-                                        <div className="flex gap-3">
-                                            <Button
-                                                onClick={seedDatabase}
-                                                disabled={isSeeding || isClearing}
-                                                className="flex-1 h-10 bg-teal-600 hover:bg-teal-700 text-white shadow-md shadow-teal-500/20 rounded-xl text-sm font-semibold"
+                                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                        {DEMO_PRESETS.map((p, i) => (
+                                            <button
+                                                key={i}
+                                                type="button"
+                                                onClick={() => { setSelectedPreset(i); setJsonPayload(JSON.stringify(p.json, null, 2)); }}
+                                                className={`rounded-lg border p-3 text-left text-xs font-medium transition-colors ${
+                                                    selectedPreset === i
+                                                        ? "border-primary bg-primary/5 text-foreground"
+                                                        : "bg-background text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                                                }`}
                                             >
-                                                {isSeeding
-                                                    ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Importing...</>
-                                                    : <><Database className="w-4 h-4 mr-2" />Save to Database</>}
-                                            </Button>
-                                            <Button
-                                                onClick={clearDatabase}
-                                                disabled={isSeeding || isClearing}
-                                                variant="outline"
-                                                className="h-10 px-4 border-red-200 dark:border-red-900/30 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl text-sm"
-                                            >
-                                                {isClearing ? <Loader2 className="w-4 h-4 animate-spin" /> : <AlertOctagon className="w-4 h-4" />}
-                                            </Button>
-                                        </div>
+                                                {p.label}
+                                            </button>
+                                        ))}
                                     </div>
-                                </TabsContent>
-                            </Tabs>
-                        </CardContent>
-                    </Card>
-                </div>
 
+                                    <div className="bg-background text-muted-foreground rounded-lg border px-3 py-2 text-xs">
+                                        {DEMO_PRESETS[selectedPreset].description}
+                                    </div>
+
+                                    <Textarea
+                                        value={jsonPayload}
+                                        onChange={(e) => setJsonPayload(e.target.value)}
+                                        className="min-h-[200px] flex-1 resize-y font-mono text-xs"
+                                        spellCheck={false}
+                                    />
+
+                                    <div className="flex gap-2">
+                                        <Button
+                                            onClick={seedDatabase}
+                                            disabled={isSeeding || isClearing}
+                                            className="flex-1"
+                                        >
+                                            {isSeeding ? (
+                                                <>
+                                                    <Loader2 className="mr-2 size-4 animate-spin" />
+                                                    Importing...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Database className="mr-2 size-4" />
+                                                    Save to Database
+                                                </>
+                                            )}
+                                        </Button>
+                                        <Button
+                                            onClick={() => setConfirmClearOpen(true)}
+                                            disabled={isSeeding || isClearing}
+                                            variant="outline"
+                                            size="icon"
+                                            aria-label="Clear institution data"
+                                            className="text-destructive hover:bg-destructive/10 hover:text-destructive border-destructive/30"
+                                        >
+                                            {isClearing ? <Loader2 className="size-4 animate-spin" /> : <AlertOctagon className="size-4" />}
+                                        </Button>
+                                    </div>
+                                </div>
+                            </TabsContent>
+                        </Tabs>
+                    </CardContent>
+                </Card>
             </div>
-
-            {/* Conflict Refiner Modal — Phase 34 */}
-            <ConflictRefinerModal
-                open={!!conflictDiagnosis}
-                diagnosis={conflictDiagnosis}
-                onClose={() => setConflictDiagnosis(null)}
-                onNavigate={(tab) => {
-                    setConflictDiagnosis(null);
-                    // Map tab hints to actual ingestion tabs or navigate to manage page
-                    const tabMap: Record<string, string> = {
-                        rooms: "rooms",
-                        faculty: "faculty",
-                        workloads: "workloads",
-                        global: "global",
-                    };
-                    const mapped = tabMap[tab.toLowerCase()];
-                    if (mapped) {
-                        setActiveTab(mapped);
-                        document.getElementById("data-ingestion-card")?.scrollIntoView({ behavior: "smooth" });
-                    } else {
-                        router.push("/dashboard/manage");
-                    }
-                }}
-            />
 
 
             <SolverConsoleModal 
