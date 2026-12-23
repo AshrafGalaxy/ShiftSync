@@ -15,19 +15,19 @@ interface BreadcrumbProps {
 
 export function Breadcrumb({ items }: BreadcrumbProps) {
   return (
-    <nav className="flex items-center gap-1 text-sm text-slate-600 dark:text-slate-400 mb-6">
+    <nav className="flex items-center gap-1 text-sm text-muted-foreground mb-6">
       {items.map((item, index) => (
         <React.Fragment key={index}>
-          {index > 0 && <ChevronRight className="w-4 h-4 text-slate-400" />}
+          {index > 0 && <ChevronRight className="w-4 h-4 text-muted-foreground/70" />}
           {item.href ? (
             <Link
               href={item.href}
-              className="hover:text-slate-900 dark:hover:text-slate-200 transition-colors"
+              className="hover:text-foreground transition-colors"
             >
               {item.label}
             </Link>
           ) : (
-            <span className="text-slate-900 dark:text-slate-100 font-medium">
+            <span className="text-foreground font-medium">
               {item.label}
             </span>
           )}
