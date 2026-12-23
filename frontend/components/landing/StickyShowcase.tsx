@@ -117,9 +117,9 @@ function ConfigureVisual({ active }: { active: boolean }) {
           transition={{ delay: i * 0.08, duration: 0.4 }}
           className="bg-muted/50 border border-border rounded-lg p-3"
         >
-          <p className="text-[11px] text-muted-foreground mb-1.5">{f.label}</p>
-          <div className={`h-1.5 rounded-full bg-foreground/25 ${f.width}`} />
-          <p className="text-xs text-foreground mt-1.5 font-mono">{f.value}</p>
+          <p className="text-[11px] font-medium text-muted-foreground mb-1">{f.label}</p>
+          <div className={`h-1 rounded-full bg-primary/20 ${f.width}`} />
+          <p className="text-sm font-medium text-foreground mt-1.5 tabular-nums">{f.value}</p>
         </motion.div>
       ))}
       <motion.div
@@ -351,7 +351,7 @@ export function StickyShowcase() {
                       transition={{ duration: 0.35 }}
                     >
                       <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-[11px] font-mono font-bold ${isActive ? "text-foreground" : "text-muted-foreground"}`}>
+                        <span className={`text-[11px] font-semibold tabular-nums tracking-wider ${isActive ? "text-primary" : "text-muted-foreground"}`}>
                           {sec.step}
                         </span>
                         <span className={`font-semibold text-base ${isActive ? "text-foreground" : "text-muted-foreground"}`}>
