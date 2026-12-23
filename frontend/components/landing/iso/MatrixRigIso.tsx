@@ -6,13 +6,15 @@ import "./matrix-rig.css";
 import {
   RIG_AFTER_GANTRY,
   RIG_BEFORE_NEEDLE,
-  RIG_BETWEEN_NEEDLE_AND_GANTRY,
+  RIG_BETWEEN_GANTRY_BACK_AND_FRONT,
+  RIG_BETWEEN_NEEDLE_AND_GANTRY_BACK,
   RIG_COL_CENTRES,
   RIG_COL_STATS,
   RIG_DIAL_R,
   RIG_DIAL_TOP,
   RIG_DIAL_XY,
-  RIG_GANTRY_INNER,
+  RIG_GANTRY_BACK_INNER,
+  RIG_GANTRY_FRONT_INNER,
   RIG_PROJECTION,
   RIG_VIEWBOX,
 } from "./matrix-rig-data";
@@ -23,13 +25,15 @@ const COS_A = Math.cos(AZ);
 const SIN_A = Math.sin(AZ);
 const SIN_E = Math.sin(EL);
 const COS_E = Math.cos(EL);
-const SCALE = RIG_PROJECTION.scale;
+// Must match anatomy iso-kit.mjs UNIT factor so gantry tracks weekday columns accurately.
+const UNIT = Math.sqrt(1.6);
+const K = RIG_PROJECTION.scale * UNIT;
 const [OX, OY] = RIG_PROJECTION.origin;
 
 function project(x: number, y: number, z: number): [number, number] {
   const rx = x * SIN_A - y * COS_A;
   const ry = x * COS_A + y * SIN_A;
-  return [OX + rx * SCALE, OY + (ry * SIN_E - z * COS_E) * SCALE];
+  return [OX + rx * K, OY + (ry * SIN_E - z * COS_E) * K];
 }
 
 function translateAlongX(dx: number): string {
@@ -59,7 +63,8 @@ export interface MatrixRigIsoProps {
 
 export function MatrixRigIso({ className }: MatrixRigIsoProps) {
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const gantryRef = React.useRef<SVGGElement>(null);
+  const gantryBackRef = React.useRef<SVGGElement>(null);
+  const gantryFrontRef = React.useRef<SVGGElement>(null);
   const needleRef = React.useRef<SVGPathElement>(null);
   const activeRef = React.useRef(0);
   const heldRef = React.useRef(false);
@@ -78,7 +83,9 @@ export function MatrixRigIso({ className }: MatrixRigIsoProps) {
     let rafId = 0;
 
     const apply = (x: number, load: number) => {
-      gantryRef.current?.setAttribute("transform", translateAlongX(x));
+      const tx = translateAlongX(x);
+      gantryBackRef.current?.setAttribute("transform", tx);
+      gantryFrontRef.current?.setAttribute("transform", tx);
       needleRef.current?.setAttribute("d", needlePath(load));
     };
 
@@ -138,7 +145,9 @@ export function MatrixRigIso({ className }: MatrixRigIsoProps) {
     activeRef.current = wrapped;
     setActiveIdx(wrapped);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      gantryRef.current?.setAttribute("transform", translateAlongX(RIG_COL_CENTRES[wrapped]));
+      const tx = translateAlongX(RIG_COL_CENTRES[wrapped]);
+      gantryBackRef.current?.setAttribute("transform", tx);
+      gantryFrontRef.current?.setAttribute("transform", tx);
       needleRef.current?.setAttribute("d", needlePath(RIG_COL_STATS[wrapped].load));
     }
   }, []);
@@ -198,11 +207,17 @@ export function MatrixRigIso({ className }: MatrixRigIsoProps) {
           d={INITIAL_NEEDLE}
           style={{ strokeWidth: 1.25 }}
         />
-        <g dangerouslySetInnerHTML={{ __html: RIG_BETWEEN_NEEDLE_AND_GANTRY }} />
+        <g dangerouslySetInnerHTML={{ __html: RIG_BETWEEN_NEEDLE_AND_GANTRY_BACK }} />
         <g
-          ref={gantryRef}
+          ref={gantryBackRef}
           transform={INITIAL_TRANSFORM}
-          dangerouslySetInnerHTML={{ __html: RIG_GANTRY_INNER }}
+          dangerouslySetInnerHTML={{ __html: RIG_GANTRY_BACK_INNER }}
+        />
+        <g dangerouslySetInnerHTML={{ __html: RIG_BETWEEN_GANTRY_BACK_AND_FRONT }} />
+        <g
+          ref={gantryFrontRef}
+          transform={INITIAL_TRANSFORM}
+          dangerouslySetInnerHTML={{ __html: RIG_GANTRY_FRONT_INNER }}
         />
         <g dangerouslySetInnerHTML={{ __html: RIG_AFTER_GANTRY }} />
       </svg>
