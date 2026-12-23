@@ -362,6 +362,15 @@ function FAQ() {
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentPhrase, setCurrentPhrase]   = useState(0);
+  const [isScrolled, setIsScrolled]         = useState(false);
+
+  // Elevate floating navbar once page scrolls past top hero edge
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // §7 — Blur-swap typewriter rotation
   useEffect(() => {
@@ -381,89 +390,101 @@ export default function LandingPage() {
       {/* §1 Grain Overlay */}
       <GrainOverlay />
 
-      {/* ── Navigation ── */}
-      <nav className="fixed top-0 w-full border-b border-border bg-background/80 backdrop-blur-md z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-            <ShiftSyncIcon size={32} variant="tile" />
-            <span className="font-semibold text-lg tracking-tight text-foreground">
-              ShiftSync
-            </span>
-          </Link>
-
-          <div className="hidden md:flex items-center gap-6 lg:gap-8">
-            {NAV_LINKS.map((link) => (
-              <PremiumLink key={link.name} href={link.href} className="text-sm font-medium">
-                {link.name}
-              </PremiumLink>
-            ))}
-          </div>
-
-          <div className="hidden md:flex items-center gap-2.5">
-            <ThemeToggle />
+      {/* ── Navigation (Floating Island with True Midline Centering) ── */}
+      <nav className="fixed top-3 sm:top-4 inset-x-0 z-50 px-4 sm:px-6 pointer-events-none">
+        <div
+          className={`pointer-events-auto mx-auto max-w-6xl rounded-2xl border transition-all duration-300 ${
+            isScrolled || mobileMenuOpen
+              ? "border-border bg-background/90 backdrop-blur-xl shadow-md shadow-primary/[0.05]"
+              : "border-border/70 bg-background/75 backdrop-blur-lg shadow-xs"
+          }`}
+        >
+          <div className="h-14 px-4 sm:px-5 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
             <Link
-              href="/login"
-              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              href="/"
+              className="flex items-center gap-2.5 justify-self-start rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
             >
-              Sign In
+              <ShiftSyncIcon size={28} variant="tile" />
+              <span className="font-semibold text-base tracking-tight text-foreground">
+                ShiftSync
+              </span>
             </Link>
-            <Link href="/register">
-              <PremiumButton icon={<ArrowRight className="w-3.5 h-3.5" />} className="h-9 px-4 text-sm">
-                Get Started
-              </PremiumButton>
-            </Link>
+
+            <div className="hidden md:flex items-center justify-self-center gap-6 lg:gap-7">
+              {NAV_LINKS.map((link) => (
+                <PremiumLink key={link.name} href={link.href} className="text-sm font-medium">
+                  {link.name}
+                </PremiumLink>
+              ))}
+            </div>
+
+            <div className="hidden md:flex items-center justify-self-end gap-2">
+              <ThemeToggle />
+              <Link
+                href="/login"
+                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2.5 py-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+              >
+                Sign In
+              </Link>
+              <Link href="/register">
+                <PremiumButton icon={<ArrowRight className="w-3.5 h-3.5" />} className="h-8.5 px-3.5 text-sm">
+                  Get Started
+                </PremiumButton>
+              </Link>
+            </div>
+
+            <div className="flex items-center gap-1 md:hidden">
+              <ThemeToggle />
+              <Button
+                aria-label="Toggle navigation menu"
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              >
+                {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+              </Button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1 md:hidden">
-            <ThemeToggle />
-            <Button
-              aria-label="Toggle navigation menu"
-              variant="ghost"
-              size="icon"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            >
-              {mobileMenuOpen ? <X /> : <Menu />}
-            </Button>
-          </div>
-        </div>
-
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              className="md:hidden border-t border-border bg-background"
-            >
-              <div className="px-4 py-4 space-y-1">
-                {NAV_LINKS.map((link) => (
-                  <a
-                    key={link.name}
-                    href={link.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    {link.name}
-                  </a>
-                ))}
-                <div className="pt-3 mt-2 space-y-2 border-t border-border">
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Sign In
-                  </Link>
-                  <Link href="/register" onClick={() => setMobileMenuOpen(false)} className="block">
-                    <Button className="w-full">
-                      Get Started
-                    </Button>
-                  </Link>
+          <AnimatePresence>
+            {mobileMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                className="md:hidden overflow-hidden border-t border-border/70"
+              >
+                <div className="px-4 py-4 space-y-1">
+                  {NAV_LINKS.map((link) => (
+                    <a
+                      key={link.name}
+                      href={link.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      {link.name}
+                    </a>
+                  ))}
+                  <div className="pt-3 mt-2 space-y-2 border-t border-border/70">
+                    <Link
+                      href="/login"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      Sign In
+                    </Link>
+                    <Link href="/register" onClick={() => setMobileMenuOpen(false)} className="block">
+                      <Button className="w-full">
+                        Get Started
+                      </Button>
+                    </Link>
+                  </div>
                 </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </nav>
 
       {/* ── Hero ── */}
