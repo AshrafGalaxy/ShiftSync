@@ -155,8 +155,16 @@ export function GrainFooter() {
             </div>
           </div>
 
-          <div className="mt-12 pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-2 text-muted-foreground text-xs">
-            <p>© 2026 ShiftSync. All rights reserved.</p>
+          <div className="mt-12 pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-muted-foreground text-xs">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
+              <p>© 2026 ShiftSync. All rights reserved.</p>
+              <Link href="/terms" className="transition-colors hover:text-foreground">
+                Terms of Service
+              </Link>
+              <Link href="/privacy" className="transition-colors hover:text-foreground">
+                Privacy Policy
+              </Link>
+            </div>
             <p>Built with Next.js, FastAPI, and Google OR-Tools.</p>
           </div>
         </div>

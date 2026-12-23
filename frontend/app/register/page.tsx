@@ -249,6 +249,18 @@ export default function RegisterPage() {
           Sign in
         </Link>
       </p>
+
+      <p className="text-muted-foreground text-center text-xs leading-relaxed">
+        By creating an account, you agree to the{" "}
+        <Link href="/terms" className="text-foreground underline-offset-4 hover:underline">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="text-foreground underline-offset-4 hover:underline">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </AuthShell>
   );
 }
