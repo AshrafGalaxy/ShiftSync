@@ -31,7 +31,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${jakarta.variable} ${jetbrainsMono.variable} font-sans antialiased selection:bg-violet-500/30`} suppressHydrationWarning>
+      <body className={`${jakarta.variable} ${jetbrainsMono.variable} font-sans antialiased selection:bg-primary/15 selection:text-foreground`} suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
