@@ -49,15 +49,13 @@ function NodeCircuit({ timing }: { timing: StageTiming }) {
   };
 
   return (
-    <svg className="absolute inset-0 w-full h-full pointer-events-none z-30" viewBox="0 0 96 96" fill="none">
-      <motion.path 
-        d={TOP_PATH} stroke="#ffffff" strokeWidth="2" strokeLinecap="round"
-        style={{ filter: "drop-shadow(0 0 6px #0ea5e9)" }}
+    <svg className="absolute inset-0 w-full h-full pointer-events-none z-30 text-ring" viewBox="0 0 96 96" fill="none">
+      <motion.path
+        d={TOP_PATH} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"
         variants={pathLengthVariants} animate="animate"
       />
-      <motion.path 
-        d={BOTTOM_PATH} stroke="#ffffff" strokeWidth="2" strokeLinecap="round"
-        style={{ filter: "drop-shadow(0 0 6px #0ea5e9)" }}
+      <motion.path
+        d={BOTTOM_PATH} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"
         variants={pathLengthVariants} animate="animate"
       />
     </svg>
@@ -67,7 +65,7 @@ function NodeCircuit({ timing }: { timing: StageTiming }) {
 function TrackCircuit({ timing }: { timing: StageTiming }) {
   const { start, end } = timing;
   const length = end - start;
-  
+
   const t0 = start;
   const t1 = start + length * 0.2;
   const t2 = start + length * 0.8;
@@ -79,18 +77,17 @@ function TrackCircuit({ timing }: { timing: StageTiming }) {
     animate: {
       pathLength: [0, 0, 0.3, 0.3, 0, 0],
       pathOffset: [0, 0, 0, 0.7, 1, 1],
-      opacity:    [0, 0, 1, 1, 0, 0],
+      opacity:    [0, 0, 0.9, 0.9, 0, 0],
       transition: { duration: TOTAL_DURATION, times: keyframeTimes, repeat: Infinity, ease: "linear" as const }
     }
   };
 
   return (
-    <svg className="absolute inset-0 w-full h-full pointer-events-none z-0" preserveAspectRatio="none">
-      <motion.line 
-        x1="0%" y1="50%" x2="100%" y2="50%" 
-        stroke="#ffffff" strokeWidth="2" strokeLinecap="round"
-        style={{ filter: "drop-shadow(0 0 6px #0ea5e9)" }}
-        variants={trackVariants} 
+    <svg className="absolute inset-0 w-full h-full pointer-events-none z-0 text-ring" preserveAspectRatio="none">
+      <motion.line
+        x1="0%" y1="50%" x2="100%" y2="50%"
+        stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"
+        variants={trackVariants}
         animate="animate"
       />
     </svg>
@@ -110,40 +107,39 @@ export function IntelligenceEngine() {
       icon: Cpu, timing: STAGES.node2
     },
     {
-      number: "03", title: "Edge Delivery",
-      description: "The optimal result is cached and delivered via our Supabase global edge network instantly.",
+      number: "03", title: "Tenant Delivery",
+      description: "Solved schedules are persisted with row-level tenant isolation and ready for export or calendar sync.",
       icon: Zap, timing: STAGES.node3
     },
   ];
 
   return (
-    <div id="intelligence-engine" className="mt-20 relative">
-      <div className="text-center mb-20 px-4">
-        <h2 className="text-4xl md:text-5xl font-black mb-6 tracking-tight">
+    <div id="intelligence-engine" className="mt-28 scroll-mt-24 relative">
+      <div className="text-center mb-16 px-4">
+        <h2 className="text-3xl md:text-5xl font-bold mb-4 tracking-tight text-foreground">
           The CP-SAT Intelligence Engine
         </h2>
-        <p className="text-slate-400 text-lg">How we process millions of constraints in under 60 seconds.</p>
+        <p className="text-muted-foreground text-base md:text-lg">
+          How ShiftSync resolves complex academic constraints in seconds.
+        </p>
       </div>
 
       <div className="relative max-w-5xl mx-auto px-4 sm:px-6">
-        
-        {/* Z-0: Background Tracks connecting the boxes */}
-        {/* We place these absolutely between the columns */}
-        <div className="hidden md:block absolute top-[48px] left-[16%] w-[34%] h-[2px] bg-slate-800 z-0" />
+        {/* Background tracks connecting the nodes */}
+        <div className="hidden md:block absolute top-[48px] left-[16%] w-[34%] h-[2px] bg-border z-0" />
         <div className="hidden md:block absolute top-[48px] left-[16%] w-[34%] h-[20px] -mt-[9px] z-0">
-           <TrackCircuit timing={STAGES.track1} />
+          <TrackCircuit timing={STAGES.track1} />
         </div>
 
-        <div className="hidden md:block absolute top-[48px] left-[50%] w-[34%] h-[2px] bg-slate-800 z-0" />
+        <div className="hidden md:block absolute top-[48px] left-[50%] w-[34%] h-[2px] bg-border z-0" />
         <div className="hidden md:block absolute top-[48px] left-[50%] w-[34%] h-[20px] -mt-[9px] z-0">
-           <TrackCircuit timing={STAGES.track2} />
+          <TrackCircuit timing={STAGES.track2} />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-12 relative z-20">
           {steps.map((step, idx) => {
             const Icon = step.icon;
-            
-            // Generate a synchronized internal glow pulse matching the node timing
+
             const t0 = step.timing.start;
             const t1 = step.timing.start + 0.05;
             const t2 = step.timing.end - 0.05;
@@ -152,39 +148,24 @@ export function IntelligenceEngine() {
 
             return (
               <div key={idx} className="relative flex flex-col items-center text-center">
-                
-                {/* 96x96 Container */}
-                <div className="w-24 h-24 mb-8 relative flex items-center justify-center">
-                  
-                  {/* The solid physical box (Z-10 Content) */}
-                  <div className="absolute inset-0 rounded-2xl border border-slate-800 bg-slate-950 z-10 flex items-center justify-center">
-                    {/* Idle ambient pulse behind icon */}
-                    <motion.div 
-                      className="absolute inset-0 rounded-2xl border border-sky-500/10"
-                      animate={{ opacity: [0.1, 0.4, 0.1] }}
-                      transition={{ duration: 4, repeat: Infinity, delay: idx, ease: "easeInOut" }}
-                    />
-                    
-                    {/* Synchronized bright internal glow when laser hits */}
-                    <motion.div 
-                      className="absolute inset-0 bg-sky-500/20 blur-md rounded-2xl"
+                <div className="w-24 h-24 mb-6 relative flex items-center justify-center">
+                  <div className="absolute inset-0 rounded-2xl border border-border bg-card z-10 flex items-center justify-center">
+                    <motion.div
+                      className="absolute inset-0 rounded-2xl bg-muted"
                       animate={{ opacity: [0, 0, 1, 1, 0, 0] }}
                       transition={{ duration: TOTAL_DURATION, times, repeat: Infinity, ease: "linear" }}
                     />
-                    
-                    <Icon className="w-8 h-8 text-slate-400 transition-colors duration-300 relative z-20" />
+                    <Icon className="w-8 h-8 text-foreground relative z-20" />
                   </div>
-
-                  {/* Z-30: The Circuit Trace Layer (Renders OVER the solid box) */}
                   <NodeCircuit timing={step.timing} />
                 </div>
 
                 <div className="flex flex-col items-center">
-                  <span className="text-xs uppercase font-mono tracking-widest text-slate-500 mb-4">
+                  <span className="text-xs uppercase font-mono tracking-widest text-muted-foreground mb-3">
                     Step {step.number}
                   </span>
-                  <h3 className="text-xl font-bold text-slate-100 mb-3">{step.title}</h3>
-                  <p className="text-slate-400 leading-relaxed max-w-[280px]">
+                  <h3 className="text-lg font-semibold text-foreground mb-2">{step.title}</h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed max-w-[280px]">
                     {step.description}
                   </p>
                 </div>
