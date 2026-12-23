@@ -1,6 +1,6 @@
 "use client";
 
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/theme-provider";
 import { Settings2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
