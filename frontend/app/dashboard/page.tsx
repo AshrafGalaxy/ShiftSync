@@ -393,7 +393,7 @@ export default function DashboardOverview() {
 
         {
             label: "[C] Infeasible — Conflict Diagnosis Demo",
-            description: "1 faculty · 16 hours of workload · only 20 available slots · mathematically impossible. Solver returns INFEASIBLE → ConflictRefinerModal opens with human-readable bottleneck analysis.",
+            description: "1 faculty · 16 hours of workload · only 20 available slots · mathematically impossible. Solver returns INFEASIBLE → solver console displays human-readable bottleneck analysis.",
             json: {
                 college_settings: { days_active: ["Mon","Tue","Wed","Thu","Fri"], time_slots: [8,9,10,11,12], lunch_slot: {"Mon":12,"Tue":12,"Wed":12,"Thu":12,"Fri":12}, max_continuous_lectures: 2, custom_rules: [] },
                 rooms_config: { rooms: [

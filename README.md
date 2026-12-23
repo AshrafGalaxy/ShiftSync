@@ -315,8 +315,6 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on pushes and pull requests to 
 Current maintenance and UX items tracked outside the closed audit phases:
 - Historical benchmark details live in [docs/architecture_audit.md](docs/architecture_audit.md) (baseline captured prior to later solver capacity, custom-rule, and role updates).
 - Authenticated dashboard pages (`/dashboard`, `/dashboard/timetable`, `/dashboard/manage`, `/dashboard/faculty`, `/dashboard/student`) still merit a live logged-in visual/theme-switch polish pass alongside ongoing landing page refinements.
-- Frontend dependency `xlsx` remains unpatched on npm; evaluating a replacement such as `exceljs` is tracked as future maintenance.
-- `frontend/components/ConflictRefinerModal.tsx` is currently unused and can be wired in or removed.
 
 ---
 
