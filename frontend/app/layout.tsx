@@ -20,8 +20,11 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "ShiftSync | Intelligent Timetable Management",
-  description: "Advanced CP-SAT solver powered scheduling and resource management system.",
+  title: {
+    default: "ShiftSync · Intelligent Timetable Management",
+    template: "ShiftSync · %s",
+  },
+  description: "Constraint-aware CP-SAT scheduling and resource management platform.",
 };
 
 export default function RootLayout({
@@ -31,7 +34,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body className={`${jakarta.variable} ${jetbrainsMono.variable} font-sans antialiased selection:bg-primary/15 selection:text-foreground`} suppressHydrationWarning>
+      <body className={`${jakarta.variable} ${jetbrainsMono.variable} font-sans antialiased`} suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

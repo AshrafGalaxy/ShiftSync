@@ -54,6 +54,7 @@
 
 /* Default neutral theme (used when no data-theme-preset is set or 'default' is selected) */
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -89,6 +90,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -114,8 +116,8 @@
   --chart-5: oklch(0.269 0 0);
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.922 0 0);
+  --sidebar-primary-foreground: oklch(0.205 0 0);
   --sidebar-accent: oklch(0.269 0 0);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
@@ -139,7 +141,13 @@
   }
 }
 
-/* Neutral thin scrollbars matching border tokens */
+/* High-contrast selection across light, dark, and preset surfaces */
+::selection {
+  background-color: var(--foreground);
+  color: var(--background);
+}
+
+/* Neutral thin scrollbars matching active theme */
 *::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -148,29 +156,29 @@
   background: transparent;
 }
 *::-webkit-scrollbar-thumb {
-  background: oklch(0.82 0 0);
+  background: oklch(0.70 0 0 / 55%);
   border-radius: 100px;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.68 0 0);
+  background: oklch(0.50 0 0 / 75%);
 }
 *::-webkit-scrollbar-corner {
   background: transparent;
 }
 
 .dark *::-webkit-scrollbar-thumb {
-  background: oklch(0.32 0 0);
+  background: oklch(0.48 0 0 / 50%);
 }
 .dark *::-webkit-scrollbar-thumb:hover {
-  background: oklch(0.45 0 0);
+  background: oklch(0.65 0 0 / 70%);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: oklch(0.82 0 0) transparent;
+  scrollbar-color: oklch(0.70 0 0 / 55%) transparent;
 }
 .dark * {
-  scrollbar-color: oklch(0.32 0 0) transparent;
+  scrollbar-color: oklch(0.48 0 0 / 50%) transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar {
