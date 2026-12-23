@@ -66,20 +66,11 @@ export default function TermsPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection heading="4. Your Data and Open-Source License">
+      <LegalSection heading="4. Your Data and Licensing">
         <p>
           Institutions retain ownership of the schedules, rooms, faculty rosters,
-          and workload datasets they upload or generate. The ShiftSync source code
-          itself is distributed under the{" "}
-          <a
-            href="https://github.com/ahmwx/ShiftSync/blob/main/LICENSE"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-foreground underline underline-offset-4"
-          >
-            MIT License
-          </a>
-          . If you self-host ShiftSync, you are responsible for complying with
+          and workload datasets they upload or generate. If you operate a
+          self-hosted instance of ShiftSync, you are responsible for complying with
           applicable laws and securing your own deployment environment.
         </p>
       </LegalSection>
@@ -117,17 +108,11 @@ export default function TermsPage() {
 
       <LegalSection heading="8. Questions and Reporting Issues">
         <p>
-          For general questions or software issues, visit the public repository at{" "}
-          <a
-            href="https://github.com/ahmwx/ShiftSync"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-foreground underline underline-offset-4"
-          >
-            github.com/ahmwx/ShiftSync
-          </a>
-          . Do <strong className="font-medium text-foreground">not</strong> post
-          private credentials, personal data, or security exploits in public issues.
+          For general questions or software issues, contact your deployment
+          operator or workspace administrator. Do{" "}
+          <strong className="font-medium text-foreground">not</strong> share
+          private credentials, personal data, or security exploits in public
+          channels.
         </p>
       </LegalSection>
     </LegalShell>

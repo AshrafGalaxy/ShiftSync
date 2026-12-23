@@ -79,8 +79,8 @@ export default function PrivacyPage() {
 
       <LegalSection heading="4. Tenant Isolation and Security Controls">
         <p>
-          Database access is scoped per institution using PostgreSQL Row Level
-          Security (RLS). Privileged operations — such as institution signup
+          Database access is scoped per institution using row-level tenant
+          isolation. Privileged operations — such as institution signup
           bootstrap, solver execution, email dispatch, OAuth token handling, and
           account deletion — run inside server-side route handlers rather than in
           browser code. No software system can guarantee absolute security; overall
@@ -93,12 +93,12 @@ export default function PrivacyPage() {
         <p>Depending on how an instance is configured, data may pass through:</p>
         <ul className="list-disc space-y-2 pl-5">
           <li>
-            The PostgreSQL database and authentication provider configured by the
-            deployment operator.
+            The database and authentication service configured by the deployment
+            operator.
           </li>
           <li>
-            The FastAPI / Google OR-Tools solver backend processing timetable
-            generation requests (statelessly, without separate persistent storage).
+            The Google OR-Tools CP-SAT scheduling engine processing timetable
+            generation requests statelessly, without separate persistent storage.
           </li>
           <li>
             Google Calendar API (only when a user connects their Google account via
@@ -146,17 +146,9 @@ export default function PrivacyPage() {
           <Link href="/terms" className="font-medium text-foreground underline underline-offset-4">
             Terms of Service
           </Link>{" "}
-          or open a non-sensitive question at{" "}
-          <a
-            href="https://github.com/ahmwx/ShiftSync"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-foreground underline underline-offset-4"
-          >
-            github.com/ahmwx/ShiftSync
-          </a>
-          . Never include private keys, student records, or account details in
-          public issues.
+          or reach out through your deployment operator&apos;s designated support
+          channel. Never include private keys, student records, or account details
+          in public channels.
         </p>
       </LegalSection>
     </LegalShell>

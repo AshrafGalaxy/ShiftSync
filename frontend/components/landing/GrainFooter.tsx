@@ -3,7 +3,7 @@
 import { useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { ArrowRight, Github } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { ShiftSyncWordmark } from "@/components/brand/ShiftSyncIcon";
 import { ParticleText } from "./ParticleText";
 import { PremiumButton } from "./PremiumButton";
@@ -105,19 +105,9 @@ export function GrainFooter() {
                   labelClassName="text-xl text-foreground"
                 />
               </div>
-              <p className="text-sm text-muted-foreground leading-relaxed max-w-xs mb-6">
+              <p className="text-sm text-muted-foreground leading-relaxed max-w-xs">
                 Constraint-aware academic timetable generation powered by mathematical optimization instead of manual spreadsheets.
               </p>
-
-              <a
-                href="https://github.com/ahmwx/ShiftSync"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="ShiftSync on GitHub"
-                className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              >
-                <Github className="size-4" />
-              </a>
             </div>
 
             <div>
@@ -150,7 +140,6 @@ export function GrainFooter() {
               <ul className="space-y-3 text-sm">
                 <li><PremiumLink href="/login">Sign In</PremiumLink></li>
                 <li><PremiumLink href="/register">Create Account</PremiumLink></li>
-                <li><PremiumLink href="https://github.com/ahmwx/ShiftSync">Source Code</PremiumLink></li>
               </ul>
             </div>
           </div>
@@ -165,7 +154,7 @@ export function GrainFooter() {
                 Privacy Policy
               </Link>
             </div>
-            <p>Built with Next.js, FastAPI, and Google OR-Tools.</p>
+            <p>Powered by Google OR-Tools CP-SAT.</p>
           </div>
         </div>
       </div>

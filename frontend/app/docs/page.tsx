@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 
 import { ShiftSyncIcon } from "@/components/brand/ShiftSyncIcon";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -166,29 +166,20 @@ export default function DocsPage() {
             <div className="rounded-xl border border-border bg-card p-6 space-y-2.5">
               <h2 className="text-base font-semibold tracking-tight">5. Multi-Tenant Security</h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Institutional records are scoped by <code>institution_id</code> via
-                PostgreSQL Row Level Security (RLS). Privileged operations — institution
-                bootstrap, solver requests, OAuth token handling, email dispatch, and
-                account deletion — execute inside authenticated server route handlers.
+                Institutional records are isolated at the data layer using row-level
+                security scoped per institution. Privileged operations — onboarding,
+                solver requests, OAuth token handling, email dispatch, and account
+                deletion — execute strictly server-side behind authenticated routes.
               </p>
             </div>
 
             <div className="rounded-xl border border-border bg-card p-6 space-y-2.5">
-              <h2 className="text-base font-semibold tracking-tight">6. Source &amp; Self-Hosting</h2>
+              <h2 className="text-base font-semibold tracking-tight">6. Optimization Engine</h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                ShiftSync is built with Next.js 16, FastAPI, Python 3.11, PostgreSQL,
-                and Google OR-Tools CP-SAT under the MIT License. See the repository for
-                setup instructions, environment variables, and local tests.
+                Scheduling runs deterministically on Google OR-Tools CP-SAT, returning
+                either a conflict-free timetable or structured diagnostics identifying
+                the exact constraint preventing a valid solution.
               </p>
-              <a
-                href="https://github.com/ahmwx/ShiftSync"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-              >
-                View on GitHub
-                <ExternalLink className="size-3.5" />
-              </a>
             </div>
           </section>
 

@@ -1,8 +1,8 @@
 # ShiftSync
 
-> Constraint-aware academic timetable generation platform powered by Google OR-Tools CP-SAT, FastAPI, Next.js 16, and PostgreSQL Row Level Security.
+> Constraint-aware academic timetable generation platform powered by Google OR-Tools CP-SAT.
 
-ShiftSync helps educational institutions replace manual spreadsheet scheduling with mathematical optimization. Administrators configure rooms, faculty shifts, load caps, blocked slots, and workloads; the CP-SAT solver produces conflict-free schedules or explains infeasibility with structured diagnostics.
+ShiftSync helps educational institutions replace manual spreadsheet scheduling with mathematical optimization. Administrators configure rooms, faculty shifts, load caps, blocked slots, and workloads; the Google OR-Tools CP-SAT engine produces conflict-free schedules or explains infeasibility with structured diagnostics.
 
 ## Core Capabilities
 
@@ -10,8 +10,8 @@ ShiftSync helps educational institutions replace manual spreadsheet scheduling w
 - **Canonical Class Types:** `Theory`, `Lab` (contiguous multi-hour blocks), and `Tutorial`. Legacy `Practical` aliases normalize to `Lab`.
 - **Ghost-Room Overflow Fallback:** When no physical room matches required tags or capacity, workloads degrade to flagged amber TBD overflow slots instead of failing silently.
 - **Data Ingestion:** CSV uploads with live validation preview, Spreadsheet Editor paste support, CRUD grids, constraint templates, and three demo presets.
-- **Exports & Integrations:** Excel (`.xlsx`), printable PDF, timezone-aware iCal (`.ics`), optional Google Calendar OAuth sync, and opt-in SMTP email notifications for substitute requests.
-- **Multi-Tenant Security:** PostgreSQL Row Level Security scoped by `institution_id` with role-based portals for administrators, faculty, and students.
+- **Exports & Integrations:** Excel (`.xlsx`), printable PDF, timezone-aware iCal (`.ics`), optional Google Calendar OAuth sync, and opt-in email notifications for substitute requests.
+- **Multi-Tenant Security:** Row-level tenant isolation scoped per institution with role-based portals for administrators, faculty, and students.
 
 ## Public Pages
 
@@ -19,17 +19,5 @@ ShiftSync helps educational institutions replace manual spreadsheet scheduling w
 - [Documentation](/docs) — Public guide covering class types, HC-1 to HC-9 rules, imports, exports, and security.
 - [Sign In](/login) — Account sign-in for institution workspaces.
 - [Create Account](/register) — Administrator onboarding for a new institution.
-- [Terms of Service](/terms) — Usage terms, MIT license ownership, and warranty disclaimer.
-- [Privacy Policy](/privacy) — Accurate summary of stored data, functional storage, security controls, and deletion steps.
-
-## Technology Stack
-
-- **Frontend:** Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, shadcn/Radix UI, Framer Motion.
-- **Backend:** FastAPI, Python 3.11, Pydantic, Google OR-Tools CP-SAT.
-- **Database & Auth:** PostgreSQL with Row Level Security (RLS) and server-side route handlers.
-- **License:** MIT License.
-
-## Repository
-
-- Source code and setup documentation: https://github.com/ahmwx/ShiftSync
-- Note: Do not submit private credentials, student data, or security exploits in public issues.
+- [Terms of Service](/terms) — Usage terms, data ownership, and warranty disclaimer.
+- [Privacy Policy](/privacy) — Summary of stored data, functional storage, security controls, and deletion steps.
