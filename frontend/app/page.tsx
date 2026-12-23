@@ -41,6 +41,7 @@ import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
 import { SolverDioramaIso } from "@/components/landing/iso/SolverDioramaIso";
 import { MatrixRigIso } from "@/components/landing/iso/MatrixRigIso";
 import { SchedulerConsoleIso } from "@/components/landing/iso/SchedulerConsoleIso";
+import { FontTrialStrip } from "@/components/landing/FontTrialStrip";
 
 const NAV_LINKS = [
   { name: "Features",     href: "#features" },
@@ -586,6 +587,9 @@ export default function LandingPage() {
               </div>
             </motion.div>
           </div>
+
+          {/* Temporary side-by-side font trial */}
+          <FontTrialStrip />
 
           {/* §10 Morphing Timetable Demo */}
           <MorphingTimetable />
