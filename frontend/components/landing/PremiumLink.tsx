@@ -14,7 +14,7 @@ export function PremiumLink({ href, children, className = "" }: PremiumLinkProps
   return (
     <Link
       href={href}
-      className={`group relative overflow-hidden inline-flex whitespace-nowrap transition-colors ${className}`}
+      className={`group relative overflow-hidden inline-flex whitespace-nowrap rounded-sm text-muted-foreground hover:text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${className}`}
     >
       <motion.div
         className="flex flex-col relative"
@@ -37,7 +37,7 @@ export function PremiumLink({ href, children, className = "" }: PremiumLinkProps
             hover: { y: 0, position: "absolute", opacity: 1 },
           }}
           transition={{ duration: 0.25, ease: [0.33, 1, 0.68, 1] }}
-          className="flex items-center text-sky-400 font-medium w-full h-full"
+          className="flex items-center text-foreground font-medium w-full h-full"
         >
           {children}
         </motion.span>

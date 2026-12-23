@@ -23,6 +23,7 @@ import { Toaster } from "@/components/ui/sonner";
 // New premium landing components
 
 import { ShiftSyncIcon } from "@/components/brand/ShiftSyncIcon";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { GrainOverlay }     from "@/components/landing/GrainOverlay";
 import { PremiumButton }      from "@/components/landing/PremiumButton";
 import { MorphingTimetable } from "@/components/landing/MorphingTimetable";
@@ -32,6 +33,13 @@ import { GrainFooter }      from "@/components/landing/GrainFooter";
 import { PremiumLink }      from "@/components/landing/PremiumLink";
 import { PremiumLiveStats } from "@/components/landing/PremiumLiveStats";
 import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
+
+const NAV_LINKS = [
+  { name: "Features",     href: "#features" },
+  { name: "How It Works", href: "#how-it-works" },
+  { name: "Highlights",   href: "#highlights" },
+  { name: "FAQ",          href: "#faq" },
+] as const;
 
 // ─── Typewriter phrases ───────────────────────────────────────────────────────
 const typewriterPhrases = [
@@ -508,45 +516,49 @@ export default function LandingPage() {
       <Toaster position="top-right" richColors />
 
       {/* ── Navigation ── */}
-      <nav className="fixed top-0 w-full border-b border-slate-800/70 bg-slate-950/85 backdrop-blur-xl z-50">
+      <nav className="fixed top-0 w-full border-b border-border bg-background/80 backdrop-blur-md z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link href="/" className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
             <ShiftSyncIcon size={32} variant="tile" />
-            <span className="font-semibold text-lg tracking-tight text-white">
+            <span className="font-semibold text-lg tracking-tight text-foreground">
               ShiftSync
             </span>
           </Link>
 
-          <div className="hidden md:flex items-center gap-5 lg:gap-8">
-            {[
-              { name: "Features",     href: "#features" },
-              { name: "How It Works", href: "#how-it-works" },
-              { name: "Engine",       href: "#intelligence-engine" },
-              { name: "Comparison",   href: "#comparison" },
-              { name: "Highlights",   href: "#highlights" },
-              { name: "Pricing",      href: "#pricing" },
-              { name: "FAQ",          href: "#faq" },
-            ].map((link) => (
-              <PremiumLink key={link.name} href={link.href} className="text-sm">
+          <div className="hidden md:flex items-center gap-6 lg:gap-8">
+            {NAV_LINKS.map((link) => (
+              <PremiumLink key={link.name} href={link.href} className="text-sm font-medium">
                 {link.name}
               </PremiumLink>
             ))}
           </div>
 
-          <div className="hidden md:flex items-center gap-3">
-            <Link href="/login" className="text-sm font-medium text-slate-400 hover:text-slate-100 transition-colors px-3 py-1.5">
+          <div className="hidden md:flex items-center gap-2.5">
+            <ThemeToggle />
+            <Link
+              href="/login"
+              className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
               Sign In
             </Link>
             <Link href="/register">
-              <PremiumButton icon={<ArrowRight className="w-3.5 h-3.5" />} className="h-9 px-4 text-xs">
-                Get Started Free
+              <PremiumButton icon={<ArrowRight className="w-3.5 h-3.5" />} className="h-9 px-4 text-sm">
+                Get Started
               </PremiumButton>
             </Link>
           </div>
 
-          <Button aria-label="Toggle navigation menu" variant="ghost" size="icon" onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="md:hidden">
-            {mobileMenuOpen ? <X /> : <Menu />}
-          </Button>
+          <div className="flex items-center gap-1 md:hidden">
+            <ThemeToggle />
+            <Button
+              aria-label="Toggle navigation menu"
+              variant="ghost"
+              size="icon"
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            >
+              {mobileMenuOpen ? <X /> : <Menu />}
+            </Button>
+          </div>
         </div>
 
         <AnimatePresence>
@@ -555,29 +567,30 @@ export default function LandingPage() {
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: "auto" }}
               exit={{ opacity: 0, height: 0 }}
-              className="md:hidden border-t border-slate-800 bg-slate-950"
+              className="md:hidden border-t border-border bg-background"
             >
-              <div className="px-4 py-4 space-y-2">
-                {[
-                  { name: "Features",     href: "#features" },
-                  { name: "How It Works", href: "#how-it-works" },
-                  { name: "Engine",       href: "#intelligence-engine" },
-                  { name: "Comparison",   href: "#comparison" },
-                  { name: "Highlights",   href: "#highlights" },
-                  { name: "Pricing",      href: "#pricing" },
-                  { name: "FAQ",          href: "#faq" },
-                ].map((link) => (
-                  <a key={link.name} href={link.href}
+              <div className="px-4 py-4 space-y-1">
+                {NAV_LINKS.map((link) => (
+                  <a
+                    key={link.name}
+                    href={link.href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block py-2 text-slate-400 hover:text-slate-100">
+                    className="block py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  >
                     {link.name}
                   </a>
                 ))}
-                <div className="pt-4 space-y-2 border-t border-slate-800">
-                  <Link href="/login" className="block py-2 text-slate-400 hover:text-slate-100">Sign In</Link>
-                  <Link href="/register">
-                    <Button className="w-full rounded-full bg-white text-slate-900 hover:bg-slate-100 font-semibold">
-                      Get Started Free
+                <div className="pt-3 mt-2 space-y-2 border-t border-border">
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="block py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Sign In
+                  </Link>
+                  <Link href="/register" onClick={() => setMobileMenuOpen(false)} className="block">
+                    <Button className="w-full">
+                      Get Started
                     </Button>
                   </Link>
                 </div>

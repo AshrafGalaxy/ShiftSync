@@ -23,42 +23,27 @@ export function PremiumButton({
       whileHover="hover"
       whileTap={{ scale: 0.98 }}
       className={cn(
-        "relative group overflow-hidden rounded-full font-semibold transition-all duration-300",
-        "h-12 px-6 text-sm flex items-center justify-center gap-2",
+        "relative group inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors",
+        "h-10 px-5 outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
+        "disabled:pointer-events-none disabled:opacity-50",
         variant === "primary"
-          ? "bg-slate-900 text-slate-300 border border-slate-700/80 hover:text-white hover:border-slate-500 shadow-[0_0_0_1px_rgba(255,255,255,0.05)]"
-          : "bg-transparent text-slate-400 border border-transparent hover:text-slate-200",
+          ? "bg-primary text-primary-foreground shadow-xs hover:bg-primary/90"
+          : "border border-input bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground dark:bg-input/30 dark:hover:bg-input/50",
         className
       )}
       {...props}
     >
-      {/* Linear-style angled light beam sweep */}
-      {variant === "primary" && (
-        <motion.div
-          className="absolute inset-0 z-0 bg-[linear-gradient(110deg,transparent,45%,rgba(255,255,255,0.1),55%,transparent)] bg-[length:250%_100%]"
-          initial={{ backgroundPosition: "150% 50%" }}
+      <span>{children}</span>
+      {icon && (
+        <motion.span
+          className="inline-flex shrink-0"
           variants={{
-            hover: {
-              backgroundPosition: "-50% 50%",
-              transition: { duration: 0.8, ease: "easeInOut" },
-            },
+            hover: { x: 3, transition: { duration: 0.2, ease: "easeOut" } },
           }}
-        />
+        >
+          {icon}
+        </motion.span>
       )}
-
-      {/* Button Content */}
-      <div className="relative z-10 flex items-center gap-2">
-        <span>{children}</span>
-        {icon && (
-          <motion.div
-            variants={{
-              hover: { x: 4, transition: { duration: 0.3, ease: "easeOut" } },
-            }}
-          >
-            {icon}
-          </motion.div>
-        )}
-      </div>
     </motion.button>
   );
 }
