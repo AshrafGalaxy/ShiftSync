@@ -39,6 +39,8 @@ import { PremiumLink }      from "@/components/landing/PremiumLink";
 import { PremiumLiveStats } from "@/components/landing/PremiumLiveStats";
 import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
 import { SolverDioramaIso } from "@/components/landing/iso/SolverDioramaIso";
+import { MatrixRigIso } from "@/components/landing/iso/MatrixRigIso";
+import { SchedulerConsoleIso } from "@/components/landing/iso/SchedulerConsoleIso";
 
 const NAV_LINKS = [
   { name: "Features",     href: "#features" },
@@ -602,6 +604,33 @@ export default function LandingPage() {
 
           {/* The Intelligence Engine */}
           <IntelligenceEngine />
+
+          {/* Interactive Isometric Solver Mechanics */}
+          <section id="interactive-mechanics" className="mt-28 scroll-mt-24">
+            <div className="text-center mb-12">
+              <motion.h2
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                className="text-3xl md:text-4xl font-bold mb-3 tracking-tight text-foreground"
+              >
+                Inspect the solver mechanics
+              </motion.h2>
+              <motion.p
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                viewport={{ once: true }}
+                transition={{ delay: 0.08 }}
+                className="text-muted-foreground max-w-2xl mx-auto text-sm md:text-base"
+              >
+                Scan weekday columns on the matrix rig or press keys directly on the console to preview conflict-free assignments and ghost-room overflow handling.
+              </motion.p>
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
+              <MatrixRigIso className="flex flex-col justify-between" />
+              <SchedulerConsoleIso className="flex flex-col justify-between" />
+            </div>
+          </section>
 
           {/* Comparison */}
           <ComparisonTable />
