@@ -37,10 +37,15 @@ export function NavMain({ groups, userRole }: NavMainProps) {
         }
 
         return (
-          <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+          <SidebarGroup
+            key={group.label}
+            className="px-2 py-2.5 group-data-[collapsible=icon]:py-1.5"
+          >
+            <SidebarGroupLabel className="mb-1 h-6 text-[11px] uppercase tracking-wider group-data-[collapsible=icon]:-mt-6 group-data-[collapsible=icon]:mb-0">
+              {group.label}
+            </SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
+              <SidebarMenu className="gap-1">
                 {visibleItems.map((item) => {
                   const isActive =
                     item.url === "/dashboard"
@@ -54,6 +59,7 @@ export function NavMain({ groups, userRole }: NavMainProps) {
                         asChild
                         isActive={isActive}
                         tooltip={item.title}
+                        className="h-9 group-data-[collapsible=icon]:size-8!"
                       >
                         <Link href={item.url} onClick={() => setOpenMobile(false)}>
                           <Icon />
@@ -61,7 +67,7 @@ export function NavMain({ groups, userRole }: NavMainProps) {
                         </Link>
                       </SidebarMenuButton>
                       {item.kbd && (
-                        <SidebarMenuBadge className="text-muted-foreground font-mono text-[10px] font-medium">
+                        <SidebarMenuBadge className="text-muted-foreground font-mono text-[10px] font-medium top-2!">
                           ⌘{item.kbd}
                         </SidebarMenuBadge>
                       )}
