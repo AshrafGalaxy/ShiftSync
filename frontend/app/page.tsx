@@ -11,11 +11,16 @@ import {
   Play,
   Sparkles,
   XCircle,
-  Lock,
   ShieldCheck,
   Layers,
   CalendarRange
 } from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Toaster } from "@/components/ui/sonner";
@@ -60,13 +65,13 @@ function Marquee() {
   const doubled = [...capabilities, ...capabilities];
 
   return (
-    <div className="mt-32 py-12 border-y border-slate-800/70 relative">
+    <div className="mt-28 py-12 border-y border-border relative">
       <div className="text-center mb-8">
-        <p className="text-xs uppercase tracking-widest text-slate-500 font-semibold">
+        <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold">
           Built-In Scheduling Capabilities
         </p>
       </div>
-      <div 
+      <div
         className="marquee-container overflow-hidden relative"
         style={{ maskImage: "linear-gradient(to right, transparent, black 15%, black 85%, transparent)" }}
       >
@@ -74,7 +79,7 @@ function Marquee() {
           {doubled.map((item, idx) => (
             <div
               key={idx}
-              className="mx-2 px-5 py-2 rounded-full bg-slate-900/50 backdrop-blur-md border border-slate-700/60 text-sm text-slate-300 flex-shrink-0 whitespace-nowrap hover:border-sky-500/60 hover:text-white hover:shadow-[0_0_15px_rgba(14,165,233,0.4)] hover:bg-slate-800/80 transition-all cursor-default"
+              className="mx-2 px-4 py-2 rounded-full bg-card border border-border text-sm text-muted-foreground flex-shrink-0 whitespace-nowrap hover:border-foreground/30 hover:text-foreground hover:bg-accent transition-colors cursor-default"
             >
               {item}
             </div>
@@ -89,58 +94,58 @@ function Marquee() {
 // ─── Comparison Table ─────────────────────────────────────────────────────────
 function ComparisonTable() {
   const rows = [
-    { 
-      title: "Generation Engine", 
+    {
+      title: "Generation Engine",
       desc: "How the schedule is actually built.",
-      shiftsync: { text: "CP-SAT AI Solver", icon: <Sparkles className="w-4 h-4 mr-1.5" /> },
+      shiftsync: { text: "CP-SAT AI Solver", icon: <Sparkles className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
       sheets: "Manual Formulas",
       manual: "Human Guesswork"
     },
-    { 
-      title: "Conflict Detection", 
+    {
+      title: "Conflict Detection",
       desc: "Flagging overlapping rooms and professors.",
-      shiftsync: { text: "Real-time automated", icon: <CheckCircle2 className="w-4 h-4 mr-1.5" /> },
+      shiftsync: { text: "Real-time automated", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
       sheets: "Formula-based",
-      manual: "Post-creation checks" 
+      manual: "Post-creation checks"
     },
-    { 
-      title: "Smart Room Assignment", 
+    {
+      title: "Smart Room Assignment",
       desc: "Routing based on capacity and lab equipment.",
-      shiftsync: { text: "Intelligent Auto-routing", icon: <CheckCircle2 className="w-4 h-4 mr-1.5" /> },
+      shiftsync: { text: "Auto-routing", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
       sheets: "Manual assignment",
-      manual: "Manual assignment" 
+      manual: "Manual assignment"
     },
-    { 
-      title: "Continuous Lab Blocks", 
+    {
+      title: "Continuous Lab Blocks",
       desc: "Ensuring practicals stay contiguous.",
-      shiftsync: { text: "Guaranteed Blocks", icon: <CheckCircle2 className="w-4 h-4 mr-1.5" /> },
+      shiftsync: { text: "Guaranteed Blocks", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
       sheets: "Highly error-prone",
-      manual: "Easily fragmented" 
+      manual: "Easily fragmented"
     },
-    { 
-      title: "Distribution", 
-      desc: "Getting the schedule to faculty/students.",
-      shiftsync: { text: "Calendar Auto-sync", icon: <CheckCircle2 className="w-4 h-4 mr-1.5" /> },
+    {
+      title: "Distribution",
+      desc: "Getting the schedule to faculty and students.",
+      shiftsync: { text: "Calendar Auto-sync", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
       sheets: "Share PDF / Link",
-      manual: "Print to Noticeboard" 
+      manual: "Print to Noticeboard"
     },
-    { 
-      title: "Generation Time", 
+    {
+      title: "Generation Time",
       desc: "Time taken from data import to final schedule.",
-      shiftsync: { text: "Seconds (benchmarked)", icon: <Sparkles className="w-4 h-4 mr-1.5" /> },
+      shiftsync: { text: "Seconds (benchmarked)", icon: <Sparkles className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
       sheets: "Days of tweaking",
-      manual: "Weeks of planning" 
+      manual: "Weeks of planning"
     },
   ];
 
   return (
-    <div id="comparison" className="mt-32 scroll-mt-24 relative">
-      <div className="text-center mb-16">
+    <div id="comparison" className="mt-28 scroll-mt-24 relative">
+      <div className="text-center mb-14">
         <motion.h2
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-4xl md:text-5xl font-black mb-6 tracking-tight"
+          className="text-3xl md:text-5xl font-bold mb-4 tracking-tight text-foreground"
         >
           Why not just use a spreadsheet?
         </motion.h2>
@@ -149,9 +154,9 @@ function ComparisonTable() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ delay: 0.1 }}
-          className="text-slate-400 text-lg max-w-2xl mx-auto"
+          className="text-muted-foreground text-base md:text-lg max-w-2xl mx-auto"
         >
-          Because human brains aren&apos;t built to solve 10,000-variable math problems.
+          Because manual grids break down as soon as faculty shifts, labs, and room limits interact.
         </motion.p>
       </div>
 
@@ -159,60 +164,50 @@ function ComparisonTable() {
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        className="max-w-5xl mx-auto relative"
+        className="max-w-5xl mx-auto rounded-2xl border border-border bg-card overflow-x-auto"
       >
-        {/* Glow behind ShiftSync column */}
-        <div className="absolute top-0 bottom-0 left-[40%] md:left-[50%] w-[30%] md:w-[25%] bg-sky-500/10 blur-[60px] rounded-full pointer-events-none" />
+        <div className="min-w-[640px]">
+          <div className="grid grid-cols-5 items-center border-b border-border bg-muted/40 px-6 py-4 text-xs font-semibold uppercase tracking-wider">
+            <div className="col-span-2 text-muted-foreground">Capabilities</div>
+            <div className="text-center text-foreground">ShiftSync</div>
+            <div className="text-center text-muted-foreground">Spreadsheets</div>
+            <div className="text-center text-muted-foreground">Manual</div>
+          </div>
 
-        {/* Persistent Glass Pillar for ShiftSync */}
-        <div className="absolute top-0 bottom-0 left-[40%] md:left-[50%] w-[30%] md:w-[25%] bg-slate-900/40 backdrop-blur-md border-x border-t rounded-t-3xl border-sky-500/20 shadow-[0_0_30px_rgba(14,165,233,0.05)] -z-10" />
-
-        <div className="grid grid-cols-4 md:grid-cols-5 text-sm md:text-base mb-6 px-4">
-          <div className="col-span-2 md:col-span-2 text-slate-500 font-bold uppercase tracking-[0.2em] text-xs">Capabilities</div>
-          <div className="text-center font-black text-sky-400 uppercase tracking-widest text-sm drop-shadow-[0_0_10px_rgba(56,189,248,0.3)]">ShiftSync</div>
-          <div className="text-center font-bold text-slate-600 uppercase tracking-widest text-xs">Spreadsheets</div>
-          <div className="hidden md:block text-center font-bold text-slate-600 uppercase tracking-widest text-xs">Manual</div>
-        </div>
-
-        <div className="flex flex-col gap-3">
-          {rows.map((row, idx) => (
-            <motion.div 
-              key={idx}
-              initial={{ opacity: 0, y: 10 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.05 }}
-              className="grid grid-cols-4 md:grid-cols-5 items-center p-4 md:p-5 rounded-2xl bg-slate-900/20 border border-slate-800/40 hover:bg-slate-800/40 hover:border-slate-700/60 transition-all duration-300 group relative overflow-hidden"
-            >
-              {/* Highlight bar for ShiftSync cell - activates on row hover */}
-              <div className="absolute top-0 bottom-0 left-[40%] md:left-[50%] w-[30%] md:w-[25%] bg-sky-950/30 opacity-0 group-hover:opacity-100 transition-opacity duration-300 -z-10" />
-
-              <div className="col-span-2 md:col-span-2 pr-4">
-                <p className="font-semibold text-slate-200 mb-1 group-hover:text-white transition-colors">{row.title}</p>
-                <p className="text-xs text-slate-500 hidden md:block group-hover:text-slate-400 transition-colors">{row.desc}</p>
-              </div>
-
-              <div className="text-center flex justify-center z-10">
-                <div className="flex items-center font-bold text-sky-300 bg-sky-500/10 px-3 py-1.5 rounded-lg border border-sky-500/20 text-xs md:text-sm shadow-[0_0_15px_rgba(14,165,233,0.15)] group-hover:bg-sky-500/20 group-hover:border-sky-400/30 group-hover:shadow-[0_0_20px_rgba(14,165,233,0.3)] transition-all">
-                  {row.shiftsync.icon}
-                  {row.shiftsync.text}
+          <div className="divide-y divide-border">
+            {rows.map((row, idx) => (
+              <motion.div
+                key={idx}
+                initial={{ opacity: 0, y: 8 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: idx * 0.04 }}
+                className="grid grid-cols-5 items-center px-6 py-4 hover:bg-muted/30 transition-colors"
+              >
+                <div className="col-span-2 pr-4">
+                  <p className="font-medium text-foreground text-sm">{row.title}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5 hidden md:block">{row.desc}</p>
                 </div>
-              </div>
 
-              <div className="text-center flex justify-center items-center text-slate-400 group-hover:text-slate-500 transition-colors duration-300">
-                <XCircle className="w-3.5 h-3.5 mr-1.5 opacity-60 hidden xl:block" />
-                <span className="font-medium text-xs md:text-sm">{row.sheets}</span>
-              </div>
+                <div className="flex justify-center">
+                  <span className="inline-flex items-center font-medium text-primary-foreground bg-primary px-3 py-1.5 rounded-md text-xs whitespace-nowrap">
+                    {row.shiftsync.icon}
+                    {row.shiftsync.text}
+                  </span>
+                </div>
 
-              <div className="hidden md:flex text-center justify-center items-center text-slate-500 group-hover:text-slate-600 transition-colors duration-300">
-                <XCircle className="w-3.5 h-3.5 mr-1.5 opacity-40 hidden xl:block" />
-                <span className="font-medium text-xs md:text-sm">{row.manual}</span>
-              </div>
-            </motion.div>
-          ))}
-          
-          {/* Bottom cap for the glass pillar */}
-          <div className="absolute -bottom-4 left-[40%] md:left-[50%] w-[30%] md:w-[25%] h-4 bg-slate-900/40 backdrop-blur-md border-x border-b rounded-b-3xl border-sky-500/20 shadow-[0_0_30px_rgba(14,165,233,0.05)] -z-10" />
+                <div className="flex justify-center items-center text-muted-foreground text-xs md:text-sm">
+                  <XCircle className="w-3.5 h-3.5 mr-1.5 opacity-60 hidden lg:block shrink-0" />
+                  <span>{row.sheets}</span>
+                </div>
+
+                <div className="flex justify-center items-center text-muted-foreground text-xs md:text-sm">
+                  <XCircle className="w-3.5 h-3.5 mr-1.5 opacity-40 hidden lg:block shrink-0" />
+                  <span>{row.manual}</span>
+                </div>
+              </motion.div>
+            ))}
+          </div>
         </div>
       </motion.div>
     </div>
@@ -226,36 +221,30 @@ function ProductHighlights() {
       title: "Feasibility Diagnostics & IIS Cores",
       body: "When constraints collide, ShiftSync extracts the minimal unsatisfiable core (IIS) and surfaces exact faculty, room, or shift bottlenecks instead of returning a blank error.",
       tag: "Solver Engine",
-      accent: "from-sky-400/20 to-blue-500/20",
       icon: ShieldCheck,
-      iconColor: "text-sky-400",
     },
     {
       title: "Ghost-Room Overflow Fallback",
       body: "If a class lacks a matching room tag or capacity slot, the solver flags it transparently as an overflow TBD slot so you can resolve the shortfall without discarding the rest of the schedule.",
       tag: "Resilience",
-      accent: "from-teal-400/20 to-emerald-500/20",
       icon: Layers,
-      iconColor: "text-teal-400",
     },
     {
       title: "Multi-Format Exports & OAuth Sync",
       body: "Download Excel (.xlsx), printable PDF, or timezone-aware iCal (.ics) files. Faculty and admins can link Google Calendar via OAuth for idempotent schedule syncing, and notifications remain strictly opt-in.",
       tag: "Distribution",
-      accent: "from-violet-400/20 to-purple-500/20",
       icon: CalendarRange,
-      iconColor: "text-violet-400",
     },
   ];
 
   return (
-    <div id="highlights" className="mt-32 scroll-mt-24">
+    <div id="highlights" className="mt-28 scroll-mt-24">
       <div className="text-center mb-12">
         <motion.h2
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-4xl font-bold mb-4"
+          className="text-3xl md:text-4xl font-bold mb-3 tracking-tight text-foreground"
         >
           Engineered for real academic constraints
         </motion.h2>
@@ -264,30 +253,29 @@ function ProductHighlights() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ delay: 0.1 }}
-          className="text-slate-400"
+          className="text-muted-foreground"
         >
           Verified capabilities built directly into the ShiftSync stack.
         </motion.p>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {highlights.map((h, idx) => (
           <motion.div
             key={h.title}
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            transition={{ delay: idx * 0.1, duration: 0.5 }}
-            className="bg-slate-900/70 border border-slate-700/60 rounded-2xl p-6 hover:border-slate-600/70 transition-colors relative overflow-hidden flex flex-col"
+            transition={{ delay: idx * 0.08, duration: 0.45 }}
+            className="bg-card border border-border rounded-xl p-6 hover:border-foreground/25 transition-colors flex flex-col"
           >
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-sky-500/20 to-transparent" />
-            <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${h.accent} border border-slate-700/50 flex items-center justify-center mb-5`}>
-              <h.icon className={`w-5 h-5 ${h.iconColor}`} />
+            <div className="w-10 h-10 rounded-lg bg-muted border border-border flex items-center justify-center mb-5">
+              <h.icon className="w-5 h-5 text-foreground" />
             </div>
-            <Badge variant="outline" className="w-fit text-[10px] uppercase tracking-widest border-slate-700 text-slate-400 mb-3">
+            <Badge variant="outline" className="w-fit text-[10px] uppercase tracking-widest mb-3">
               {h.tag}
             </Badge>
-            <h3 className="text-lg font-bold text-slate-100 mb-2">{h.title}</h3>
-            <p className="text-slate-400 text-sm leading-relaxed">{h.body}</p>
+            <h3 className="text-base font-semibold text-foreground mb-2">{h.title}</h3>
+            <p className="text-muted-foreground text-sm leading-relaxed">{h.body}</p>
           </motion.div>
         ))}
       </div>
@@ -295,193 +283,74 @@ function ProductHighlights() {
   );
 }
 
-// ─── Pricing ──────────────────────────────────────────────────────────────────
-function Pricing() {
-  return (
-    <div id="pricing" className="mt-32 scroll-mt-24 relative">
-      {/* Background radial glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] bg-sky-500/10 blur-[120px] rounded-full pointer-events-none -z-10" />
-
-      <div className="text-center mb-16">
-        <motion.h2
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-4xl md:text-5xl font-black mb-6 tracking-tight"
-        >
-          Simple, transparent pricing
-        </motion.h2>
-        <motion.p
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.1 }}
-          className="text-slate-400 text-lg max-w-2xl mx-auto"
-        >
-          Start free. Scale when you&apos;re ready.
-        </motion.p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-10 max-w-5xl mx-auto px-4">
-        {/* FREE TIER - GLOWING BENTO */}
-        <div className="relative group flex flex-col">
-          {/* Breathing pulse glow behind the Free Tier card */}
-          <div className="absolute -inset-1 bg-gradient-to-r from-sky-500/30 to-blue-500/30 rounded-[2.2rem] blur-xl opacity-40 animate-pulse group-hover:opacity-80 transition-opacity duration-700" />
-          
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="relative bg-slate-900/60 backdrop-blur-xl border border-sky-500/40 rounded-[2rem] p-8 lg:p-10 shadow-[0_0_40px_rgba(14,165,233,0.15)] hover:shadow-[0_0_60px_rgba(14,165,233,0.25)] hover:border-sky-400/60 transition-all duration-500 overflow-hidden flex flex-col flex-grow z-10"
-          >
-            <div className="absolute top-0 right-0 p-8">
-              <Badge className="bg-sky-500/20 text-sky-300 border-sky-500/50 backdrop-blur-md px-3 py-1 font-semibold uppercase tracking-wider text-xs shadow-[0_0_15px_rgba(14,165,233,0.3)]">
-                🎉 Free During Beta
-              </Badge>
-            </div>
-            
-            <h3 className="text-3xl font-black mb-2 tracking-tight">Free</h3>
-            <div className="flex items-baseline gap-2 mb-2">
-              <p className="text-6xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-br from-white to-slate-400">₹0</p>
-            </div>
-            <p className="text-slate-400 text-sm mb-8 font-medium">Forever, during beta phase</p>
-            
-            <ul className="space-y-4 mb-10 text-slate-300 flex-grow">
-              {[
-                { title: "1 Institution, unlimited departments", desc: "No caps on your organizational structure." },
-                { title: "Unlimited timetable generations", desc: "Run the AI solver as many times as you need." },
-                { title: "CSV import & full export suite", desc: "Export to Excel, PDF, and iCal instantly." },
-                { title: "Google Calendar sync", desc: "Direct integration for faculty and students." },
-                { title: "Conflict refiner & substitution system", desc: "Resolve absences and ghost rooms easily." },
-              ].map((f, i) => (
-                <li key={i} className="flex gap-3 items-start">
-                  <CheckCircle2 className="w-6 h-6 text-sky-400 flex-shrink-0 drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]" />
-                  <div>
-                    <span className="font-semibold text-slate-200 block">{f.title}</span>
-                    <span className="text-sm text-slate-500 block mt-0.5">{f.desc}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            
-            <Link href="/register" className="mt-auto">
-              <PremiumButton icon={<ArrowRight className="w-5 h-5" />} className="w-full py-6 text-lg shadow-[0_0_20px_rgba(14,165,233,0.3)] hover:shadow-[0_0_30px_rgba(14,165,233,0.5)] transition-shadow">
-                Get Started Free
-              </PremiumButton>
-            </Link>
-          </motion.div>
-        </div>
-
-        {/* PRO TIER - BLURRED / MYSTERY */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.15 }}
-          className="relative bg-slate-900/30 border border-slate-700/50 rounded-[2rem] p-8 lg:p-10 overflow-hidden flex flex-col items-center text-center justify-center min-h-[500px]"
-        >
-          {/* Heavy blur overlay */}
-          <div className="absolute inset-0 backdrop-blur-[6px] bg-slate-950/50 z-10 flex flex-col items-center justify-center p-8 group/pro">
-             <Badge className="mb-4 bg-slate-800/90 text-slate-300 border-slate-600 px-4 py-1.5 font-bold tracking-widest uppercase text-xs shadow-xl flex items-center gap-2">
-               <Lock className="w-3.5 h-3.5 text-slate-400 group-hover/pro:animate-bounce" />
-               Coming Soon
-             </Badge>
-             <h3 className="text-3xl font-black mb-3 bg-clip-text text-transparent bg-gradient-to-br from-white to-slate-500">Pro Tier</h3>
-             <p className="text-slate-400 max-w-sm mx-auto mb-8 leading-relaxed">
-               For university conglomerates requiring multi-campus synchronization, priority solver queues, and dedicated SLA support.
-             </p>
-             <Button disabled variant="outline" className="px-8 border-slate-600 text-slate-400 cursor-not-allowed">
-               Planned After Beta
-             </Button>
-          </div>
-
-          {/* Faint background skeleton structure to look like content is behind the blur */}
-          <div className="opacity-20 blur-[2px] w-full text-left pointer-events-none select-none" aria-hidden="true">
-            <h3 className="text-3xl font-black mb-2">Pro</h3>
-            <p className="text-6xl font-black tracking-tighter mb-8">₹X,XXX</p>
-            <ul className="space-y-4">
-              {[1,2,3,4,5].map(i => (
-                <li key={i} className="flex gap-3 items-center">
-                  <div className="w-6 h-6 rounded-full bg-slate-600" />
-                  <div className="h-4 bg-slate-700 rounded w-3/4" />
-                </li>
-              ))}
-            </ul>
-          </div>
-        </motion.div>
-      </div>
-    </div>
-  );
-}
-
 // ─── FAQ ──────────────────────────────────────────────────────────────────────
 function FAQ() {
-  const [openIdx, setOpenIdx] = useState(0);
-
   const faqs = [
-    { question: "Is ShiftSync free?", answer: "Yes, completely free during the beta period." },
-    { question: "What does 'Ghost Room' mean?", answer: "When no physical room matches a workload's required tags, the solver assigns it to a ghost room (TBD slot) instead of crashing. You see it highlighted in amber." },
-    { question: "How does the AI solver work?", answer: "We use Google OR-Tools CP-SAT, a constraint programming solver that encodes all your scheduling rules as mathematical constraints and finds a valid assignment." },
-    { question: "Can I import existing data?", answer: "Yes. Upload CSV files for faculty, rooms, and workloads. We validate the data before passing it to the solver." },
-    { question: "Is my institution's data private?", answer: "Yes. Row-level security policies isolate every institution's records, and privileged operations are enforced server-side." },
-    { question: "What export formats are supported?", answer: "Excel (.xlsx), PDF, iCal (.ics), and Google Calendar push via OAuth." },
+    {
+      question: "How does the CP-SAT solver work?",
+      answer:
+        "ShiftSync models your faculty shifts, room capacities, room tags, lab blocks, and lunch windows as hard constraints in Google OR-Tools CP-SAT, returning a conflict-free assignment when feasible.",
+    },
+    {
+      question: "What does a Ghost Room mean?",
+      answer:
+        "If no physical room matches a workload's required capacity or tag at an available slot, the solver assigns it to a ghost room (TBD overflow slot) highlighted in amber instead of failing the entire timetable.",
+    },
+    {
+      question: "What happens when a schedule is infeasible?",
+      answer:
+        "ShiftSync runs conflict diagnostics to extract the minimal unsatisfiable core (IIS), pointing to the exact faculty, room, or shift rule causing the deadlock so you can adjust and re-run.",
+    },
+    {
+      question: "Can I import existing institutional data?",
+      answer:
+        "Yes. Upload CSV files, paste structured tables, or edit directly in the web forms for faculty, rooms, and workloads. ShiftSync validates required fields and capacities before calling the solver.",
+    },
+    {
+      question: "How is my institution's data isolated?",
+      answer:
+        "Row-level security policies isolate every institution's records at the database layer, while privileged mutations and solver calls are enforced server-side behind authenticated routes.",
+    },
+    {
+      question: "Which export and calendar sync formats are supported?",
+      answer:
+        "You can export schedules as Excel (.xlsx), printable PDF, or timezone-aware iCal (.ics) files, and link Google Calendar via OAuth for idempotent sync. Email notifications stay strictly opt-in.",
+    },
   ];
 
   return (
-    <div id="faq" className="mt-32 pb-32">
+    <div id="faq" className="mt-28 pb-28 scroll-mt-24">
       <div className="text-center mb-12">
         <motion.h2
           initial={{ opacity: 0, y: 16 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="text-4xl font-bold"
+          className="text-3xl md:text-4xl font-bold tracking-tight text-foreground"
         >
           Frequently asked questions
         </motion.h2>
+        <p className="text-muted-foreground mt-3 text-sm md:text-base">
+          Key details on solving, data isolation, imports, and exports.
+        </p>
       </div>
-      <div className="max-w-2xl mx-auto space-y-3 px-4">
-        {faqs.map((faq, idx) => {
-          const isOpen = openIdx === idx;
-          return (
-          <motion.div
-            key={idx}
-            initial={{ opacity: 0, y: 12 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: idx * 0.05 }}
-            className="bg-slate-900/50 border border-slate-800 rounded-xl overflow-hidden"
-          >
-            <button
-              onClick={() => setOpenIdx(isOpen ? -1 : idx)}
-              className="w-full px-6 py-4 flex items-center justify-between hover:bg-slate-800/50 transition-colors text-left"
-            >
-              <p className="font-semibold text-slate-200">{faq.question}</p>
-              <motion.span
-                animate={{ rotate: isOpen ? 180 : 0 }}
-                transition={{ type: "spring", stiffness: 200, damping: 20 }}
-                className="flex-shrink-0 ml-4 text-slate-500"
-              >
-                ↓
-              </motion.span>
-            </button>
-            <AnimatePresence>
-              {isOpen && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.25, ease: "easeInOut" }}
-                  className="overflow-hidden"
-                >
-                  <p className="px-6 pb-5 text-slate-400 pt-3 leading-relaxed">
-                    {faq.answer}
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-          );
-        })}
+      <div className="max-w-2xl mx-auto px-4">
+        <Accordion
+          type="single"
+          collapsible
+          defaultValue="faq-0"
+          className="rounded-xl border border-border bg-card px-6"
+        >
+          {faqs.map((faq, idx) => (
+            <AccordionItem key={faq.question} value={`faq-${idx}`} className="border-border">
+              <AccordionTrigger className="text-sm md:text-base font-medium text-foreground hover:no-underline py-5">
+                {faq.question}
+              </AccordionTrigger>
+              <AccordionContent className="text-sm text-muted-foreground leading-relaxed pb-5">
+                {faq.answer}
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
       </div>
     </div>
   );
@@ -500,15 +369,12 @@ export default function LandingPage() {
     return () => clearInterval(interval);
   }, []);
 
-  // §5 — Parallax hero layers
+  // §5 — Subtle parallax grid background
   const { scrollY } = useScroll();
-  const orb1Y = useTransform(scrollY, [0, 800], [0, -120]);
-  const orb2Y = useTransform(scrollY, [0, 800], [0, -180]);
-  const orb3Y = useTransform(scrollY, [0, 800], [0,  -60]);
   const dotGridY = useTransform(scrollY, [0, 800], [0, -20]);
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-50 overflow-x-clip">
+    <div className="min-h-screen bg-background text-foreground overflow-x-clip">
 
       {/* §1 Grain Overlay */}
       <GrainOverlay />
@@ -604,26 +470,11 @@ export default function LandingPage() {
       <main className="pt-32 pb-16 sm:pt-40 sm:pb-24 lg:pb-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
 
-          {/* §5 Parallax background orbs */}
-          <motion.div
-            style={{ y: orb1Y }}
-            aria-hidden
-            className="absolute top-[-80px] left-1/2 -translate-x-1/2 w-[700px] h-[500px] bg-sky-600/10 blur-[150px] rounded-full -z-10 pointer-events-none"
-          />
-          <motion.div
-            style={{ y: orb2Y }}
-            aria-hidden
-            className="absolute top-20 right-[-80px] w-[400px] h-[400px] bg-violet-600/8 blur-[140px] rounded-full -z-10 pointer-events-none"
-          />
-          <motion.div
-            style={{ y: orb3Y }}
-            aria-hidden
-            className="absolute bottom-0 left-[-60px] w-[300px] h-[300px] bg-blue-700/8 blur-[130px] rounded-full -z-10 pointer-events-none"
-          />
+          {/* Subtle neutral dot grid */}
           <motion.div
             style={{ y: dotGridY }}
             aria-hidden
-            className="absolute inset-0 bg-[radial-gradient(circle,_rgba(255,255,255,0.025)_1px,_transparent_1px)] bg-[length:48px_48px] -z-10 pointer-events-none"
+            className="absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] bg-[length:32px_32px] [mask-image:radial-gradient(ellipse_at_top,black_40%,transparent_75%)] -z-10 pointer-events-none"
           />
 
           {/* Hero content */}
@@ -635,7 +486,7 @@ export default function LandingPage() {
               className="mb-8"
             >
               {/* §4 Scroll entrance + §7 Blur-swap typewriter */}
-              <h1 className="text-6xl md:text-7xl lg:text-8xl font-black tracking-tight mb-8 leading-tight">
+              <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight mb-6 leading-[1.05] text-foreground">
                 Build Perfect Timetables.
                 <br />
                 <span className="inline-block min-h-[1.2em] relative">
@@ -646,7 +497,7 @@ export default function LandingPage() {
                       animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
                       exit={{ opacity: 0, filter: "blur(12px)", y: -10 }}
                       transition={{ duration: 0.4, ease: "easeInOut" }}
-                      className="text-slate-300 inline-block"
+                      className="text-muted-foreground inline-block"
                     >
                       {typewriterPhrases[currentPhrase]}
                     </motion.span>
@@ -659,10 +510,10 @@ export default function LandingPage() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.1 }}
-              className="text-lg text-slate-400 max-w-2xl mx-auto mb-12"
+              className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto mb-10"
             >
               ShiftSync uses Google OR-Tools CP-SAT to generate mathematically optimal,
-              constraint-aware weekly timetables for your institution — in under 60 seconds.
+              constraint-aware weekly timetables for your institution in under 60 seconds.
             </motion.p>
 
             {/* CTA buttons — §6 Magnetic */}
@@ -712,9 +563,6 @@ export default function LandingPage() {
 
           {/* Honest Product Highlights */}
           <ProductHighlights />
-
-          {/* Pricing */}
-          <Pricing />
 
           {/* FAQ */}
           <FAQ />
