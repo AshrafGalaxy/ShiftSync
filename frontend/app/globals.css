@@ -49,7 +49,7 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --font-heading: var(--font-jakarta, system-ui, sans-serif);
   --font-sans: var(--font-jakarta, system-ui, sans-serif);
-  --font-mono: var(--font-jetbrains-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  --font-mono: var(--font-jakarta, system-ui, sans-serif);
 }
 
 /* ShiftSync official brand theme: #1B458C Academic Navy-Cobalt */

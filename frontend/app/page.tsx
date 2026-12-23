@@ -23,7 +23,6 @@ import {
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Toaster } from "@/components/ui/sonner";
 
 // New premium landing components
 
@@ -41,7 +40,6 @@ import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
 import { SolverDioramaIso } from "@/components/landing/iso/SolverDioramaIso";
 import { MatrixRigIso } from "@/components/landing/iso/MatrixRigIso";
 import { SchedulerConsoleIso } from "@/components/landing/iso/SchedulerConsoleIso";
-import { FontTrialStrip } from "@/components/landing/FontTrialStrip";
 
 const NAV_LINKS = [
   { name: "Features",     href: "#features" },
@@ -383,8 +381,6 @@ export default function LandingPage() {
       {/* §1 Grain Overlay */}
       <GrainOverlay />
 
-      <Toaster position="top-right" richColors />
-
       {/* ── Navigation ── */}
       <nav className="fixed top-0 w-full border-b border-border bg-background/80 backdrop-blur-md z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -564,7 +560,7 @@ export default function LandingPage() {
                   { value: "0%", label: "Optimality gap" },
                 ].map((kpi) => (
                   <div key={kpi.label} className="text-center lg:text-left">
-                    <p className="font-sans text-xl sm:text-2xl font-bold text-foreground tracking-tight tabular-nums">
+                    <p className="font-sans text-xl sm:text-2xl font-semibold text-foreground tracking-tight tabular-nums">
                       {kpi.value}
                     </p>
                     <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">
@@ -587,9 +583,6 @@ export default function LandingPage() {
               </div>
             </motion.div>
           </div>
-
-          {/* Temporary side-by-side font trial */}
-          <FontTrialStrip />
 
           {/* §10 Morphing Timetable Demo */}
           <MorphingTimetable />

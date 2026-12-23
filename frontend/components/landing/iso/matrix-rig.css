@@ -153,7 +153,7 @@
 
 .iso-rig .iso-face-text {
   fill: var(--rig-mid);
-  font-family: var(--font-mono), ui-monospace, monospace;
+  font-family: var(--font-sans), system-ui, sans-serif;
   letter-spacing: 0.04em;
 }
 
