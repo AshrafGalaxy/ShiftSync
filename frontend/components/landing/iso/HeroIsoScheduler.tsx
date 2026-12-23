@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { usePrefersReducedMotion } from "@/hooks/use-reduced-motion";
 
 const ORIGIN_X = 314;
 const ORIGIN_Y = 92;
@@ -119,12 +120,10 @@ const BLOCKS_A = sortedBlocks("A");
 const BLOCKS_B = sortedBlocks("B");
 
 export function HeroIsoScheduler() {
-  const prefersReducedMotion = useReducedMotion();
-  const [placed, setPlaced] = useState<number>(prefersReducedMotion ? TOTAL : 0);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [placed, setPlaced] = useState<number>(0);
   const [variant, setVariant] = useState<"A" | "B">("A");
-  const [mode, setMode] = useState<"assemble" | "solved-a" | "shifting" | "solved-b">(
-    prefersReducedMotion ? "solved-a" : "assemble"
-  );
+  const [mode, setMode] = useState<"assemble" | "solved-a" | "shifting" | "solved-b">("assemble");
 
   useEffect(() => {
     if (prefersReducedMotion) return;
@@ -165,7 +164,10 @@ export function HeroIsoScheduler() {
     return () => clearTimeout(timer);
   }, [prefersReducedMotion]);
 
-  const activeBlocks = variant === "B" ? BLOCKS_B : BLOCKS_A;
+  const effPlaced = prefersReducedMotion ? TOTAL : placed;
+  const effVariant = prefersReducedMotion ? "A" : variant;
+  const effMode = prefersReducedMotion ? "solved-a" : mode;
+  const activeBlocks = effVariant === "B" ? BLOCKS_B : BLOCKS_A;
 
   const baseSlab = prismFaces(0, 0, 6, 6, 15, -15);
   const lunchChannel = prismFaces(0, 3, 6, 1, 1, -1);
@@ -173,8 +175,8 @@ export function HeroIsoScheduler() {
 
   // Subtle floor lane highlight tracking assembly day (underneath blocks)
   const currentBlock =
-    mode === "assemble" && placed > 0 && placed <= TOTAL
-      ? RAW_BLOCKS.find((b) => b.order === placed - 1)
+    effMode === "assemble" && effPlaced > 0 && effPlaced <= TOTAL
+      ? RAW_BLOCKS.find((b) => b.order === effPlaced - 1)
       : undefined;
   const activeLaneDay = currentBlock ? currentBlock.day : -1;
   const activeLane =
@@ -207,19 +209,19 @@ export function HeroIsoScheduler() {
   const lunchRim = iso(0, 3.5, 0);
   const ghostCorner = iso(7.3, 3.64, 6);
 
-  const isSolved = mode === "solved-a" || mode === "solved-b" || Boolean(prefersReducedMotion);
+  const isSolved = effMode === "solved-a" || effMode === "solved-b" || prefersReducedMotion;
   const statusHeadline =
-    mode === "assemble"
+    effMode === "assemble"
       ? "ASSEMBLING SCHEDULE"
-      : mode === "shifting"
+      : effMode === "shifting"
         ? "OPTIMIZING VARIANT…"
-        : variant === "A"
+        : effVariant === "A"
           ? "VARIANT A · 0 CLASHES"
           : "VARIANT B · 0 CLASHES";
   const statusSub =
-    mode === "assemble"
-      ? `${Math.min(placed, TOTAL)} / ${TOTAL} blocks placed`
-      : mode === "shifting"
+    effMode === "assemble"
+      ? `${Math.min(effPlaced, TOTAL)} / ${TOTAL} blocks placed`
+      : effMode === "shifting"
         ? "Sliding slots conflict-free"
         : "6 days · live re-solve loop";
 
@@ -454,8 +456,8 @@ export function HeroIsoScheduler() {
         {/* 17 extruded schedule blocks — assemble sequentially AND slide between Variants A & B */}
         {activeBlocks.map((b) => {
           const faces = prismFaces(b.u, b.v, b.du, b.dv, b.h, 0);
-          const active = prefersReducedMotion || placed > b.order;
-          const useAlt = variant === "B" && b.altU !== undefined && b.altV !== undefined;
+          const active = prefersReducedMotion || effPlaced > b.order;
+          const useAlt = effVariant === "B" && b.altU !== undefined && b.altV !== undefined;
           const shiftX = useAlt
             ? ((b.altU! - b.altV!) - (b.u - b.v)) * STEP_X
             : 0;
@@ -500,7 +502,7 @@ export function HeroIsoScheduler() {
 
           return (
             <g key={b.id}>
-              {mode === "assemble" && (
+              {effMode === "assemble" && (
                 <polygon
                   points={floorHint}
                   fill="var(--iso-primary)"

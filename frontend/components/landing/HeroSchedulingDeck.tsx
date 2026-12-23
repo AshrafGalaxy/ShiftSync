@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { usePrefersReducedMotion } from "@/hooks/use-reduced-motion";
 import { Check, AlertTriangle, Sparkles, ShieldCheck } from "lucide-react";
 
 type Stage = "scanning" | "constraints" | "solved";
@@ -81,10 +82,10 @@ const KIND_STYLES: Record<SlotBlock["kind"], string> = {
 };
 
 export function HeroSchedulingDeck({ className }: { readonly className?: string } = {}) {
-  const prefersReducedMotion = useReducedMotion();
-  const [stage, setStage] = useState<Stage>(prefersReducedMotion ? "solved" : "scanning");
-  const [revealedStep, setRevealedStep] = useState<number>(prefersReducedMotion ? 6 : -1);
-  const [checkedCount, setCheckedCount] = useState<number>(prefersReducedMotion ? 4 : 0);
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [stage, setStage] = useState<Stage>("scanning");
+  const [revealedStep, setRevealedStep] = useState<number>(-1);
+  const [checkedCount, setCheckedCount] = useState<number>(0);
 
   useEffect(() => {
     if (prefersReducedMotion) return;
@@ -122,12 +123,16 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
     return () => timers.forEach(clearTimeout);
   }, [prefersReducedMotion]);
 
+  const effStage: Stage = prefersReducedMotion ? "solved" : stage;
+  const effRevealedStep = prefersReducedMotion ? 6 : revealedStep;
+  const effCheckedCount = prefersReducedMotion ? 4 : checkedCount;
+
   const progressPct =
-    stage === "solved"
+    effStage === "solved"
       ? 100
-      : stage === "constraints"
-        ? Math.min(96, 80 + checkedCount * 4)
-        : Math.max(8, Math.round(((revealedStep + 1) / 7) * 78));
+      : effStage === "constraints"
+        ? Math.min(96, 80 + effCheckedCount * 4)
+        : Math.max(8, Math.round(((effRevealedStep + 1) / 7) * 78));
 
   return (
     <div className={`relative mx-auto w-full pt-2 pb-4 ${className ?? "max-w-[600px]"}`}>
@@ -144,9 +149,9 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
           <div className="flex items-center gap-2">
             <span
               className={`size-2 rounded-full transition-colors duration-300 ${
-                stage === "solved"
+                effStage === "solved"
                   ? "bg-emerald-500"
-                  : stage === "constraints"
+                  : effStage === "constraints"
                     ? "bg-primary animate-pulse"
                     : "bg-amber-500 animate-pulse"
               }`}
@@ -157,9 +162,9 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
           </div>
 
           <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
-            {stage === "scanning"
+            {effStage === "scanning"
               ? "Assigning slots…"
-              : stage === "constraints"
+              : effStage === "constraints"
                 ? "Verifying rules…"
                 : "Optimal · 0 clashes"}
           </span>
@@ -168,7 +173,7 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
         {/* Live constraint verification strip */}
         <div className="grid grid-cols-2 gap-1.5 border-b border-border bg-background/60 px-4 py-2.5 sm:grid-cols-4">
           {CONSTRAINTS.map((label, idx) => {
-            const passed = idx < checkedCount || stage === "solved";
+            const passed = idx < effCheckedCount || effStage === "solved";
             return (
               <div
                 key={label}
@@ -197,7 +202,7 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
         <div className="relative overflow-x-auto px-3 py-3 sm:px-4">
           <div className="relative min-w-[440px]">
             {/* Calm scanning highlight beam during slot assignment */}
-            {!prefersReducedMotion && stage === "scanning" && (
+            {!prefersReducedMotion && effStage === "scanning" && (
               <motion.div
                 aria-hidden
                 initial={{ left: "3rem", opacity: 0 }}
@@ -259,7 +264,7 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
               {/* Populated timetable blocks */}
               <AnimatePresence>
                 {SLOTS.map((slot) => {
-                  const visible = prefersReducedMotion || slot.step <= revealedStep;
+                  const visible = prefersReducedMotion || slot.step <= effRevealedStep;
                   if (!visible) return null;
 
                   return (
