@@ -1,0 +1,162 @@
+.iso-rig {
+  --rig-paper: #f7f9fc;
+  --rig-face: #ffffff;
+  --rig-top: #ffffff;
+  --rig-shade-0: #d9e2ef;
+  --rig-shade-1: #e3eaf4;
+  --rig-shade-2: #edf2f8;
+  --rig-shade-3: #f4f7fb;
+  --rig-lit-top: #edf3fc;
+  --rig-lit-shade: #dce7f6;
+  --rig-hi: #0f2446;
+  --rig-mid: #6e83a1;
+  --rig-lo: #a9b8cc;
+  --rig-faint: #d2dce9;
+  --rig-lit: #1b458c;
+  --rig-halo: #6a82a8;
+  --rig-halo-opacity: 0.26;
+  --rig-dot: #1b458c;
+  --rig-weight: 0.65px;
+}
+
+.dark .iso-rig {
+  --rig-paper: #0e1624;
+  --rig-face: #162238;
+  --rig-top: #1c2940;
+  --rig-shade-0: #0c1422;
+  --rig-shade-1: #101a2b;
+  --rig-shade-2: #142034;
+  --rig-shade-3: #18263d;
+  --rig-lit-top: #1f3354;
+  --rig-lit-shade: #182844;
+  --rig-hi: #d8e3f4;
+  --rig-mid: #677e9f;
+  --rig-lo: #394d6b;
+  --rig-faint: #25344d;
+  --rig-lit: #5a8ce0;
+  --rig-halo: #050a14;
+  --rig-halo-opacity: 0.72;
+  --rig-dot: #d8e3f4;
+}
+
+.iso-rig svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.iso-rig path,
+.iso-rig circle {
+  vector-effect: non-scaling-stroke;
+}
+
+.iso-rig .iso-fill {
+  fill: var(--rig-paper);
+  stroke: none;
+}
+
+.iso-rig .iso-solid[data-lit] > .iso-fill {
+  fill: var(--rig-face);
+}
+
+.iso-rig .iso-shade,
+.iso-rig .iso-top {
+  stroke: none;
+}
+
+.iso-rig .iso-shade[data-shade="0"] {
+  fill: var(--rig-shade-0);
+}
+
+.iso-rig .iso-shade[data-shade="1"] {
+  fill: var(--rig-shade-1);
+}
+
+.iso-rig .iso-shade[data-shade="2"] {
+  fill: var(--rig-shade-2);
+}
+
+.iso-rig .iso-shade[data-shade="3"] {
+  fill: var(--rig-shade-3);
+}
+
+.iso-rig .iso-top {
+  fill: var(--rig-top);
+}
+
+.iso-rig .iso-solid[data-lit] > .iso-top {
+  fill: var(--rig-lit-top);
+}
+
+.iso-rig .iso-solid[data-lit] > .iso-shade {
+  fill: var(--rig-lit-shade);
+}
+
+.iso-rig .iso-solid[data-lit] > .iso-edge {
+  stroke: var(--rig-lit);
+}
+
+.iso-rig .iso-halo {
+  fill: var(--rig-halo);
+  stroke: none;
+  filter: blur(9px);
+  opacity: var(--rig-halo-opacity);
+  transform: translateY(3px);
+}
+
+.iso-rig .iso-line {
+  fill: none;
+  stroke: var(--rig-lo);
+  stroke-width: var(--rig-weight);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.iso-rig .iso-line[data-tone="hi"] {
+  stroke: var(--rig-hi);
+}
+
+.iso-rig .iso-line[data-tone="mid"] {
+  stroke: var(--rig-mid);
+}
+
+.iso-rig .iso-line[data-tone="lo"] {
+  stroke: var(--rig-lo);
+}
+
+.iso-rig .iso-line[data-tone="faint"] {
+  stroke: var(--rig-faint);
+}
+
+.iso-rig .iso-line[data-tone="lit"] {
+  stroke: var(--rig-lit);
+}
+
+.iso-rig .iso-dots circle {
+  fill: var(--rig-dot);
+  stroke: none;
+  opacity: 0.34;
+}
+
+.iso-rig .iso-dots[data-tone="hi"] circle {
+  opacity: 0.85;
+}
+
+.iso-rig .iso-dots[data-tone="mid"] circle {
+  opacity: 0.45;
+}
+
+.iso-rig .iso-dots[data-tone="lo"] circle {
+  opacity: 0.24;
+}
+
+.iso-rig .iso-face-text {
+  fill: var(--rig-mid);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.04em;
+}
+
+.iso-rig .iso-face-text[data-tone="lo"] {
+  fill: var(--rig-lo);
+}
