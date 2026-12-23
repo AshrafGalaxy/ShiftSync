@@ -137,7 +137,7 @@ export function GrainFooter() {
                 Resources
               </p>
               <ul className="space-y-3 text-sm">
-                <li><PremiumLink href="/dashboard/guide">Documentation</PremiumLink></li>
+                <li><PremiumLink href="/docs">Documentation</PremiumLink></li>
                 <li><PremiumLink href="#comparison">Comparison</PremiumLink></li>
                 <li><PremiumLink href="#faq">FAQ</PremiumLink></li>
               </ul>
