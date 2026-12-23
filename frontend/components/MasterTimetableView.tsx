@@ -69,56 +69,56 @@ function SlotCard({
 
     const colorScheme =
         slot.needs_room_assignment
-            ? { card: isPinned ? "bg-amber-100/80 dark:bg-amber-500/30 border-amber-400" : "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 hover:border-amber-400", badge: "bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300", code: "text-amber-800 dark:text-amber-300", title: "text-amber-950 dark:text-amber-100" }
+            ? { card: isPinned ? "bg-amber-500/15 border-amber-500/60" : "bg-amber-500/10 border-amber-500/30 hover:border-amber-500/60", badge: "bg-amber-500/15 text-amber-800 dark:text-amber-300", code: "text-amber-800 dark:text-amber-300", title: "text-foreground" }
             : slot.type === "tutorial"
-                ? { card: isPinned ? "bg-purple-100/80 dark:bg-purple-500/30 border-purple-400" : "bg-purple-50 dark:bg-purple-500/10 border-purple-200 dark:border-purple-500/20 hover:border-purple-400", badge: "bg-purple-100 dark:bg-purple-500/20 text-purple-700 dark:text-purple-300", code: "text-purple-800 dark:text-purple-300", title: "text-purple-950 dark:text-purple-100" }
+                ? { card: isPinned ? "bg-violet-500/15 border-violet-500/50" : "bg-muted/50 border-border hover:border-foreground/30", badge: "bg-violet-500/15 text-violet-800 dark:text-violet-300", code: "text-muted-foreground", title: "text-foreground" }
                 : slot.type === "lab"
-                    ? { card: isPinned ? "bg-teal-100/80 dark:bg-teal-500/30 border-teal-400" : "bg-teal-50 dark:bg-teal-500/10 border-teal-200 dark:border-teal-500/20 hover:border-teal-400", badge: "bg-teal-100 dark:bg-teal-500/20 text-teal-700 dark:text-teal-300", code: "text-teal-800 dark:text-teal-300", title: "text-teal-950 dark:text-teal-100" }
-                    : { card: isPinned ? "bg-blue-100/80 dark:bg-blue-500/30 border-blue-400" : "bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 hover:border-blue-400", badge: "bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300", code: "text-blue-800 dark:text-blue-300", title: "text-blue-950 dark:text-blue-100" };
+                    ? { card: isPinned ? "bg-teal-500/15 border-teal-500/50" : "bg-teal-500/10 border-teal-500/25 hover:border-teal-500/50", badge: "bg-teal-500/15 text-teal-800 dark:text-teal-300", code: "text-teal-800 dark:text-teal-300", title: "text-foreground" }
+                    : { card: isPinned ? "bg-primary/10 border-primary/50" : "bg-card border-border hover:border-foreground/30", badge: "bg-muted text-muted-foreground", code: "text-muted-foreground", title: "text-foreground" };
 
     return (
-        <div className={`w-full rounded-lg p-2 flex flex-col justify-between border transition-all hover:-translate-y-0.5 hover:shadow-md relative group/card ${colorScheme.card}`}>
+        <div className={`w-full rounded-lg p-2 flex flex-col justify-between border transition-colors relative group/card ${colorScheme.card}`}>
             {slot.workload_id && (
                 <button
                     type="button"
                     aria-label={isPinned ? "Unpin class assignment" : "Pin class assignment"}
-                    className={`absolute top-1 right-1 p-1 rounded-md opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 transition-opacity z-10 ${isPinned ? "opacity-100 bg-white shadow-sm dark:bg-slate-800" : "bg-white/80 dark:bg-slate-800/80"}`}
+                    className={`absolute top-1 right-1 p-1 rounded-md opacity-0 group-hover/card:opacity-100 focus-visible:opacity-100 transition-opacity z-10 bg-background border shadow-xs ${isPinned ? "opacity-100" : ""}`}
                     onClick={(e) => { e.stopPropagation(); onTogglePin(slot); }}
                     title={isPinned ? "Unpin class assignment" : "Pin this slot to prevent shuffling"}
                 >
-                    {isPinned ? <Lock className="w-3 h-3 text-red-500" /> : <Unlock className="w-3 h-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200" />}
+                    {isPinned ? <Lock className="size-3 text-destructive" /> : <Unlock className="size-3 text-muted-foreground hover:text-foreground" />}
                 </button>
             )}
 
-            <div className="flex justify-between items-start mb-1 pr-4">
-                <Badge variant="outline" className={`text-[9px] px-1 py-0 h-4 border-none truncate max-w-[60%] shrink-0 ${colorScheme.badge}`}>
+            <div className="flex justify-between items-start mb-1 pr-5 gap-1">
+                <Badge variant="outline" className={`text-[10px] px-1.5 py-0 h-4 border-none truncate max-w-[60%] shrink-0 font-medium ${colorScheme.badge}`}>
                     {slot.targets.join(", ")}
                 </Badge>
-                <span className={`text-[10px] font-medium truncate ml-1 ${slot.needs_room_assignment ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-slate-500 dark:text-slate-400"}`}>
+                <span className={`text-[10px] font-mono font-medium truncate ml-1 ${slot.needs_room_assignment ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>
                     {slot.needs_room_assignment ? (
-                        <><AlertTriangle className="w-3 h-3 inline mr-0.5" />TBD</>
+                        <><AlertTriangle className="size-3 inline mr-0.5" />TBD</>
                     ) : slot.room}
                 </span>
             </div>
 
             {subjectCode && (
-                <p className={`text-[10px] tracking-wider uppercase opacity-80 mb-0.5 font-semibold ${colorScheme.code}`}>
+                <p className={`text-[10px] font-mono tracking-wide uppercase mb-0.5 font-medium ${colorScheme.code}`}>
                     {subjectCode}
                 </p>
             )}
 
-            <p className={`text-xs font-bold leading-tight ${colorScheme.title}`}>
+            <p className={`text-xs font-medium leading-tight ${colorScheme.title}`}>
                 {subjectName}
             </p>
 
-            <div className="mt-1.5 flex items-center gap-1 flex-wrap">
-                <div className="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 flex justify-center items-center overflow-hidden shrink-0">
-                    <span className="text-[8px]">{(sub ? sub.substitute_faculty_name : slot.faculty)?.charAt(0)}</span>
+            <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                <div className="size-4 rounded-full bg-muted text-muted-foreground flex justify-center items-center overflow-hidden shrink-0 border">
+                    <span className="text-[8px] font-medium">{(sub ? sub.substitute_faculty_name : slot.faculty)?.charAt(0)}</span>
                 </div>
-                <p className={`text-[10px] font-medium truncate ${sub ? "text-amber-600 dark:text-amber-400" : "text-slate-600 dark:text-slate-400"}`}>
+                <p className={`text-[10px] truncate ${sub ? "text-amber-700 dark:text-amber-400 font-medium" : "text-muted-foreground"}`}>
                     {sub ? sub.substitute_faculty_name : slot.faculty}
                 </p>
-                {sub && <span className="text-[8px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 px-1 rounded">SUB</span>}
+                {sub && <Badge variant="outline" className="text-[8px] h-3.5 px-1 border-amber-500/40 text-amber-700 dark:text-amber-300">SUB</Badge>}
             </div>
         </div>
     );
@@ -726,7 +726,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
     })();
 
     return (
-        <div className="space-y-4 min-h-[calc(100vh-8rem)] flex flex-col pt-2 animate-in fade-in duration-500 print:h-auto print:space-y-2">
+        <div className="space-y-4 min-h-[calc(100vh-8rem)] flex flex-col print:h-auto print:space-y-2">
             <style>{`
                 @media print {
                     @page { size: landscape; margin: 8mm; }
@@ -734,18 +734,18 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                 }
             `}</style>
 
-            <div className="shrink-0 print:hidden space-y-2">
+            <div className="shrink-0 print:hidden space-y-3">
                 <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2 shrink-0">
-                        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">Master Timetable</h1>
+                        <h1 className="text-2xl font-semibold tracking-tight">Master Timetable</h1>
                         {slots.length > 0 && (
-                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${visibleSlots.length === slots.length ? "bg-slate-100 dark:bg-slate-800 text-slate-500" : "bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300"}`}>
+                            <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
                                 {visibleSlots.length === slots.length ? `${slots.length} slots` : `${visibleSlots.length} / ${slots.length} slots`}
-                            </span>
+                            </Badge>
                         )}
                     </div>
                     <div className="relative flex-1 min-w-[200px]">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
                         <Input
                             aria-label="Search timetable"
                             placeholder="Search subject, faculty, group or room..."
@@ -758,30 +758,30 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                                 type="button"
                                 aria-label="Clear search"
                                 onClick={() => setSearchQuery("")}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                             >
-                                <X className="w-3.5 h-3.5" />
+                                <X className="size-3.5" />
                             </button>
                         )}
                     </div>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="outline" size="sm" className="h-9 shrink-0">
-                                <Download className="w-4 h-4 mr-2" />Export<ChevronDown className="w-4 h-4 ml-2 opacity-50" />
+                                <Download className="size-4 mr-2" />Export<ChevronDown className="size-4 ml-2 opacity-50" />
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-52">
+                        <DropdownMenuContent align="end" className="w-56">
                             <DropdownMenuLabel className="text-xs">Spreadsheet</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={exportToExcel} className="cursor-pointer text-green-700 dark:text-green-400 focus:text-green-700 focus:bg-green-50 dark:focus:bg-green-950/50">
-                                <FileSpreadsheet className="w-4 h-4 mr-2" />Download as Excel (.xlsx)
+                            <DropdownMenuItem onClick={exportToExcel}>
+                                <FileSpreadsheet className="size-4 mr-2" />Download as Excel (.xlsx)
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
                             <DropdownMenuLabel className="text-xs">Calendar Integration</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={exportToICS} className="cursor-pointer text-teal-600 focus:text-teal-600 focus:bg-teal-50 dark:focus:bg-teal-950/50">
-                                <CalendarIcon className="w-4 h-4 mr-2" />Export to iCal (.ics)
+                            <DropdownMenuItem onClick={exportToICS}>
+                                <CalendarIcon className="size-4 mr-2" />Export to iCal (.ics)
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={pushToGoogleCalendar} className="cursor-pointer text-purple-600 focus:text-purple-600 focus:bg-purple-50 dark:focus:bg-purple-950/50">
-                                <Send className="w-4 h-4 mr-2" />Push to Google Calendar
+                            <DropdownMenuItem onClick={pushToGoogleCalendar}>
+                                <Send className="size-4 mr-2" />Push to Google Calendar
                             </DropdownMenuItem>
                             {userRole === "admin" && !targetId && (
                                 <>
@@ -790,36 +790,35 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                                     <DropdownMenuItem
                                         disabled={isNotifying || slots.length === 0}
                                         onClick={() => { void notifyFacultyOptIn(); }}
-                                        className="cursor-pointer text-blue-600 focus:text-blue-600 focus:bg-blue-50 dark:focus:bg-blue-950/50"
                                     >
-                                        <Mail className="w-4 h-4 mr-2" />Notify Faculty via Email
+                                        <Mail className="size-4 mr-2" />Notify Faculty via Email
                                     </DropdownMenuItem>
                                 </>
                             )}
                             <DropdownMenuSeparator />
                             <DropdownMenuLabel className="text-xs">Printable</DropdownMenuLabel>
-                            <DropdownMenuItem onClick={exportToPDF} className="cursor-pointer text-orange-600 focus:text-orange-600 focus:bg-orange-50 dark:focus:bg-orange-950/50">
-                                <Printer className="w-4 h-4 mr-2" />Save as PDF / Print
+                            <DropdownMenuItem onClick={exportToPDF}>
+                                <Printer className="size-4 mr-2" />Save as PDF / Print
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                     {!hideFullscreen && (
-                        <Button size="sm" className="h-9 bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-500/20 md:flex hidden shrink-0" onClick={toggleFullscreen}>
-                            {isFullscreen ? <Minimize2 className="w-4 h-4 mr-2" /> : <Maximize2 className="w-4 h-4 mr-2" />}
+                        <Button size="sm" className="h-9 md:flex hidden shrink-0" onClick={toggleFullscreen}>
+                            {isFullscreen ? <Minimize2 className="size-4 mr-2" /> : <Maximize2 className="size-4 mr-2" />}
                             {isFullscreen ? "Exit" : "Fullscreen"}
                         </Button>
                     )}
                 </div>
                 <div className="flex items-center justify-between gap-3 flex-wrap">
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                    <p className="text-sm text-muted-foreground">
                         {activeFilter === "All Divisions" ? "Viewing all divisions. Use the filter to isolate a single division's schedule." : `Filtered to: ${activeFilter}`}
                     </p>
                     <div className="flex items-center gap-2 shrink-0 flex-wrap">
                         <div className="relative">
-                            <Filter className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                            <Filter className="absolute left-2.5 top-2.5 size-4 text-muted-foreground pointer-events-none" />
                             <select
                                 aria-label="Filter by division"
-                                className="pl-9 pr-4 py-2 bg-slate-100 dark:bg-slate-900 border-none rounded-md text-sm font-medium focus:ring-2 focus:ring-blue-500 appearance-none h-9"
+                                className="pl-9 pr-4 h-9 bg-background border border-input rounded-md text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring appearance-none"
                                 value={activeFilter}
                                 onChange={(e) => setActiveFilter(e.target.value)}
                             >
@@ -827,10 +826,10 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                             </select>
                         </div>
                         <div className="relative">
-                            <Users className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400 pointer-events-none" />
+                            <Users className="absolute left-2.5 top-2.5 size-4 text-muted-foreground pointer-events-none" />
                             <select
                                 aria-label="Filter by faculty"
-                                className="pl-9 pr-4 py-2 bg-slate-100 dark:bg-slate-900 border-none rounded-md text-sm font-medium focus:ring-2 focus:ring-blue-500 appearance-none h-9"
+                                className="pl-9 pr-4 h-9 bg-background border border-input rounded-md text-sm font-medium focus:outline-none focus:ring-2 focus:ring-ring appearance-none"
                                 value={facultyFilter}
                                 onChange={(e) => setFacultyFilter(e.target.value)}
                             >
@@ -842,19 +841,19 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
             </div>
 
             {overflowCount > 0 && !overflowBannerDismissed && (
-                <div className="shrink-0 flex items-start gap-3 px-4 py-3 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-200 text-sm print:hidden animate-in slide-in-from-top-2 duration-300">
-                    <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5 text-amber-500" />
+                <div className="shrink-0 flex items-start gap-3 px-4 py-3 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-sm print:hidden">
+                    <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                     <div className="flex-1">
-                        <span className="font-semibold">{overflowCount} class slot{overflowCount !== 1 ? "s" : ""} have no matching room</span>
-                        <span className="font-normal ml-1 text-amber-700 dark:text-amber-300">— marked <span className="font-semibold inline-flex items-center gap-0.5"><AlertTriangle className="w-3.5 h-3.5" />TBD</span> in the grid. Add a matching room in Data Manager and regenerate.</span>
+                        <span className="font-medium">{overflowCount} class slot{overflowCount !== 1 ? "s" : ""} have no matching room</span>
+                        <span className="ml-1 opacity-90">— marked <span className="font-mono font-medium">TBD</span> in the grid. Add a matching room in Data Manager and regenerate.</span>
                     </div>
                     <button
                         type="button"
                         aria-label="Dismiss overflow warning"
                         onClick={() => setOverflowBannerDismissed(true)}
-                        className="p-1 rounded-md hover:bg-amber-100 dark:hover:bg-amber-500/20 transition-colors shrink-0"
+                        className="p-1 rounded-md hover:bg-amber-500/20 transition-colors shrink-0"
                     >
-                        <X className="w-4 h-4" />
+                        <X className="size-4" />
                     </button>
                 </div>
             )}
@@ -864,26 +863,26 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                     <button
                         type="button"
                         onClick={() => setShowRoomUtil(v => !v)}
-                        className="text-[11px] font-semibold text-slate-500 hover:text-violet-600 dark:hover:text-violet-400 flex items-center gap-1.5 mb-1.5 transition-colors"
+                        className="text-xs font-medium text-muted-foreground hover:text-foreground flex items-center gap-1.5 mb-2 transition-colors"
                     >
-                        <ChevronRight className={`w-3.5 h-3.5 transition-transform ${showRoomUtil ? "rotate-90" : ""}`} />
+                        <ChevronRight className={`size-3.5 transition-transform ${showRoomUtil ? "rotate-90" : ""}`} />
                         Room Utilization ({roomUtil.length} rooms)
                     </button>
                     {showRoomUtil && (
-                        <div className="flex flex-wrap gap-3 px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm animate-in fade-in duration-200">
+                        <div className="flex flex-wrap gap-4 px-4 py-3 rounded-xl border bg-card shadow-xs">
                             {roomUtil.map(({ room, used, total, pct }) => (
-                                <div key={room} className="flex flex-col gap-1 min-w-[90px]">
-                                    <div className="flex items-center justify-between">
-                                        <span className="text-[10px] font-mono font-bold text-slate-700 dark:text-slate-300 truncate">{room}</span>
-                                        <span className={`text-[10px] font-bold ml-1 ${pct >= 80 ? "text-red-500" : pct >= 50 ? "text-amber-500" : "text-emerald-500"}`}>{pct}%</span>
+                                <div key={room} className="flex flex-col gap-1 min-w-[96px]">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[11px] font-mono font-medium truncate">{room}</span>
+                                        <span className={`text-[11px] font-medium tabular-nums ${pct >= 80 ? "text-destructive" : "text-muted-foreground"}`}>{pct}%</span>
                                     </div>
-                                    <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                                    <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
                                         <div
-                                            className={`h-full rounded-full transition-all ${pct >= 80 ? "bg-red-500" : pct >= 50 ? "bg-amber-500" : "bg-emerald-500"}`}
+                                            className={`h-full rounded-full transition-all ${pct >= 80 ? "bg-destructive" : "bg-primary"}`}
                                             style={{ width: `${Math.min(100, pct)}%` }}
                                         />
                                     </div>
-                                    <span className="text-[9px] text-slate-400">{used}/{total} slots</span>
+                                    <span className="text-[10px] text-muted-foreground tabular-nums">{used}/{total} slots</span>
                                 </div>
                             ))}
                         </div>
@@ -893,21 +892,21 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
 
             <div
                 ref={gridRef}
-                className={`flex-1 min-h-0 overflow-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-sm relative print:overflow-visible print:border-none print:shadow-none print:w-full ${isFullscreen ? "p-4 rounded-none border-none" : ""}`}
+                className={`flex-1 min-h-0 overflow-auto rounded-xl border bg-card shadow-xs relative print:overflow-visible print:border-none print:shadow-none print:w-full ${isFullscreen ? "p-4 rounded-none border-none bg-background" : ""}`}
             >
                 {isLoading ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center space-y-4 min-h-[400px]">
-                        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-                        <p className="text-sm text-slate-500 font-medium">Loading Master Timetable...</p>
+                    <div className="w-full h-full flex flex-col items-center justify-center gap-3 min-h-[400px]">
+                        <Loader2 className="size-6 animate-spin text-muted-foreground" />
+                        <p className="text-sm text-muted-foreground">Loading Master Timetable...</p>
                     </div>
                 ) : slots.length === 0 ? (
-                    <div className="w-full h-full flex flex-col items-center justify-center space-y-4 min-h-[400px]">
-                        <div className="w-16 h-16 bg-slate-100 dark:bg-slate-900 rounded-full flex items-center justify-center">
-                            <CalendarDays className="w-8 h-8 text-slate-400" />
+                    <div className="w-full h-full flex flex-col items-center justify-center gap-3 min-h-[400px]">
+                        <div className="size-12 bg-muted rounded-xl border flex items-center justify-center">
+                            <CalendarDays className="size-6 text-muted-foreground" />
                         </div>
                         <div className="text-center">
-                            <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-50">No Timetable Generated</h3>
-                            <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">Go to the Overview dashboard and click &quot;Generate Timetable&quot; to populate this view.</p>
+                            <h3 className="text-base font-semibold">No Timetable Generated</h3>
+                            <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">Go to the Overview dashboard and click &quot;Generate Timetable&quot; to populate this view.</p>
                         </div>
                     </div>
                 ) : (
@@ -918,8 +917,8 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                         </colgroup>
 
                         <thead>
-                            <tr className="bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-                                <th className="sticky left-0 z-30 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 p-2 text-center text-xs font-medium text-slate-500 print:static">
+                            <tr className="bg-muted/50 border-b">
+                                <th className="sticky left-0 z-30 bg-muted/80 backdrop-blur-xs border-r p-2 text-center text-xs font-medium text-muted-foreground print:static">
                                     Day / Time
                                 </th>
                                 {times.map(time => {
@@ -928,13 +927,12 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                                         visibleSlots.some(s => s.day === d && s.time === time)
                                     ).length;
                                     const pct = nonLunchDays.length ? Math.round((occupied / nonLunchDays.length) * 100) : 0;
-                                    const color = pct >= 80 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
-                                        : pct >= 40 ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
-                                            : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400";
                                     return (
-                                        <th key={time} className="border-r border-slate-200 dark:border-slate-800 p-2 text-center text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                                        <th key={time} className="border-r p-2 text-center text-xs font-medium whitespace-nowrap">
                                             <div>{mapMilitaryTo12Hour(time)}</div>
-                                            <span className={`inline-block mt-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded-full ${color}`}>{pct}%</span>
+                                            <Badge variant="secondary" className="mt-1 h-4 px-1.5 font-mono text-[9px] tabular-nums">
+                                                {pct}%
+                                            </Badge>
                                         </th>
                                     );
                                 })}
@@ -943,16 +941,16 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
 
                         <tbody>
                             {days.map((day) => (
-                                <tr key={day} className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50/40 dark:hover:bg-slate-900/20 transition-colors group">
-                                    <td className="sticky left-0 z-10 bg-white dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 p-2 text-center font-bold text-sm text-slate-900 dark:text-slate-100 group-hover:bg-slate-50 dark:group-hover:bg-slate-900/80 transition-colors shadow-[1px_0_4px_rgba(0,0,0,0.03)] print:static">
+                                <tr key={day} className="border-b last:border-b-0 hover:bg-muted/20 transition-colors group">
+                                    <td className="sticky left-0 z-10 bg-card border-r p-2 text-center font-semibold text-sm group-hover:bg-muted/40 transition-colors print:static">
                                         {day}
                                     </td>
 
                                     {times.map(time => {
                                         if (isLunchTime(day, time)) {
                                             return (
-                                                <td key={time} className="border-r border-slate-100 dark:border-slate-800/50 p-2 bg-slate-50 dark:bg-slate-900/40 text-center align-middle">
-                                                    <span className="text-xs text-slate-400 dark:text-slate-600 font-medium italic">Lunch Break</span>
+                                                <td key={time} className="border-r p-2 bg-muted/30 text-center align-middle">
+                                                    <span className="text-[11px] text-muted-foreground font-medium">Lunch Break</span>
                                                 </td>
                                             );
                                         }
@@ -960,14 +958,14 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
                                         const activeSlots = visibleSlots.filter(s => s.day === day && s.time === time);
                                         if (activeSlots.length === 0) {
                                             return (
-                                                <td key={time} className="border-r border-slate-100 dark:border-slate-800/50 p-1.5 align-top">
+                                                <td key={time} className="border-r p-1.5 align-top">
                                                     <div className="min-h-[60px]" />
                                                 </td>
                                             );
                                         }
 
                                         return (
-                                            <td key={time} className="border-r border-slate-100 dark:border-slate-800/50 p-1.5 align-top">
+                                            <td key={time} className="border-r p-1.5 align-top">
                                                 <div className="flex flex-col gap-1.5">
                                                     {activeSlots.map((slot, i) => (
                                                         <SlotCard

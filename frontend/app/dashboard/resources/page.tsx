@@ -7,6 +7,8 @@ import * as XLSX from "xlsx";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from "@/components/ui/card";
 import { createClient } from "@/utils/supabase/client";
 import { sanitizeCsvCell } from "@/lib/security";
@@ -370,178 +372,171 @@ export default function ResourceHeatmapView() {
     };
 
     return (
-        <div ref={containerRef} className={`space-y-6 animate-in fade-in duration-500 ${isFullscreen ? 'p-6 bg-slate-50 dark:bg-slate-950 min-h-screen overflow-auto' : ''}`}>
-
-            {/* Controls row: search + export + fullscreen */}
-            <div className="flex flex-col gap-4 print:hidden">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                        <div className="relative w-full sm:w-64">
-                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                            <Input
-                                placeholder="Search rooms..."
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                className="pl-9 h-9"
-                            />
-                        </div>
-                        <div className="flex items-center gap-2 ml-auto">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="outline" size="sm" className="h-9">
-                                    <Download className="w-4 h-4 mr-2" />
-                                    Export
-                                    <ChevronDown className="w-4 h-4 ml-2 opacity-50" />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48">
-                                <DropdownMenuLabel className="text-xs">Data Formats</DropdownMenuLabel>
-                                <DropdownMenuItem onClick={exportToCSV} className="cursor-pointer">
-                                    <FileText className="w-4 h-4 mr-2 text-slate-500" />
-                                    CSV Flat Data
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={exportToExcel} className="cursor-pointer text-green-600 focus:text-green-600 focus:bg-green-50 dark:focus:bg-green-950/50">
-                                    <FileSpreadsheet className="w-4 h-4 mr-2" />
-                                    Excel 2D Grid
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuLabel className="text-xs">Printable</DropdownMenuLabel>
-                                <DropdownMenuItem onClick={exportToPDF} className="cursor-pointer text-orange-600 focus:text-orange-600 focus:bg-orange-50 dark:focus:bg-orange-950/50">
-                                    <Printer className="w-4 h-4 mr-2" />
-                                    Save as PDF
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-
-                        <Button size="sm" className="h-9 bg-violet-600 hover:bg-violet-700 text-white shadow-md" onClick={toggleFullscreen}>
-                            {isFullscreen ? <Minimize2 className="w-4 h-4 mr-2" /> : <Maximize2 className="w-4 h-4 mr-2" />}
-                            {isFullscreen ? "Exit" : "Fullscreen"}
-                        </Button>
-                        </div>
+        <div ref={containerRef} className={`space-y-6 ${isFullscreen ? "p-6 bg-background min-h-screen overflow-auto" : ""}`}>
+            <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center print:hidden">
+                <div>
+                    <h1 className="text-2xl font-semibold tracking-tight">Resource Heatmap</h1>
+                    <p className="text-muted-foreground mt-0.5 text-sm">
+                        Live room occupancy and weekly faculty load distribution.
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative w-full sm:w-56">
+                        <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+                        <Input
+                            placeholder="Search rooms..."
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            className="pl-9 h-9"
+                        />
                     </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm" className="h-9">
+                                <Download className="size-4 mr-2" />
+                                Export
+                                <ChevronDown className="size-4 ml-2 opacity-50" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuLabel className="text-xs">Data Formats</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={exportToCSV}>
+                                <FileText className="size-4 mr-2" />
+                                CSV Flat Data
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={exportToExcel}>
+                                <FileSpreadsheet className="size-4 mr-2" />
+                                Excel 2D Grid
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuLabel className="text-xs">Printable</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={exportToPDF}>
+                                <Printer className="size-4 mr-2" />
+                                Save as PDF
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
 
-
-                {/* Day Selector — dynamic days from active timetable */}
-                <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-900 rounded-lg w-fit">
-                    {days.map((day) => (
-                        <button
-                            key={day}
-                            onClick={() => setSelectedDay(day)}
-                            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-all duration-150 ${
-                                selectedDay === day
-                                    ? "bg-white dark:bg-slate-800 text-blue-600 dark:text-blue-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-700"
-                                    : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-                            }`}
-                        >
-                            {day}
-                        </button>
-                    ))}
+                    <Button size="sm" className="h-9" onClick={toggleFullscreen}>
+                        {isFullscreen ? <Minimize2 className="size-4 mr-2" /> : <Maximize2 className="size-4 mr-2" />}
+                        {isFullscreen ? "Exit" : "Fullscreen"}
+                    </Button>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 print:block">
+            <div className="print:hidden">
+                <ToggleGroup
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    spacing={0}
+                    value={selectedDay}
+                    onValueChange={(value) => { if (value) setSelectedDay(value); }}
+                >
+                    {days.map((day) => (
+                        <ToggleGroupItem key={day} value={day} className="px-4 text-xs font-medium">
+                            {day}
+                        </ToggleGroupItem>
+                    ))}
+                </ToggleGroup>
+            </div>
 
-                {/* Left Stats/Legend Panel */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 print:block">
                 <div className="md:col-span-1 space-y-4 print:hidden">
-                    <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <Card className="shadow-xs">
                         <CardHeader className="pb-3">
                             <CardTitle className="text-sm font-medium">Status Legend</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-3 text-sm">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 rounded-full bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.4)]" />
-                                    <span className="text-slate-700 dark:text-slate-300">Available</span>
+                                    <div className="size-2.5 rounded-full bg-emerald-500" />
+                                    <span className="text-muted-foreground">Available</span>
                                 </div>
-                                <span className="font-semibold">{availablePct}%</span>
+                                <span className="font-medium tabular-nums">{availablePct}%</span>
                             </div>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    <div className="w-3 h-3 rounded-full bg-blue-500" />
-                                    <span className="text-slate-700 dark:text-slate-300">Occupied</span>
+                                    <div className="size-2.5 rounded-full bg-primary" />
+                                    <span className="text-muted-foreground">Occupied</span>
                                 </div>
-                                <span className="font-semibold">{occupiedPct}%</span>
+                                <span className="font-medium tabular-nums">{occupiedPct}%</span>
                             </div>
                         </CardContent>
                     </Card>
 
-                    <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-                        <CardContent className="p-4 flex gap-4 items-center">
-                            <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center shrink-0">
-                                <Map className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                    <Card className="shadow-xs">
+                        <CardContent className="p-4 flex gap-3 items-center">
+                            <div className="size-9 rounded-lg bg-muted border flex items-center justify-center shrink-0">
+                                <Map className="size-4 text-muted-foreground" />
                             </div>
                             <div>
-                                <p className="text-sm font-medium text-slate-900 dark:text-slate-50">Campus Overview</p>
-                                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Currently tracking {rooms.length} physical resources across campus.</p>
+                                <p className="text-sm font-medium">Campus Overview</p>
+                                <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">
+                                    Tracking {rooms.length} physical rooms.
+                                </p>
                             </div>
                         </CardContent>
                     </Card>
 
-                    {/* Faculty Utilisation Card */}
                     {facultyStats.length > 0 && (
-                        <Card className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <Card className="shadow-xs">
                             <CardHeader className="pb-2">
                                 <CardTitle className="text-sm font-medium">Faculty Load</CardTitle>
-                                <CardDescription className="text-[11px]">Weekly slots vs max load</CardDescription>
+                                <CardDescription className="text-xs">Weekly slots vs max load</CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-3 pt-0">
                                 {facultyStats.slice(0, 8).map((f, i) => {
                                     const pct = f.maxLoad > 0 ? Math.min(100, Math.round((f.slots / f.maxLoad) * 100)) : null;
                                     return (
-                                        <div key={i}>
-                                            <div className="flex justify-between text-[11px] mb-1">
-                                                <span className="text-slate-700 dark:text-slate-300 truncate max-w-[120px]" title={f.name}>{f.name}</span>
-                                                <span className={`font-semibold shrink-0 ${pct == null ? "text-slate-400" : pct >= 90 ? "text-red-500" : pct >= 70 ? "text-amber-500" : "text-emerald-500"}`}>
+                                        <div key={i} className="space-y-1">
+                                            <div className="flex justify-between text-xs gap-2">
+                                                <span className="truncate max-w-[130px]" title={f.name}>{f.name}</span>
+                                                <span className={`font-mono font-medium shrink-0 tabular-nums ${pct != null && pct >= 90 ? "text-destructive" : "text-muted-foreground"}`}>
                                                     {pct == null ? `${f.slots}h / —` : `${f.slots}/${f.maxLoad}h`}
                                                 </span>
                                             </div>
-                                            {pct != null ? (
-                                                <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                                                    <div className={`h-full rounded-full transition-all ${pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-amber-500" : "bg-emerald-500"}`} style={{ width: `${pct}%` }} />
-                                                </div>
-                                            ) : (
-                                                <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full" />
-                                            )}
+                                            <Progress value={pct ?? 0} className="h-1.5" />
                                         </div>
                                     );
                                 })}
                                 {facultyStats.length > 8 && (
-                                    <p className="text-[10px] text-slate-400 text-center">+{facultyStats.length - 8} more faculty</p>
+                                    <p className="text-xs text-muted-foreground text-center">+{facultyStats.length - 8} more faculty</p>
                                 )}
                             </CardContent>
                         </Card>
                     )}
                 </div>
 
-                {/* Right Heatmap Grid */}
                 <div className="md:col-span-3">
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-950 overflow-hidden shadow-sm">
+                    <div className="border rounded-xl bg-card overflow-hidden shadow-xs">
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm whitespace-nowrap">
-                                <thead className="bg-slate-50 dark:bg-slate-900/50 border-b border-slate-200 dark:border-slate-800">
+                                <thead className="bg-muted/50 border-b">
                                     <tr>
-                                        <th className="px-4 py-3 font-medium text-slate-500 dark:text-slate-400">Resource</th>
+                                        <th className="px-4 py-3 font-medium text-muted-foreground">Resource</th>
                                         {times.map(time => (
-                                            <th key={time} className="px-2 py-3 font-medium text-slate-500 dark:text-slate-400 text-center w-24">
+                                            <th key={time} className="px-2 py-3 font-medium text-muted-foreground text-center w-24 text-xs">
                                                 {mapMilitaryTo12Hour(time)}
                                             </th>
                                         ))}
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
+                                <tbody className="divide-y">
                                     {isLoading ? (
                                         <tr>
-                                            <td colSpan={times.length + 1} className="py-20 text-center text-slate-500">
-                                                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 opacity-50 text-blue-600" />
-                                                Loading Live Infrastructure Matrix...
+                                            <td colSpan={times.length + 1} className="py-20 text-center text-muted-foreground text-sm">
+                                                <Loader2 className="size-6 animate-spin mx-auto mb-2 opacity-60" />
+                                                Loading room occupancy matrix...
                                             </td>
                                         </tr>
                                     ) : filteredRooms.length === 0 ? (
                                         <tr>
-                                            <td colSpan={times.length + 1} className="py-20 text-center text-slate-500">
-                                                <div className="w-12 h-12 bg-slate-100 dark:bg-slate-900 rounded-full flex items-center justify-center mx-auto mb-3">
-                                                    <Map className="w-6 h-6 text-slate-400" />
+                                            <td colSpan={times.length + 1} className="py-20 text-center text-muted-foreground">
+                                                <div className="size-12 bg-muted border rounded-xl flex items-center justify-center mx-auto mb-3">
+                                                    <Map className="size-6 text-muted-foreground" />
                                                 </div>
-                                                <h3 className="text-base font-semibold text-slate-900 dark:text-slate-50">
+                                                <h3 className="text-base font-semibold text-foreground">
                                                     {searchTerm ? `No rooms match "${searchTerm}"` : "No Data Available"}
                                                 </h3>
                                                 <p className="text-sm mt-1">
@@ -550,10 +545,10 @@ export default function ResourceHeatmapView() {
                                             </td>
                                         </tr>
                                     ) : filteredRooms.map((room) => (
-                                        <tr key={room.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30 transition-colors group">
+                                        <tr key={room.id} className="hover:bg-muted/20 transition-colors">
                                             <td className="px-4 py-3">
-                                                <div className="font-medium text-slate-900 dark:text-slate-100">{room.name}</div>
-                                                <div className="text-xs text-slate-500">Cap: {room.capacity} • {room.type || "theory"}</div>
+                                                <div className="font-medium">{room.name}</div>
+                                                <div className="text-xs text-muted-foreground tabular-nums">Cap: {room.capacity} · {room.type || "theory"}</div>
                                             </td>
                                             {times.map((time) => {
                                                 const status = getStatus(room.name, time);
@@ -561,17 +556,19 @@ export default function ResourceHeatmapView() {
                                                 return (
                                                     <td key={time} className="px-2 py-3 text-center">
                                                         {status === "lunch" ? (
-                                                            <div className="w-full h-8 flex items-center justify-center rounded bg-slate-100 dark:bg-slate-800 text-[10px] text-slate-400 italic">
+                                                            <div className="w-full h-8 flex items-center justify-center rounded-md bg-muted/50 text-[10px] text-muted-foreground">
                                                                 Break
                                                             </div>
                                                         ) : (
                                                             <div
                                                                 title={slotInfo ? `${slotInfo.subject ?? ""} · ${slotInfo.faculty_name ?? slotInfo.faculty_id ?? "Faculty TBD"} · ${slotInfo.type ?? ""}` : undefined}
-                                                                className={`w-full h-8 rounded border flex items-center justify-center transition-all ${status === 'free'
-                                                                ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-400'
-                                                                : 'bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20 text-blue-700 dark:text-blue-400'
-                                                            }`}>
-                                                                <span className="text-[10px] font-semibold tracking-wider uppercase transition-opacity">
+                                                                className={`w-full h-8 rounded-md border flex items-center justify-center ${
+                                                                    status === "free"
+                                                                        ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-400"
+                                                                        : "bg-primary/10 border-primary/25 text-foreground"
+                                                                }`}
+                                                            >
+                                                                <span className="text-[10px] font-mono font-medium uppercase">
                                                                     {status === "occupied" && slotInfo?.subject
                                                                         ? slotInfo.subject.slice(0, 6)
                                                                         : status.slice(0, 4)}
@@ -588,7 +585,6 @@ export default function ResourceHeatmapView() {
                         </div>
                     </div>
                 </div>
-
             </div>
             <style jsx global>{`
                 @media print {
