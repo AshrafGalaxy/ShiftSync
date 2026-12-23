@@ -33,7 +33,7 @@ const FINAL_GRID: [number, number, number][] = [
  * Cycles through three phases:
  *  1. Empty  — blank grid, "awaiting generation"
  *  2. Generating — cells fill one by one (CP-SAT solving animation)
- *  3. Complete — full grid, "Generated in 42s" badge
+ *  3. Complete — full grid, benchmarked "12s" badge
  * Then loops back silently.
  */
 export function MorphingTimetable() {
@@ -111,11 +111,12 @@ export function MorphingTimetable() {
         )}
       </div>
 
-      {/* Grid */}
-      <div
-        className="grid gap-1.5"
-        style={{ gridTemplateColumns: "3.5rem repeat(5, 1fr)" }}
-      >
+      {/* Grid (horizontally scrollable on very narrow phones) */}
+      <div className="overflow-x-auto">
+        <div
+          className="grid gap-1.5 min-w-[460px]"
+          style={{ gridTemplateColumns: "3.5rem repeat(5, 1fr)" }}
+        >
         {/* Header row */}
         <div />
         {DAYS.map((d) => (
@@ -128,7 +129,7 @@ export function MorphingTimetable() {
         {TIMES.flatMap((time, timeIdx) => [
           <div
             key={`label-${timeIdx}`}
-            className="text-[11px] text-muted-foreground flex items-center h-10 pr-1"
+            className="text-[11px] text-muted-foreground flex items-center h-10 pr-1 tabular-nums"
           >
             {time}
           </div>,
@@ -172,6 +173,7 @@ export function MorphingTimetable() {
             );
           }),
         ])}
+        </div>
       </div>
 
       {/* Generation badge container (fixed height to prevent layout shift) */}
