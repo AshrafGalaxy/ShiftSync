@@ -134,8 +134,9 @@ export function ParticleText({ text }: ParticleTextProps) {
       if (width <= 0 || height <= 0) return;
 
       const isDark = document.documentElement.classList.contains("dark");
-      const fg = resolveColorRgb(container, "--foreground", isDark ? [240, 242, 245] : [20, 24, 33]);
-      const muted = resolveColorRgb(container, "--muted-foreground", isDark ? [150, 158, 170] : [115, 122, 134]);
+      const fg = resolveColorRgb(container, "--foreground", isDark ? [237, 242, 250] : [15, 30, 54]);
+      const primary = resolveColorRgb(container, "--primary", isDark ? [90, 140, 224] : [27, 69, 140]);
+      const muted = resolveColorRgb(container, "--muted-foreground", isDark ? [142, 163, 193] : [82, 100, 127]);
 
       ctx.clearRect(0, 0, width, height);
       ctx.textAlign = "center";
@@ -160,10 +161,10 @@ export function ParticleText({ text }: ParticleTextProps) {
         textHeight = textMetrics.actualBoundingBoxAscent + textMetrics.actualBoundingBoxDescent;
       }
 
-      // Subtle monochrome tonal sweep across the typography (theme-aware)
+      // Subtle brand-harmonized tonal sweep (theme-aware, calm monochrome feel)
       const gradient = ctx.createLinearGradient(0, 0, width, 0);
       gradient.addColorStop(0, `rgb(${fg[0]}, ${fg[1]}, ${fg[2]})`);
-      gradient.addColorStop(0.5, `rgb(${muted[0]}, ${muted[1]}, ${muted[2]})`);
+      gradient.addColorStop(0.5, `rgb(${primary[0]}, ${primary[1]}, ${primary[2]})`);
       gradient.addColorStop(1, `rgb(${fg[0]}, ${fg[1]}, ${fg[2]})`);
 
       ctx.fillStyle = gradient;
@@ -277,7 +278,7 @@ export function ParticleText({ text }: ParticleTextProps) {
   if (isMobile) {
     return (
       <h2
-        className="font-extrabold leading-none tracking-tighter text-foreground/85"
+        className="font-extrabold leading-none tracking-tighter bg-gradient-to-r from-foreground via-primary to-foreground bg-clip-text text-transparent"
         style={{ fontSize: "clamp(3.25rem, 13vw, 7rem)" }}
       >
         {text}
