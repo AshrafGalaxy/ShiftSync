@@ -24,8 +24,8 @@ interface MosaicBlock {
   readonly offset: readonly [number, number];
 }
 
-// Oxford Navy (#16325C) Soft-Step isometric mosaic — exact 180-degree symmetry
-// around (50, 46.40) for top faces; extruded total bbox centered at (50, 50).
+// Academic Navy-Cobalt (#1B458C) Soft-Step isometric mosaic — exact 180-degree
+// symmetry around (50, 46.40) for top faces; extruded bbox centered at (50, 50).
 const MOSAIC_BLOCKS: readonly MosaicBlock[] = [
   {
     id: "top-l",
@@ -108,13 +108,13 @@ const MOSAIC_BLOCKS: readonly MosaicBlock[] = [
 
 const PALETTE = {
   tile: {
-    bg: "#16325C",
-    fg: { top: "#F6F8FB", left: "#C8D4E6", right: "#5B7BA8" },
-    rec: { top: "#8CA3C4", left: "#43638F", right: "#132A4D" },
+    bg: "#1B458C",
+    fg: { top: "#F6F9FC", left: "#C5D7EE", right: "#5680BF" },
+    rec: { top: "#8AAAD6", left: "#4169A6", right: "#16366E" },
   },
   light: {
-    fg: { top: "#16325C", left: "#0F2443", right: "#09162B" },
-    rec: { top: "#6E88B0", left: "#42608C", right: "#263E61" },
+    fg: { top: "#1B458C", left: "#133266", right: "#0C2145" },
+    rec: { top: "#6C90C4", left: "#4268A3", right: "#28477A" },
   },
 } as const;
 
