@@ -18,7 +18,7 @@ interface SlotBlock {
 }
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"] as const;
-const HOURS = ["9 AM", "10 AM", "11 AM", "12 PM", "1 PM", "2 PM"] as const;
+const HOURS = ["9 AM", "10 AM", "11 AM", "12 PM", "1 PM", "2 PM", "3 PM", "4 PM"] as const;
 
 const CONSTRAINTS = [
   "Faculty Shifts",
@@ -28,97 +28,45 @@ const CONSTRAINTS = [
 ] as const;
 
 const SLOTS: readonly SlotBlock[] = [
-  {
-    id: "cs301",
-    day: 0,
-    row: 0,
-    title: "CS-301",
-    meta: "R-204 · Rao",
-    kind: "theory",
-    step: 0,
-  },
-  {
-    id: "ml-lab",
-    day: 1,
-    row: 1,
-    span: 2,
-    title: "ML Lab (2h)",
-    meta: "Lab-B · Sharma",
-    kind: "lab",
-    step: 1,
-  },
-  {
-    id: "os204",
-    day: 2,
-    row: 0,
-    title: "OS-204",
-    meta: "R-201 · Mehta",
-    kind: "theory",
-    step: 2,
-  },
-  {
-    id: "dbms-tut",
-    day: 3,
-    row: 2,
-    title: "DBMS Tut",
-    meta: "R-108 · Joshi",
-    kind: "tutorial",
-    step: 3,
-  },
-  {
-    id: "math2",
-    day: 0,
-    row: 4,
-    title: "Math II",
-    meta: "R-102 · Verma",
-    kind: "theory",
-    step: 2,
-  },
-  {
-    id: "net",
-    day: 4,
-    row: 1,
-    title: "Networks",
-    meta: "R-204 · Patel",
-    kind: "theory",
-    step: 4,
-  },
-  {
-    id: "algo",
-    day: 2,
-    row: 4,
-    title: "Algorithms",
-    meta: "R-206 · Nair",
-    kind: "theory",
-    step: 3,
-  },
-  {
-    id: "ai-ghost",
-    day: 3,
-    row: 5,
-    title: "AI Seminar",
-    meta: "TBD · Overflow",
-    kind: "ghost",
-    step: 5,
-  },
-  {
-    id: "dbms",
-    day: 4,
-    row: 4,
-    title: "DBMS",
-    meta: "R-108 · Joshi",
-    kind: "theory",
-    step: 4,
-  },
-  {
-    id: "se-tut",
-    day: 1,
-    row: 5,
-    title: "SE Tut",
-    meta: "R-105 · Iyer",
-    kind: "tutorial",
-    step: 5,
-  },
+  // Mon (6 slots)
+  { id: "cs301-m", day: 0, row: 0, title: "CS-301", meta: "R-204 · Rao", kind: "theory", step: 0 },
+  { id: "disc-m", day: 0, row: 1, title: "Discrete Math", meta: "R-102 · Verma", kind: "theory", step: 1 },
+  { id: "dbms-m", day: 0, row: 2, title: "DBMS", meta: "R-108 · Joshi", kind: "theory", step: 2 },
+  { id: "math2-m", day: 0, row: 4, title: "Math II", meta: "R-102 · Verma", kind: "theory", step: 3 },
+  { id: "se-m", day: 0, row: 5, title: "SE-202", meta: "R-205 · Iyer", kind: "theory", step: 4 },
+  { id: "algo-tm", day: 0, row: 6, title: "Algo Tut", meta: "R-105 · Nair", kind: "tutorial", step: 5 },
+
+  // Tue (6 slots incl. 2h ML Lab)
+  { id: "net-tu", day: 1, row: 0, title: "Networks", meta: "R-204 · Patel", kind: "theory", step: 0 },
+  { id: "ml-lab", day: 1, row: 1, span: 2, title: "ML Lab (2h)", meta: "Lab-B · Sharma", kind: "lab", step: 1 },
+  { id: "stat-tu", day: 1, row: 4, title: "Statistics", meta: "R-202 · Kulkarni", kind: "theory", step: 3 },
+  { id: "os-tu", day: 1, row: 5, title: "OS-204", meta: "R-201 · Mehta", kind: "theory", step: 4 },
+  { id: "se-tut", day: 1, row: 6, title: "SE Tut", meta: "R-105 · Iyer", kind: "tutorial", step: 5 },
+  { id: "comp-tu", day: 1, row: 7, title: "Compilers", meta: "R-206 · Deshmukh", kind: "theory", step: 6 },
+
+  // Wed (6 slots incl. 2h AI Lab)
+  { id: "os204-w", day: 2, row: 0, title: "OS-204", meta: "R-201 · Mehta", kind: "theory", step: 0 },
+  { id: "cs301-w", day: 2, row: 1, title: "CS-301", meta: "R-204 · Rao", kind: "theory", step: 2 },
+  { id: "math-tw", day: 2, row: 2, title: "Math Tut", meta: "R-102 · Verma", kind: "tutorial", step: 3 },
+  { id: "ai-lab", day: 2, row: 4, span: 2, title: "AI Lab (2h)", meta: "Lab-A · Sharma", kind: "lab", step: 4 },
+  { id: "algo-w", day: 2, row: 6, title: "Algorithms", meta: "R-206 · Nair", kind: "theory", step: 5 },
+  { id: "cloud-w", day: 2, row: 7, title: "Cloud Systems", meta: "R-208 · Patel", kind: "theory", step: 6 },
+
+  // Thu (6 slots incl. 2h OS Lab & 1 Ghost Room)
+  { id: "dbms-th", day: 3, row: 0, title: "DBMS", meta: "R-108 · Joshi", kind: "theory", step: 1 },
+  { id: "comp-th", day: 3, row: 1, title: "Compilers", meta: "R-206 · Deshmukh", kind: "theory", step: 2 },
+  { id: "dbms-tut", day: 3, row: 2, title: "DBMS Tut", meta: "R-108 · Joshi", kind: "tutorial", step: 3 },
+  { id: "stat-th", day: 3, row: 4, title: "Statistics", meta: "R-202 · Kulkarni", kind: "theory", step: 4 },
+  { id: "os-lab", day: 3, row: 5, span: 2, title: "OS Lab (2h)", meta: "Lab-C · Mehta", kind: "lab", step: 5 },
+  { id: "ai-ghost", day: 3, row: 7, title: "AI Seminar", meta: "TBD · Overflow", kind: "ghost", step: 6 },
+
+  // Fri (6 slots)
+  { id: "algo-f", day: 4, row: 0, title: "Algorithms", meta: "R-206 · Nair", kind: "theory", step: 1 },
+  { id: "net-f", day: 4, row: 1, title: "Networks", meta: "R-204 · Patel", kind: "theory", step: 2 },
+  { id: "se-f", day: 4, row: 2, title: "SE-202", meta: "R-205 · Iyer", kind: "theory", step: 3 },
+  { id: "dbms-f", day: 4, row: 4, title: "DBMS", meta: "R-108 · Joshi", kind: "theory", step: 4 },
+  { id: "cloud-f", day: 4, row: 5, title: "Cloud Systems", meta: "R-208 · Patel", kind: "theory", step: 5 },
+  { id: "hci-tf", day: 4, row: 6, title: "HCI Tut", meta: "R-104 · Rao", kind: "tutorial", step: 6 },
 ];
 
 const KIND_STYLES: Record<SlotBlock["kind"], string> = {
@@ -148,12 +96,12 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
       setRevealedStep(-1);
       setCheckedCount(0);
 
-      // Reveal slot groups across Mon-Fri (~0.45s apart)
-      for (let s = 0; s <= 5; s++) {
+      // Reveal slot groups across Mon-Fri (~0.36s apart)
+      for (let s = 0; s <= 6; s++) {
         timers.push(
           setTimeout(() => {
             setRevealedStep(s);
-          }, 320 + s * 420)
+          }, 260 + s * 360)
         );
       }
 
@@ -179,7 +127,7 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
       ? 100
       : stage === "constraints"
         ? Math.min(96, 80 + checkedCount * 4)
-        : Math.max(8, Math.round(((revealedStep + 1) / 6) * 78));
+        : Math.max(8, Math.round(((revealedStep + 1) / 7) * 78));
 
   return (
     <div className={`relative mx-auto w-full pt-2 pb-4 ${className ?? "max-w-[600px]"}`}>
@@ -273,7 +221,7 @@ export function HeroSchedulingDeck({ className }: { readonly className?: string 
             </div>
 
             {/* Body grid */}
-            <div className="relative grid grid-cols-[2.75rem_repeat(5,1fr)] grid-rows-6 gap-1.5">
+            <div className="relative grid grid-cols-[2.75rem_repeat(5,1fr)] grid-rows-8 gap-1.5">
               {/* Time labels */}
               {HOURS.map((hour, r) => (
                 <div
