@@ -36,7 +36,7 @@ import { StickyShowcase }   from "@/components/landing/StickyShowcase";
 import { GrainFooter }      from "@/components/landing/GrainFooter";
 import { PremiumLiveStats } from "@/components/landing/PremiumLiveStats";
 import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
-import { SolverDioramaIso } from "@/components/landing/iso/SolverDioramaIso";
+import { HeroSchedulingDeck } from "@/components/landing/HeroSchedulingDeck";
 import { MatrixRigIso } from "@/components/landing/iso/MatrixRigIso";
 import { SchedulerConsoleIso } from "@/components/landing/iso/SchedulerConsoleIso";
 
@@ -504,26 +504,26 @@ export default function LandingPage() {
 
           {/* Two-column flagship hero */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center mb-16 lg:mb-20">
-            <div className="lg:col-span-6 text-center lg:text-left">
-              <motion.div
-                initial={{ opacity: 0, y: 12 }}
+            <div className="lg:col-span-5 text-center lg:text-left">
+              <motion.p
+                initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45 }}
-                className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-accent px-3 py-1 text-xs font-medium text-accent-foreground mb-6"
+                transition={{ duration: 0.4 }}
+                className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary mb-5"
               >
-                <span className="size-1.5 rounded-full bg-primary" />
-                Google OR-Tools CP-SAT Engine
-              </motion.div>
+                <span aria-hidden className="hidden lg:inline-block h-px w-6 bg-primary/60" />
+                Academic Scheduling Platform
+              </motion.p>
 
               <motion.h1
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.05 }}
-                className="text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight mb-5 leading-[1.08] text-foreground"
+                className="text-4xl sm:text-5xl xl:text-[3.4rem] font-bold tracking-[-0.03em] mb-5 leading-[1.06] text-foreground"
               >
                 Build Perfect Timetables.
                 <br />
-                <span className="inline-block min-h-[1.2em] relative">
+                <span className="inline-block min-h-[1.18em] relative">
                   <AnimatePresence mode="wait">
                     <motion.span
                       key={currentPhrase}
@@ -543,7 +543,7 @@ export default function LandingPage() {
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.55, delay: 0.12 }}
-                className="text-base sm:text-lg text-muted-foreground max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed"
+                className="text-base sm:text-lg text-muted-foreground max-w-lg mx-auto lg:mx-0 mb-8 leading-relaxed"
               >
                 Mathematically optimal, conflict-free weekly schedules for faculties, labs,
                 and rooms — generated automatically without spreadsheets.
@@ -572,7 +572,7 @@ export default function LandingPage() {
                 </a>
               </motion.div>
 
-              {/* Verified KPI pills */}
+              {/* Verified KPI row */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -596,16 +596,14 @@ export default function LandingPage() {
               </motion.div>
             </div>
 
-            {/* Right visual: Skill 3 isometric CP-SAT diorama */}
+            {/* Right visual: Live looped scheduling matrix deck */}
             <motion.div
               initial={{ opacity: 0, y: 20, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.65, delay: 0.15 }}
-              className="lg:col-span-6"
+              className="lg:col-span-7"
             >
-              <div className="rounded-2xl border border-border bg-card p-3 sm:p-5 shadow-sm">
-                <SolverDioramaIso />
-              </div>
+              <HeroSchedulingDeck />
             </motion.div>
           </div>
 
