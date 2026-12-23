@@ -132,7 +132,7 @@ const KIND_STYLES: Record<SlotBlock["kind"], string> = {
     "bg-amber-500/12 text-amber-800 dark:text-amber-300 border border-amber-500/40",
 };
 
-export function HeroSchedulingDeck() {
+export function HeroSchedulingDeck({ className }: { readonly className?: string } = {}) {
   const prefersReducedMotion = useReducedMotion();
   const [stage, setStage] = useState<Stage>(prefersReducedMotion ? "solved" : "scanning");
   const [revealedStep, setRevealedStep] = useState<number>(prefersReducedMotion ? 6 : -1);
@@ -182,7 +182,7 @@ export function HeroSchedulingDeck() {
         : Math.max(8, Math.round(((revealedStep + 1) / 6) * 78));
 
   return (
-    <div className="relative mx-auto w-full max-w-[600px] pt-2 pb-4">
+    <div className={`relative mx-auto w-full pt-2 pb-4 ${className ?? "max-w-[600px]"}`}>
       {/* Subtle architectural shadow plane behind main deck */}
       <div
         aria-hidden

@@ -30,13 +30,13 @@ import { ShiftSyncIcon } from "@/components/brand/ShiftSyncIcon";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { GrainOverlay }     from "@/components/landing/GrainOverlay";
 import { PremiumButton }      from "@/components/landing/PremiumButton";
-import { MorphingTimetable } from "@/components/landing/MorphingTimetable";
+import { HeroSchedulingDeck } from "@/components/landing/HeroSchedulingDeck";
 import { BentoFeatures }    from "@/components/landing/BentoFeatures";
 import { StickyShowcase }   from "@/components/landing/StickyShowcase";
 import { GrainFooter }      from "@/components/landing/GrainFooter";
 import { PremiumLiveStats } from "@/components/landing/PremiumLiveStats";
 import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
-import { HeroSchedulingDeck } from "@/components/landing/HeroSchedulingDeck";
+import { HeroIsoScheduler } from "@/components/landing/iso/HeroIsoScheduler";
 import { MatrixRigIso } from "@/components/landing/iso/MatrixRigIso";
 import { SchedulerConsoleIso } from "@/components/landing/iso/SchedulerConsoleIso";
 
@@ -596,19 +596,21 @@ export default function LandingPage() {
               </motion.div>
             </div>
 
-            {/* Right visual: Live looped scheduling matrix deck */}
+            {/* Right visual: Live looped isometric academic scheduler */}
             <motion.div
               initial={{ opacity: 0, y: 20, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.65, delay: 0.15 }}
               className="lg:col-span-7"
             >
-              <HeroSchedulingDeck />
+              <HeroIsoScheduler />
             </motion.div>
           </div>
 
-          {/* §10 Morphing Timetable Demo */}
-          <MorphingTimetable />
+          {/* Live looped scheduling matrix replacing legacy MorphingTimetable */}
+          <div className="mt-20">
+            <HeroSchedulingDeck className="max-w-4xl" />
+          </div>
 
           {/* Stats */}
           <PremiumLiveStats />
