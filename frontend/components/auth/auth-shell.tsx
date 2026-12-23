@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Cpu } from "lucide-react";
+import { ShiftSyncIcon } from "@/components/brand/ShiftSyncIcon";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -23,9 +23,7 @@ export function AuthShell({ headline, description, highlights, children }: AuthS
         <div className="bg-primary text-primary-foreground flex w-full flex-col justify-between rounded-3xl p-10">
           <div>
             <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="bg-primary-foreground/15 flex size-9 items-center justify-center rounded-lg border border-current/15">
-                <Cpu className="size-5" />
-              </div>
+              <ShiftSyncIcon size={36} variant="tile" className="ring-1 ring-white/15 rounded-lg" />
               <span className="text-lg font-semibold tracking-tight">ShiftSync</span>
             </Link>
           </div>
@@ -63,9 +61,7 @@ export function AuthShell({ headline, description, highlights, children }: AuthS
 
         <div className="mx-auto w-full max-w-[380px] space-y-6">
           <Link href="/" className="inline-flex items-center gap-2 lg:hidden">
-            <div className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-lg">
-              <Cpu className="size-4" />
-            </div>
+            <ShiftSyncIcon size={32} variant="tile" />
             <span className="text-base font-semibold tracking-tight">ShiftSync</span>
           </Link>
 

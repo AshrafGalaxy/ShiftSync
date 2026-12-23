@@ -3,7 +3,8 @@
 import { useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { ArrowRight, Calendar, Github } from "lucide-react";
+import { ArrowRight, Github } from "lucide-react";
+import { ShiftSyncIcon } from "@/components/brand/ShiftSyncIcon";
 import { ParticleText } from "./ParticleText";
 import { PremiumButton } from "./PremiumButton";
 import { PremiumLink } from "./PremiumLink";
@@ -101,10 +102,8 @@ export function GrainFooter() {
           <div className="grid grid-cols-2 md:grid-cols-5 gap-10">
             <div className="col-span-2 md:col-span-2">
               <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center shadow-[0_0_20px_rgba(14,165,233,0.3)]">
-                  <Calendar className="w-5 h-5 text-white" />
-                </div>
-                <span className="font-black text-2xl tracking-tight text-white drop-shadow-md">ShiftSync</span>
+                <ShiftSyncIcon size={40} variant="tile" />
+                <span className="font-semibold text-xl tracking-tight text-white">ShiftSync</span>
               </div>
               <p className="text-slate-400 leading-relaxed max-w-xs mb-8">
                 Engineered for absolute optimal efficiency. Replacing manual spreadsheets with deterministic constraint programming.

@@ -6,177 +6,192 @@ import { cn } from "@/lib/utils";
 
 export interface ShiftSyncIconProps {
   readonly size?: number;
-  readonly variant?: "glass" | "minimal";
+  readonly variant?: "tile" | "light" | "minimal";
   readonly animated?: boolean;
   readonly className?: string;
 }
 
+interface MosaicFace {
+  readonly points: string;
+  readonly role: "top" | "left" | "right";
+}
+
 interface MosaicBlock {
   readonly id: string;
-  readonly front: string;
-  readonly tops: readonly string[];
-  readonly rights: readonly string[];
+  readonly recessed?: boolean;
+  readonly topFace: string;
+  readonly faces: readonly MosaicFace[];
   readonly offset: readonly [number, number];
 }
 
-// 6 modular blocks arranged on a 30-degree isometric grid inside a 64x64 viewBox
-// Uniform 2.5px visual clearance, depth d=2.6 (dx=2.25, dy=-1.3) => zero overlap
+// Oxford Navy (#16325C) Soft-Step isometric mosaic — exact 180-degree symmetry
+// around (50, 46.40) for top faces; extruded total bbox centered at (50, 50).
 const MOSAIC_BLOCKS: readonly MosaicBlock[] = [
   {
     id: "top-l",
-    front: "15.92,14.15 35.02,14.15 35.02,19.55 24.22,19.55 24.22,27.45 15.92,27.45",
-    tops: ["15.92,14.15 18.18,12.85 37.28,12.85 35.02,14.15"],
-    rights: [
-      "35.02,14.15 37.28,12.85 37.28,18.25 35.02,19.55",
-      "24.22,19.55 26.48,19.55 26.48,26.15 24.22,27.45",
+    topFace: "50.00,10.03 73.44,23.56 63.10,29.52 50.00,21.96 41.94,26.61 31.60,20.65",
+    faces: [
+      { points: "31.60,20.65 41.94,26.61 41.94,33.81 31.60,27.85", role: "left" },
+      { points: "50.00,21.96 41.94,26.61 41.94,33.81 50.00,29.16", role: "right" },
+      { points: "50.00,21.96 63.10,29.52 63.10,36.72 50.00,29.16", role: "left" },
+      { points: "73.44,23.56 63.10,29.52 63.10,36.72 73.44,30.76", role: "right" },
     ],
-    offset: [-2.6, -1.5],
+    offset: [0, -2.5],
   },
   {
-    id: "top-r",
-    front: "37.52,14.15 45.82,14.15 45.82,19.55 37.52,19.55",
-    tops: ["37.52,14.15 39.78,12.85 48.08,12.85 45.82,14.15"],
-    rights: ["45.82,14.15 48.08,12.85 48.08,18.25 45.82,19.55"],
-    offset: [2.6, -1.5],
-  },
-  {
-    id: "mid-l",
-    front: "15.92,29.95 24.22,29.95 24.22,35.35 15.92,35.35",
-    tops: ["15.92,29.95 18.18,28.65 26.48,28.65 24.22,29.95"],
-    rights: ["24.22,29.95 26.48,28.65 26.48,34.05 24.22,35.35"],
-    offset: [-3.0, 0],
-  },
-  {
-    id: "mid-r",
-    front: "26.72,29.95 45.82,29.95 45.82,35.35 26.72,35.35",
-    tops: ["26.72,29.95 28.98,28.65 48.08,28.65 45.82,29.95"],
-    rights: ["45.82,29.95 48.08,28.65 48.08,34.05 45.82,35.35"],
-    offset: [3.0, 0],
-  },
-  {
-    id: "bot-l",
-    front: "15.92,45.75 24.22,45.75 24.22,51.15 15.92,51.15",
-    tops: ["15.92,45.75 18.18,44.45 26.48,44.45 24.22,45.75"],
-    rights: ["24.22,45.75 26.48,44.45 26.48,49.85 24.22,51.15"],
-    offset: [-2.6, 1.5],
-  },
-  {
-    id: "bot-r",
-    front: "37.52,37.85 45.82,37.85 45.82,51.15 26.72,51.15 26.72,45.75 37.52,45.75",
-    tops: [
-      "37.52,37.85 39.78,36.55 48.08,36.55 45.82,37.85",
-      "26.72,45.75 28.98,44.45 37.52,44.45 37.52,45.75",
+    id: "tr-cube",
+    topFace: "77.47,25.89 87.80,31.85 77.47,37.82 67.14,31.85",
+    faces: [
+      { points: "67.14,31.85 77.47,37.82 77.47,45.02 67.14,39.05", role: "left" },
+      { points: "87.80,31.85 77.47,37.82 77.47,45.02 87.80,39.05", role: "right" },
     ],
-    rights: ["45.82,37.85 48.08,36.55 48.08,49.85 45.82,51.15"],
-    offset: [2.6, 1.5],
+    offset: [2.4, -1.4],
+  },
+  {
+    id: "ul-l",
+    topFace: "27.57,22.98 35.89,27.78 28.83,31.85 35.89,35.92 27.57,40.73 12.20,31.85",
+    faces: [
+      { points: "35.89,27.78 28.83,31.85 28.83,39.05 35.89,34.98", role: "right" },
+      { points: "12.20,31.85 27.57,40.73 27.57,47.93 12.20,39.05", role: "left" },
+      { points: "35.89,35.92 27.57,40.73 27.57,47.93 35.89,43.12", role: "right" },
+    ],
+    offset: [-2.4, -1.4],
+  },
+  {
+    id: "center-back",
+    recessed: true,
+    topFace: "50.00,32.72 73.69,46.40 62.73,52.73 39.04,39.05",
+    faces: [
+      { points: "39.04,39.05 62.73,52.73 62.73,59.93 39.04,46.25", role: "left" },
+      { points: "73.69,46.40 62.73,52.73 62.73,59.93 73.69,53.60", role: "right" },
+    ],
+    offset: [1.4, -0.8],
+  },
+  {
+    id: "center-front",
+    topFace: "37.27,40.07 60.96,53.75 50.00,60.08 26.31,46.40",
+    faces: [
+      { points: "26.31,46.40 50.00,60.08 50.00,67.28 26.31,53.60", role: "left" },
+      { points: "60.96,53.75 50.00,60.08 50.00,67.28 60.96,60.95", role: "right" },
+    ],
+    offset: [-1.4, 0.8],
+  },
+  {
+    id: "lr-l",
+    topFace: "72.43,52.07 87.80,60.95 72.43,69.82 64.11,65.02 71.17,60.95 64.11,56.88",
+    faces: [
+      { points: "64.11,56.88 71.17,60.95 71.17,68.15 64.11,64.08", role: "left" },
+      { points: "64.11,65.02 72.43,69.82 72.43,77.02 64.11,72.22", role: "left" },
+      { points: "87.80,60.95 72.43,69.82 72.43,77.02 87.80,68.15", role: "right" },
+    ],
+    offset: [2.4, 1.4],
+  },
+  {
+    id: "bl-cube",
+    topFace: "22.53,54.98 32.86,60.95 22.53,66.91 12.20,60.95",
+    faces: [
+      { points: "12.20,60.95 22.53,66.91 22.53,74.11 12.20,68.15", role: "left" },
+      { points: "32.86,60.95 22.53,66.91 22.53,74.11 32.86,68.15", role: "right" },
+    ],
+    offset: [-2.4, 1.4],
+  },
+  {
+    id: "bottom-l",
+    topFace: "58.06,66.19 68.40,72.15 50.00,82.77 26.56,69.24 36.90,63.28 50.00,70.84",
+    faces: [
+      { points: "26.56,69.24 50.00,82.77 50.00,89.97 26.56,76.44", role: "left" },
+      { points: "68.40,72.15 50.00,82.77 50.00,89.97 68.40,79.35", role: "right" },
+    ],
+    offset: [0, 2.5],
   },
 ];
 
+const PALETTE = {
+  tile: {
+    bg: "#16325C",
+    fg: { top: "#F6F8FB", left: "#C8D4E6", right: "#5B7BA8" },
+    rec: { top: "#8CA3C4", left: "#43638F", right: "#132A4D" },
+  },
+  light: {
+    fg: { top: "#16325C", left: "#0F2443", right: "#09162B" },
+    rec: { top: "#6E88B0", left: "#42608C", right: "#263E61" },
+  },
+} as const;
+
 export function ShiftSyncIcon({
   size = 32,
-  variant = "minimal",
+  variant = "tile",
   animated = false,
   className,
 }: ShiftSyncIconProps) {
-  const uid = React.useId().replace(/:/g, "");
-  const isGlass = variant === "glass";
+  const isTile = variant === "tile";
+  const isMinimal = variant === "minimal";
+  const viewBox = isTile ? "0 0 100 100" : isMinimal ? "8 6 84 82" : "8 6 84 88";
 
-  const bgId = `ss-bg-${uid}`;
-  const topId = `ss-top-${uid}`;
-  const leftId = `ss-left-${uid}`;
-  const rightId = `ss-right-${uid}`;
-
-  const renderBlockFaces = (block: MosaicBlock) => (
-    <>
-      {block.tops.map((points, i) => (
+  const renderBlock = (block: MosaicBlock) => {
+    if (isMinimal) {
+      return (
         <polygon
-          key={`${block.id}-top-${i}`}
-          points={points}
-          fill={isGlass ? `url(#${topId})` : "currentColor"}
-          fillOpacity={isGlass ? 1 : 1}
-          stroke={isGlass ? "rgba(255,255,255,0.45)" : undefined}
-          strokeWidth={isGlass ? 0.7 : undefined}
-          strokeLinejoin={isGlass ? "round" : undefined}
+          points={block.topFace}
+          fill="currentColor"
+          fillOpacity={block.recessed ? 0.42 : 1}
         />
-      ))}
-      {block.rights.map((points, i) => (
-        <polygon
-          key={`${block.id}-right-${i}`}
-          points={points}
-          fill={isGlass ? `url(#${rightId})` : "currentColor"}
-          fillOpacity={isGlass ? 1 : 0.4}
-        />
-      ))}
-      <polygon
-        points={block.front}
-        fill={isGlass ? `url(#${leftId})` : "currentColor"}
-        fillOpacity={isGlass ? 1 : 0.7}
-        stroke={isGlass ? "rgba(255,255,255,0.28)" : undefined}
-        strokeWidth={isGlass ? 0.55 : undefined}
-        strokeLinejoin={isGlass ? "round" : undefined}
-      />
-    </>
-  );
+      );
+    }
 
-  const svgContent = (
-    <>
-      {isGlass && (
-        <>
-          <defs>
-            <radialGradient id={bgId} cx="50%" cy="30%" r="72%">
-              <stop offset="0%" stopColor="#131B2E" />
-              <stop offset="100%" stopColor="#0B0F19" />
-            </radialGradient>
-            <linearGradient id={topId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#38BDF8" />
-              <stop offset="100%" stopColor="#818CF8" />
-            </linearGradient>
-            <linearGradient id={leftId} x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#4F46E5" />
-              <stop offset="100%" stopColor="#312E81" />
-            </linearGradient>
-            <linearGradient id={rightId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#2DD4BF" />
-              <stop offset="100%" stopColor="#A855F7" />
-            </linearGradient>
-          </defs>
-          <rect
-            x="1"
-            y="1"
-            width="62"
-            height="62"
-            rx="14"
-            fill={`url(#${bgId})`}
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="1"
+    const ramp = isTile
+      ? block.recessed
+        ? PALETTE.tile.rec
+        : PALETTE.tile.fg
+      : block.recessed
+        ? PALETTE.light.rec
+        : PALETTE.light.fg;
+
+    return (
+      <>
+        {block.faces.map((face, i) => (
+          <polygon
+            key={`${block.id}-f-${i}`}
+            points={face.points}
+            fill={ramp[face.role]}
           />
-        </>
-      )}
+        ))}
+        <polygon points={block.topFace} fill={ramp.top} />
+      </>
+    );
+  };
 
-      {MOSAIC_BLOCKS.map((block, index) =>
-        animated ? (
-          <motion.g
-            key={block.id}
-            initial={{ x: block.offset[0], y: block.offset[1] }}
-            animate={{ x: 0, y: 0 }}
-            whileHover={{
-              x: block.offset[0],
-              y: block.offset[1],
-              transition: { type: "spring", stiffness: 260, damping: 20 },
-            }}
-            transition={{
-              type: "spring",
-              stiffness: 260,
-              damping: 20,
-              delay: index * 0.035,
-            }}
-          >
-            {renderBlockFaces(block)}
-          </motion.g>
-        ) : (
-          <g key={block.id}>{renderBlockFaces(block)}</g>
-        )
+  const inner = (
+    <>
+      {isTile && (
+        <rect width="100" height="100" rx="22" fill={PALETTE.tile.bg} />
       )}
+      <g transform={isTile ? "translate(50 50) scale(0.88) translate(-50 -50)" : undefined}>
+        {MOSAIC_BLOCKS.map((block, index) =>
+          animated ? (
+            <motion.g
+              key={block.id}
+              initial={{ x: block.offset[0], y: block.offset[1] }}
+              animate={{ x: 0, y: 0 }}
+              whileHover={{
+                x: block.offset[0],
+                y: block.offset[1],
+                transition: { type: "spring", stiffness: 260, damping: 20 },
+              }}
+              transition={{
+                type: "spring",
+                stiffness: 260,
+                damping: 20,
+                delay: index * 0.03,
+              }}
+            >
+              {renderBlock(block)}
+            </motion.g>
+          ) : (
+            <g key={block.id}>{renderBlock(block)}</g>
+          )
+        )}
+      </g>
     </>
   );
 
@@ -184,7 +199,7 @@ export function ShiftSyncIcon({
     return (
       <motion.svg
         xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 64 64"
+        viewBox={viewBox}
         width={size}
         height={size}
         role="img"
@@ -193,7 +208,7 @@ export function ShiftSyncIcon({
         initial="rest"
         whileHover="hover"
       >
-        {svgContent}
+        {inner}
       </motion.svg>
     );
   }
@@ -201,14 +216,37 @@ export function ShiftSyncIcon({
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 64 64"
+      viewBox={viewBox}
       width={size}
       height={size}
       role="img"
       aria-label="ShiftSync"
       className={cn("shrink-0", className)}
     >
-      {svgContent}
+      {inner}
     </svg>
+  );
+}
+
+export interface ShiftSyncWordmarkProps {
+  readonly iconSize?: number;
+  readonly variant?: "tile" | "light" | "minimal";
+  readonly className?: string;
+  readonly labelClassName?: string;
+}
+
+export function ShiftSyncWordmark({
+  iconSize = 28,
+  variant = "tile",
+  className,
+  labelClassName,
+}: ShiftSyncWordmarkProps) {
+  return (
+    <span className={cn("inline-flex items-center gap-2.5", className)}>
+      <ShiftSyncIcon size={iconSize} variant={variant} />
+      <span className={cn("font-semibold tracking-tight", labelClassName)}>
+        ShiftSync
+      </span>
+    </span>
   );
 }

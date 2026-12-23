@@ -5,7 +5,6 @@ import Link from "next/link";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import {
   ArrowRight,
-  Calendar,
   CheckCircle2,
   Menu,
   X,
@@ -23,6 +22,7 @@ import { Toaster } from "@/components/ui/sonner";
 
 // New premium landing components
 
+import { ShiftSyncIcon } from "@/components/brand/ShiftSyncIcon";
 import { GrainOverlay }     from "@/components/landing/GrainOverlay";
 import { PremiumButton }      from "@/components/landing/PremiumButton";
 import { MorphingTimetable } from "@/components/landing/MorphingTimetable";
@@ -510,11 +510,9 @@ export default function LandingPage() {
       {/* ── Navigation ── */}
       <nav className="fixed top-0 w-full border-b border-slate-800/70 bg-slate-950/85 backdrop-blur-xl z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-sky-500 to-blue-600 flex items-center justify-center shadow-[0_0_10px_rgba(14,165,233,0.3)]">
-              <Calendar className="w-5 h-5 text-white" />
-            </div>
-            <span className="font-bold text-xl tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-sky-400 to-blue-400">
+          <Link href="/" className="flex items-center gap-2.5">
+            <ShiftSyncIcon size={32} variant="tile" />
+            <span className="font-semibold text-lg tracking-tight text-white">
               ShiftSync
             </span>
           </Link>
