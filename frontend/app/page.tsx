@@ -36,6 +36,7 @@ import { StickyShowcase }   from "@/components/landing/StickyShowcase";
 import { GrainFooter }      from "@/components/landing/GrainFooter";
 import { PremiumLiveStats } from "@/components/landing/PremiumLiveStats";
 import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
+import { CapabilitiesBento } from "@/components/landing/CapabilitiesBento";
 import { HeroIsoScheduler } from "@/components/landing/iso/HeroIsoScheduler";
 import { MatrixRigIso } from "@/components/landing/iso/MatrixRigIso";
 import { SchedulerConsoleIso } from "@/components/landing/iso/SchedulerConsoleIso";
@@ -54,43 +55,6 @@ const typewriterPhrases = [
   "Intelligently.",
   "Automatically.",
 ];
-
-// ─── Capabilities Marquee ───────────────────────────────────────────────────
-function Marquee() {
-  const capabilities = [
-    "Hard Conflict Prevention", "Room Capacity & Tag Routing", "Contiguous Lab Blocks",
-    "Faculty Shift Boundaries", "Per-Day Lunch Isolation", "IIS Conflict Diagnostics",
-    "Ghost-Room Overflow Fallback", "Row-Level Tenant Security", "Excel / PDF / iCal Export",
-    "Google OAuth Calendar Sync",
-  ];
-  const doubled = [...capabilities, ...capabilities];
-
-  return (
-    <div className="mt-28 py-12 border-y border-border relative">
-      <div className="text-center mb-8">
-        <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold">
-          Built-In Scheduling Capabilities
-        </p>
-      </div>
-      <div
-        className="marquee-container overflow-hidden relative"
-        style={{ maskImage: "linear-gradient(to right, transparent, black 15%, black 85%, transparent)" }}
-      >
-        <div className="animate-marquee gap-4">
-          {doubled.map((item, idx) => (
-            <div
-              key={idx}
-              className="mx-2 px-4 py-2 rounded-full bg-card border border-border text-sm text-muted-foreground flex-shrink-0 whitespace-nowrap hover:border-foreground/30 hover:text-foreground hover:bg-accent transition-colors cursor-default"
-            >
-              {item}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 
 // ─── Comparison Table ─────────────────────────────────────────────────────────
 function ComparisonTable() {
@@ -509,9 +473,8 @@ export default function LandingPage() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4 }}
-                className="inline-flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-primary mb-5"
+                className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary mb-5"
               >
-                <span aria-hidden className="hidden lg:inline-block h-px w-6 bg-primary/60" />
                 Academic Scheduling Platform
               </motion.p>
 
@@ -572,24 +535,24 @@ export default function LandingPage() {
                 </a>
               </motion.div>
 
-              {/* Verified KPI row */}
+              {/* Core architectural highlights (no arbitrary numbers) */}
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5, delay: 0.26 }}
-                className="grid grid-cols-3 gap-4 pt-6 border-t border-border max-w-md mx-auto lg:mx-0"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-6 border-t border-border max-w-lg mx-auto lg:mx-0"
               >
                 {[
-                  { value: "9", label: "Constraint families" },
-                  { value: "12s", label: "40-faculty solve" },
-                  { value: "0%", label: "Optimality gap" },
-                ].map((kpi) => (
-                  <div key={kpi.label} className="text-center lg:text-left">
-                    <p className="font-sans text-xl sm:text-2xl font-semibold text-foreground tracking-tight tabular-nums">
-                      {kpi.value}
+                  { title: "Conflict-Free", label: "Hard rules enforced" },
+                  { title: "Ghost-Room Ready", label: "Overflow flagged" },
+                  { title: "Tenant Isolated", label: "Row-level access" },
+                ].map((item) => (
+                  <div key={item.title} className="text-center lg:text-left">
+                    <p className="text-xs font-semibold text-foreground tracking-tight">
+                      {item.title}
                     </p>
                     <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">
-                      {kpi.label}
+                      {item.label}
                     </p>
                   </div>
                 ))}
@@ -615,8 +578,8 @@ export default function LandingPage() {
           {/* Stats */}
           <PremiumLiveStats />
 
-          {/* Marquee */}
-          <Marquee />
+          {/* Built-in capabilities bento with isometric mini-diagrams */}
+          <CapabilitiesBento />
 
           {/* §2 Sticky Scroll Showcase */}
           <StickyShowcase />
