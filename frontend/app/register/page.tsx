@@ -6,6 +6,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2 } from "luc
 import { toast } from "sonner";
 
 import { AuthShell } from "@/components/auth/auth-shell";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -139,6 +140,16 @@ export default function RegisterPage() {
         <p className="text-muted-foreground text-sm">
           Create an administrator account for your institution.
         </p>
+      </div>
+
+      <div className="space-y-4">
+        <GoogleAuthButton label="Sign up with Google" />
+        <div className="relative flex items-center justify-center">
+          <div className="w-full border-t border-border" />
+          <span className="bg-background text-muted-foreground absolute px-3 text-[11px] uppercase tracking-wider">
+            or with email
+          </span>
+        </div>
       </div>
 
       <form onSubmit={handleRegister} className="space-y-4">
