@@ -38,6 +38,7 @@ import { GrainFooter }      from "@/components/landing/GrainFooter";
 import { PremiumLink }      from "@/components/landing/PremiumLink";
 import { PremiumLiveStats } from "@/components/landing/PremiumLiveStats";
 import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
+import { SolverDioramaIso } from "@/components/landing/iso/SolverDioramaIso";
 
 const NAV_LINKS = [
   { name: "Features",     href: "#features" },
@@ -467,76 +468,120 @@ export default function LandingPage() {
       </nav>
 
       {/* ── Hero ── */}
-      <main className="pt-32 pb-16 sm:pt-40 sm:pb-24 lg:pb-32">
+      <main className="pt-28 pb-16 sm:pt-32 sm:pb-24 lg:pt-36 lg:pb-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
 
-          {/* Subtle neutral dot grid */}
+          {/* Subtle brand-tinted dot grid */}
           <motion.div
             style={{ y: dotGridY }}
             aria-hidden
             className="absolute inset-x-0 top-0 h-[560px] bg-[radial-gradient(circle,var(--border)_1px,transparent_1px)] bg-[length:32px_32px] [mask-image:radial-gradient(ellipse_at_top,black_40%,transparent_75%)] -z-10 pointer-events-none"
           />
 
-          {/* Hero content */}
-          <div className="text-center max-w-4xl mx-auto mb-16">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6 }}
-              className="mb-8"
-            >
-              {/* §4 Scroll entrance + §7 Blur-swap typewriter */}
-              <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold tracking-tight mb-6 leading-[1.05] text-foreground">
+          {/* Two-column flagship hero */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center mb-16 lg:mb-20">
+            <div className="lg:col-span-6 text-center lg:text-left">
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45 }}
+                className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-accent px-3 py-1 text-xs font-medium text-accent-foreground mb-6"
+              >
+                <span className="size-1.5 rounded-full bg-primary" />
+                Google OR-Tools CP-SAT Engine
+              </motion.div>
+
+              <motion.h1
+                initial={{ opacity: 0, y: 18 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.55, delay: 0.05 }}
+                className="text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight mb-5 leading-[1.08] text-foreground"
+              >
                 Build Perfect Timetables.
                 <br />
                 <span className="inline-block min-h-[1.2em] relative">
                   <AnimatePresence mode="wait">
                     <motion.span
                       key={currentPhrase}
-                      initial={{ opacity: 0, filter: "blur(12px)", y: 10 }}
+                      initial={{ opacity: 0, filter: "blur(10px)", y: 8 }}
                       animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
-                      exit={{ opacity: 0, filter: "blur(12px)", y: -10 }}
-                      transition={{ duration: 0.4, ease: "easeInOut" }}
-                      className="text-muted-foreground inline-block"
+                      exit={{ opacity: 0, filter: "blur(10px)", y: -8 }}
+                      transition={{ duration: 0.35, ease: "easeInOut" }}
+                      className="text-primary inline-block"
                     >
                       {typewriterPhrases[currentPhrase]}
                     </motion.span>
                   </AnimatePresence>
                 </span>
-              </h1>
-            </motion.div>
+              </motion.h1>
 
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.1 }}
-              className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto mb-10"
-            >
-              ShiftSync uses Google OR-Tools CP-SAT to generate mathematically optimal,
-              constraint-aware weekly timetables for your institution in under 60 seconds.
-            </motion.p>
+              <motion.p
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.55, delay: 0.12 }}
+                className="text-base sm:text-lg text-muted-foreground max-w-xl mx-auto lg:mx-0 mb-8 leading-relaxed"
+              >
+                Mathematically optimal, conflict-free weekly schedules for faculties, labs,
+                and rooms — generated automatically without spreadsheets.
+              </motion.p>
 
-            {/* CTA buttons — §6 Magnetic */}
+              {/* CTAs */}
+              <motion.div
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.55, delay: 0.18 }}
+                className="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start mb-8"
+              >
+                <Link href="/register">
+                  <PremiumButton icon={<ArrowRight className="w-4 h-4" />}>
+                    Generate Your Timetable
+                  </PremiumButton>
+                </Link>
+
+                <a href="#how-it-works">
+                  <PremiumButton
+                    variant="secondary"
+                    icon={<Play className="w-4 h-4 fill-current" />}
+                  >
+                    See How It Works
+                  </PremiumButton>
+                </a>
+              </motion.div>
+
+              {/* Verified KPI pills */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.5, delay: 0.26 }}
+                className="grid grid-cols-3 gap-4 pt-6 border-t border-border max-w-md mx-auto lg:mx-0"
+              >
+                {[
+                  { value: "9", label: "Constraint families" },
+                  { value: "12s", label: "40-faculty solve" },
+                  { value: "0%", label: "Optimality gap" },
+                ].map((kpi) => (
+                  <div key={kpi.label} className="text-center lg:text-left">
+                    <p className="font-mono text-xl sm:text-2xl font-bold text-foreground tabular-nums">
+                      {kpi.value}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground leading-tight mt-0.5">
+                      {kpi.label}
+                    </p>
+                  </div>
+                ))}
+              </motion.div>
+            </div>
+
+            {/* Right visual: Skill 3 isometric CP-SAT diorama */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="flex flex-col sm:flex-row gap-4 justify-center mb-16"
+              initial={{ opacity: 0, y: 20, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.65, delay: 0.15 }}
+              className="lg:col-span-6"
             >
-              <Link href="/register">
-                <PremiumButton icon={<ArrowRight className="w-4 h-4" />}>
-                  Generate Your Timetable
-                </PremiumButton>
-              </Link>
-
-              <a href="#how-it-works">
-                <PremiumButton
-                  variant="secondary"
-                  icon={<Play className="w-4 h-4 fill-current" />}
-                >
-                  See How It Works
-                </PremiumButton>
-              </a>
+              <div className="rounded-2xl border border-border bg-card p-3 sm:p-5 shadow-sm">
+                <SolverDioramaIso />
+              </div>
             </motion.div>
           </div>
 
