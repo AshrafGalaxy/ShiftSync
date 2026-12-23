@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Download, Map, Search, Loader2, ChevronDown, FileText, FileSpreadsheet, Printer, Maximize2, Minimize2 } from "lucide-react";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -334,11 +334,13 @@ export default function ResourceHeatmapView() {
         setTimeout(() => URL.revokeObjectURL(url), 100);
     };
 
-    const exportToExcel = () => {
+    const exportToExcel = async () => {
         if (filteredRooms.length === 0) { toast.warning("Nothing to export", { description: "No rooms match the current filter." }); return; }
-        const gridRows: Array<Array<string | number>> = [];
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet(`Heatmap ${selectedDay}`);
         const headers = ["Resource", ...times.map(t => mapMilitaryTo12Hour(t))];
-        gridRows.push(headers);
+        worksheet.addRow(headers);
+        worksheet.getRow(1).font = { bold: true };
 
         filteredRooms.forEach(room => {
             const row: string[] = [room.name];
@@ -355,16 +357,23 @@ export default function ResourceHeatmapView() {
                     }
                 }
             });
-            gridRows.push(row);
+            const addedRow = worksheet.addRow(row);
+            addedRow.alignment = { wrapText: true, vertical: "middle" };
         });
 
-        const worksheet = XLSX.utils.aoa_to_sheet(gridRows);
-        const wscols = [{ wch: 15 }, ...times.map(() => ({ wch: 25 }))];
-        worksheet["!cols"] = wscols;
-
-        const workbook = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(workbook, worksheet, `Heatmap ${selectedDay}`);
-        XLSX.writeFile(workbook, `Resource_Heatmap_${selectedDay}_${new Date().getTime()}.xlsx`);
+        worksheet.columns = [{ width: 15 }, ...times.map(() => ({ width: 25 }))];
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `Resource_Heatmap_${selectedDay}_${Date.now()}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
     };
 
     const exportToPDF = () => {

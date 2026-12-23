@@ -8,7 +8,7 @@ import {
     FileSpreadsheet, Calendar as CalendarIcon, Printer, ChevronDown,
     ChevronRight, Lock, Unlock, Send, AlertTriangle, X, Users, Search, Mail
 } from "lucide-react";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
@@ -361,7 +361,7 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
 
     const visibleSlots = slots.filter(matchesActiveFilters);
 
-    const exportToExcel = () => {
+    const exportToExcel = async () => {
         if (visibleSlots.length === 0) {
             toast.warning("Nothing to export", { description: "No matching timetable slots to export." });
             return;
@@ -369,11 +369,15 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
 
         const activeDays = days;
         const activeTimes = times;
-        const wb = XLSX.utils.book_new();
-        const ws: XLSX.WorkSheet = {};
-        const merges: XLSX.Range[] = [];
+        const rawSheetName = activeFilter === "All Divisions" ? "Master Timetable" : `Timetable - ${activeFilter}`;
+        const safeSheetName = rawSheetName.replace(/[\\/?*[\]:]/g, "_").slice(0, 31);
+        const safeFileFilter = activeFilter === "All Divisions" ? "All" : activeFilter.replace(/[^a-zA-Z0-9_-]/g, "_");
+        const dateStamp = new Date().toISOString().split("T")[0];
+        const fileName = `ShiftSync_Timetable_${safeFileFilter}_${dateStamp}.xlsx`;
 
-        ws["!cols"] = [{ wch: 10 }, ...activeTimes.map(() => ({ wch: 30 }))];
+        const wb = new ExcelJS.Workbook();
+        const ws = wb.addWorksheet(safeSheetName);
+        ws.columns = [{ width: 10 }, ...activeTimes.map(() => ({ width: 30 }))];
 
         const formatCard = (s: TimetableSlot): string => {
             const parts = s.subject.split("_");
@@ -389,13 +393,16 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
             ].join("\n");
         };
 
-        const encodeCell = (r: number, c: number) => XLSX.utils.encode_cell({ r, c });
-        ws[encodeCell(0, 0)] = { v: "Day \\ Time", t: "s" };
+        const headerRow = ws.getRow(1);
+        headerRow.getCell(1).value = "Day \\ Time";
         activeTimes.forEach((time, ci) => {
-            ws[encodeCell(0, ci + 1)] = { v: mapMilitaryTo12Hour(time), t: "s" };
+            headerRow.getCell(ci + 2).value = mapMilitaryTo12Hour(time);
         });
+        headerRow.height = 26;
+        headerRow.font = { bold: true };
+        headerRow.alignment = { vertical: "middle", horizontal: "center" };
 
-        let rowIdx = 1;
+        let rowIdx = 2; // ExcelJS uses 1-based rows
         activeDays.forEach(day => {
             const slotCounts = activeTimes.map(time => {
                 if (isLunchTime(day, time)) return 1;
@@ -403,55 +410,62 @@ export function MasterTimetableView({ targetIdProp, hideFullscreen }: { targetId
             });
             const maxRows = Math.max(...slotCounts, 1);
 
-            ws[encodeCell(rowIdx, 0)] = { v: day, t: "s" };
+            const dayCell = ws.getCell(rowIdx, 1);
+            dayCell.value = day;
+            dayCell.font = { bold: true };
+            dayCell.alignment = { vertical: "middle", horizontal: "center" };
             if (maxRows > 1) {
-                merges.push({ s: { r: rowIdx, c: 0 }, e: { r: rowIdx + maxRows - 1, c: 0 } });
+                ws.mergeCells(rowIdx, 1, rowIdx + maxRows - 1, 1);
             }
 
             activeTimes.forEach((time, ci) => {
-                const colIdx = ci + 1;
+                const colIdx = ci + 2; // ExcelJS uses 1-based columns
                 if (isLunchTime(day, time)) {
-                    ws[encodeCell(rowIdx, colIdx)] = { v: "Lunch Break", t: "s" };
-                    if (maxRows > 1) merges.push({ s: { r: rowIdx, c: colIdx }, e: { r: rowIdx + maxRows - 1, c: colIdx } });
+                    const cell = ws.getCell(rowIdx, colIdx);
+                    cell.value = "Lunch Break";
+                    cell.alignment = { vertical: "middle", horizontal: "center" };
+                    if (maxRows > 1) ws.mergeCells(rowIdx, colIdx, rowIdx + maxRows - 1, colIdx);
                     return;
                 }
                 const cellSlots = visibleSlots.filter(s => s.day === day && s.time === time);
                 if (cellSlots.length === 0) {
-                    ws[encodeCell(rowIdx, colIdx)] = { v: "", t: "s" };
-                    if (maxRows > 1) merges.push({ s: { r: rowIdx, c: colIdx }, e: { r: rowIdx + maxRows - 1, c: colIdx } });
+                    ws.getCell(rowIdx, colIdx).value = "";
+                    if (maxRows > 1) ws.mergeCells(rowIdx, colIdx, rowIdx + maxRows - 1, colIdx);
                 } else if (cellSlots.length === 1) {
-                    ws[encodeCell(rowIdx, colIdx)] = { v: formatCard(cellSlots[0]), t: "s" };
-                    if (maxRows > 1) merges.push({ s: { r: rowIdx, c: colIdx }, e: { r: rowIdx + maxRows - 1, c: colIdx } });
+                    const cell = ws.getCell(rowIdx, colIdx);
+                    cell.value = formatCard(cellSlots[0]);
+                    cell.alignment = { wrapText: true, vertical: "middle" };
+                    if (maxRows > 1) ws.mergeCells(rowIdx, colIdx, rowIdx + maxRows - 1, colIdx);
                 } else {
                     cellSlots.forEach((slot, si) => {
-                        ws[encodeCell(rowIdx + si, colIdx)] = { v: formatCard(slot), t: "s" };
+                        const cell = ws.getCell(rowIdx + si, colIdx);
+                        cell.value = formatCard(slot);
+                        cell.alignment = { wrapText: true, vertical: "middle" };
                     });
                     for (let si = cellSlots.length; si < maxRows; si++) {
-                        ws[encodeCell(rowIdx + si, colIdx)] = { v: "", t: "s" };
+                        ws.getCell(rowIdx + si, colIdx).value = "";
                     }
                 }
             });
 
-            if (!ws["!rows"]) ws["!rows"] = [];
             for (let ri = rowIdx; ri < rowIdx + maxRows; ri++) {
-                ws["!rows"][ri] = { hpt: 80 };
+                ws.getRow(ri).height = 80;
             }
             rowIdx += maxRows;
         });
 
-        if (!ws["!rows"]) ws["!rows"] = [];
-        ws["!rows"][0] = { hpt: 26 };
-        ws["!merges"] = merges;
-        ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rowIdx - 1, c: activeTimes.length } });
-
-        const rawSheetName = activeFilter === "All Divisions" ? "Master Timetable" : `Timetable - ${activeFilter}`;
-        const safeSheetName = rawSheetName.replace(/[\\/?*[\]:]/g, "_").slice(0, 31);
-        const safeFileFilter = activeFilter === "All Divisions" ? "All" : activeFilter.replace(/[^a-zA-Z0-9_-]/g, "_");
-        const dateStamp = new Date().toISOString().split("T")[0];
-        const fileName = `ShiftSync_Timetable_${safeFileFilter}_${dateStamp}.xlsx`;
-
-        XLSX.utils.book_append_sheet(wb, ws, safeSheetName);
-        XLSX.writeFile(wb, fileName);
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
         toast.success("Excel exported", { description: `Saved as ${fileName}` });
     };
 
