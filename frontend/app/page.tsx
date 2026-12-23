@@ -635,7 +635,7 @@ export default function LandingPage() {
                       animate={{ opacity: 1, filter: "blur(0px)", y: 0 }}
                       exit={{ opacity: 0, filter: "blur(12px)", y: -10 }}
                       transition={{ duration: 0.4, ease: "easeInOut" }}
-                      className="gradient-sky-text inline-block"
+                      className="text-slate-300 inline-block"
                     >
                       {typewriterPhrases[currentPhrase]}
                     </motion.span>

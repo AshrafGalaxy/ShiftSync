@@ -377,7 +377,7 @@ export function StickyShowcase() {
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.4 }}
                         >
-                          <p className={`text-3xl lg:text-4xl font-black mb-4 gradient-sky-text`}>{sec.headline}</p>
+                          <p className="text-3xl lg:text-4xl font-semibold tracking-tight mb-4 text-slate-100">{sec.headline}</p>
                           <p className="text-slate-300 text-base lg:text-lg leading-relaxed max-w-md">{sec.description}</p>
                         </motion.div>
                       )}

@@ -210,32 +210,6 @@
   transition: none !important;
 }
 
-/* ── Temporary landing page utilities (removed in Phase UI-8) ── */
-.gradient-sky-text {
-  background: linear-gradient(135deg, #7dd3fc 0%, #38bdf8 40%, #818cf8 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-.card-glow-blue {
-  box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.3), 0 4px 24px rgba(59, 130, 246, 0.12);
-}
-.card-glow-teal {
-  box-shadow: 0 0 0 1px rgba(20, 184, 166, 0.3), 0 4px 24px rgba(20, 184, 166, 0.12);
-}
-.card-glow-amber {
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.3), 0 4px 24px rgba(245, 158, 11, 0.10);
-}
-.card-glow-violet {
-  box-shadow: 0 0 0 1px rgba(139, 92, 246, 0.3), 0 4px 24px rgba(139, 92, 246, 0.12);
-}
-.card-glow-indigo {
-  box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.3), 0 4px 24px rgba(99, 102, 241, 0.12);
-}
-.card-glow-rose {
-  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.3), 0 4px 24px rgba(244, 63, 94, 0.12);
-}
-
 @keyframes marquee-scroll {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }

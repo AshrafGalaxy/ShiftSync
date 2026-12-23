@@ -245,7 +245,7 @@ export function BentoFeatures() {
           description="Google OR-Tools CP-SAT engine solves thousands of constraint variables in seconds — faculty clashes, room limits, workload quotas, all at once."
           iconGradient="from-sky-500 to-blue-600"
           iconShadow="shadow-[0_0_18px_rgba(14,165,233,0.4)]"
-          hoverClass="hover:card-glow-blue hover:border-sky-500/50"
+          hoverClass="hover:border-slate-600/80"
           className="md:col-span-2 min-h-[220px]"
           delay={0}
         >
@@ -258,7 +258,7 @@ export function BentoFeatures() {
           description="Never crash on overflow. Ghost rooms absorb excess slots and flag them amber for manual resolution."
           iconGradient="from-amber-500 to-orange-500"
           iconShadow="shadow-[0_0_18px_rgba(245,158,11,0.4)]"
-          hoverClass="hover:card-glow-amber hover:border-amber-500/50"
+          hoverClass="hover:border-slate-600/80"
           delay={0.08}
         >
           <GhostRoomVisual />
@@ -271,7 +271,7 @@ export function BentoFeatures() {
           description="Excel, PDF, iCal or directly push to Google Calendar — one click."
           iconGradient="from-teal-500 to-emerald-500"
           iconShadow="shadow-[0_0_18px_rgba(20,184,166,0.4)]"
-          hoverClass="hover:card-glow-teal hover:border-teal-500/50"
+          hoverClass="hover:border-slate-600/80"
           delay={0.12}
         >
           <ExportVisual />
@@ -283,7 +283,7 @@ export function BentoFeatures() {
           description="When generation fails, the refiner pinpoints the exact impossible constraint so you can fix it — not just a generic error."
           iconGradient="from-violet-500 to-purple-600"
           iconShadow="shadow-[0_0_18px_rgba(139,92,246,0.4)]"
-          hoverClass="hover:card-glow-violet hover:border-violet-500/50"
+          hoverClass="hover:border-slate-600/80"
           delay={0.16}
         >
           <ConflictVisual />
@@ -295,7 +295,7 @@ export function BentoFeatures() {
           description="Row-level security ensures each institution sees only its own data. Register and go in minutes."
           iconGradient="from-indigo-500 to-blue-600"
           iconShadow="shadow-[0_0_18px_rgba(99,102,241,0.4)]"
-          hoverClass="hover:card-glow-indigo hover:border-indigo-500/50"
+          hoverClass="hover:border-slate-600/80"
           delay={0.2}
         >
           <MultiTenantVisual />
@@ -308,7 +308,7 @@ export function BentoFeatures() {
           description="Faculty absent? The substitute finder checks conflicts in real-time, auto-assigns the best match, and notifies via the bell system — all within seconds."
           iconGradient="from-rose-500 to-pink-600"
           iconShadow="shadow-[0_0_18px_rgba(244,63,94,0.4)]"
-          hoverClass="hover:card-glow-rose hover:border-rose-500/50"
+          hoverClass="hover:border-slate-600/80"
           className="lg:col-span-3"
           delay={0.24}
         >
