@@ -4,15 +4,14 @@ import { useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { ArrowRight, Github } from "lucide-react";
-import { ShiftSyncIcon } from "@/components/brand/ShiftSyncIcon";
+import { ShiftSyncWordmark } from "@/components/brand/ShiftSyncIcon";
 import { ParticleText } from "./ParticleText";
 import { PremiumButton } from "./PremiumButton";
 import { PremiumLink } from "./PremiumLink";
 
 /**
- * §3 — Premium Interactive Footer
- * Features a high-end HTML5 Canvas particle physics engine for the brand text,
- * paired with mathematical/deterministic SaaS copywriting.
+ * Interactive Footer with a toned-down monochrome, theme-aware Canvas
+ * particle typography layer and structured navigation grid.
  */
 export function GrainFooter() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -34,51 +33,52 @@ export function GrainFooter() {
   }, []);
 
   return (
-    <footer className="mt-0 bg-slate-950 overflow-hidden relative">
-      {/* ── Brand hero area ── */}
+    <footer className="mt-0 border-t border-border bg-background overflow-hidden relative">
+      {/* ── Monochrome particle brand stage ── */}
       <div
         ref={containerRef}
         className="relative py-20 px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center text-center overflow-hidden"
-        style={{ 
-          "--mx": "50%", 
-          "--my": "50%",
-          maskImage: "linear-gradient(to bottom, transparent, black 15%, black 85%, transparent)"
-        } as React.CSSProperties}
+        style={
+          {
+            "--mx": "50%",
+            "--my": "50%",
+            maskImage:
+              "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)",
+          } as React.CSSProperties
+        }
       >
-        {/* Radial ambient background tracking mouse */}
+        {/* Subtle cursor-tracked ambient highlight tied to theme ring token */}
         <div
           aria-hidden
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              "radial-gradient(ellipse 60% 50% at var(--mx, 50%) var(--my, 50%), rgba(14,165,233,0.07) 0%, rgba(99,102,241,0.04) 50%, transparent 100%)",
+              "radial-gradient(ellipse 55% 45% at var(--mx, 50%) var(--my, 50%), color-mix(in oklch, var(--ring) 7%, transparent) 0%, transparent 72%)",
           }}
         />
 
         <motion.div
-          initial={{ opacity: 0, y: 24 }}
+          initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ duration: 0.7 }}
+          transition={{ duration: 0.6 }}
           className="relative w-full flex flex-col items-center"
         >
-          {/* Particle Physics Text Simulation */}
-          <div className="w-full mb-6">
+          <div className="w-full mb-4">
             <ParticleText text="ShiftSync" />
           </div>
 
-          {/* Upgraded Premium Copywriting */}
-          <p className="text-slate-400 text-lg md:text-xl font-medium tracking-tight max-w-2xl mx-auto mb-10">
+          <p className="text-muted-foreground text-base md:text-lg font-medium tracking-tight max-w-xl mx-auto mb-8">
             Deterministic scheduling infrastructure for modern educational institutions.
           </p>
         </motion.div>
 
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ delay: 0.2 }}
-          className="flex flex-col sm:flex-row items-center gap-4 relative z-20"
+          transition={{ delay: 0.15 }}
+          className="flex flex-col sm:flex-row items-center gap-3 relative z-20"
         >
           <Link href="/register">
             <PremiumButton icon={<ArrowRight className="w-4 h-4" />}>
@@ -93,59 +93,61 @@ export function GrainFooter() {
         </motion.div>
       </div>
 
-      {/* ── Premium Glassmorphic Link Grid ── */}
+      {/* ── Structured link grid ── */}
       <div className="relative z-20 px-4 sm:px-6 lg:px-8 pb-12">
-        <div className="max-w-7xl mx-auto rounded-[2.5rem] bg-slate-900/40 backdrop-blur-xl border border-slate-700/50 p-10 lg:p-14 shadow-2xl relative overflow-hidden">
-          {/* Subtle top inner gradient border */}
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-sky-500/30 to-transparent" />
-
+        <div className="max-w-7xl mx-auto rounded-2xl bg-card border border-border p-8 sm:p-10 lg:p-12 relative overflow-hidden">
           <div className="grid grid-cols-2 md:grid-cols-5 gap-10">
-            <div className="col-span-2 md:col-span-2">
-              <div className="flex items-center gap-3 mb-6">
-                <ShiftSyncIcon size={40} variant="tile" />
-                <span className="font-semibold text-xl tracking-tight text-white">ShiftSync</span>
+            <div className="col-span-2">
+              <div className="mb-5">
+                <ShiftSyncWordmark
+                  iconSize={36}
+                  variant="tile"
+                  labelClassName="text-xl text-foreground"
+                />
               </div>
-              <p className="text-slate-400 leading-relaxed max-w-xs mb-8">
-                Engineered for absolute optimal efficiency. Replacing manual spreadsheets with deterministic constraint programming.
+              <p className="text-sm text-muted-foreground leading-relaxed max-w-xs mb-6">
+                Constraint-aware academic timetable generation powered by mathematical optimization instead of manual spreadsheets.
               </p>
-              
-              <div className="flex gap-4">
-                <a
-                  href="https://github.com/ahmwx/ShiftSync"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="ShiftSync on GitHub"
-                  className="relative group w-10 h-10 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-400 hover:text-white hover:border-sky-500/50 transition-all duration-300"
-                >
-                  <div className="absolute inset-0 rounded-full bg-sky-500/20 blur-md opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  <Github className="w-4 h-4 relative z-10" />
-                </a>
-              </div>
+
+              <a
+                href="https://github.com/ahmwx/ShiftSync"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="ShiftSync on GitHub"
+                className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              >
+                <Github className="size-4" />
+              </a>
             </div>
-            
+
             <div>
-              <p className="font-bold mb-6 text-xs text-slate-500 uppercase tracking-[0.2em]">Product</p>
-              <ul className="space-y-4 text-sm text-slate-300 font-medium">
+              <p className="font-semibold mb-4 text-xs text-muted-foreground uppercase tracking-wider">
+                Product
+              </p>
+              <ul className="space-y-3 text-sm">
                 <li><PremiumLink href="#features">Features</PremiumLink></li>
-                <li><PremiumLink href="#how-it-works">How it Works</PremiumLink></li>
+                <li><PremiumLink href="#how-it-works">How It Works</PremiumLink></li>
                 <li><PremiumLink href="#highlights">Highlights</PremiumLink></li>
-                <li><PremiumLink href="#pricing">Pricing</PremiumLink></li>
-              </ul>
-            </div>
-            
-            <div>
-              <p className="font-bold mb-6 text-xs text-slate-500 uppercase tracking-[0.2em]">Resources</p>
-              <ul className="space-y-4 text-sm text-slate-300 font-medium">
-                <li><PremiumLink href="/dashboard/guide">Documentation</PremiumLink></li>
-                <li><PremiumLink href="#comparison">Comparison</PremiumLink></li>
-                <li><PremiumLink href="#faq">FAQ</PremiumLink></li>
                 <li><PremiumLink href="#intelligence-engine">Solver Engine</PremiumLink></li>
               </ul>
             </div>
-            
+
             <div>
-              <p className="font-bold mb-6 text-xs text-slate-500 uppercase tracking-[0.2em]">Account</p>
-              <ul className="space-y-4 text-sm text-slate-300 font-medium">
+              <p className="font-semibold mb-4 text-xs text-muted-foreground uppercase tracking-wider">
+                Resources
+              </p>
+              <ul className="space-y-3 text-sm">
+                <li><PremiumLink href="/dashboard/guide">Documentation</PremiumLink></li>
+                <li><PremiumLink href="#comparison">Comparison</PremiumLink></li>
+                <li><PremiumLink href="#faq">FAQ</PremiumLink></li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="font-semibold mb-4 text-xs text-muted-foreground uppercase tracking-wider">
+                Account
+              </p>
+              <ul className="space-y-3 text-sm">
                 <li><PremiumLink href="/login">Sign In</PremiumLink></li>
                 <li><PremiumLink href="/register">Create Account</PremiumLink></li>
                 <li><PremiumLink href="https://github.com/ahmwx/ShiftSync">Source Code</PremiumLink></li>
@@ -153,9 +155,9 @@ export function GrainFooter() {
             </div>
           </div>
 
-          <div className="mt-14 pt-8 border-t border-slate-800/60 flex flex-col md:flex-row items-center justify-between text-slate-500 text-xs font-medium">
+          <div className="mt-12 pt-6 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-2 text-muted-foreground text-xs">
             <p>© 2026 ShiftSync. All rights reserved.</p>
-            <p className="mt-2 md:mt-0">Built with Next.js, FastAPI, and Google OR-Tools.</p>
+            <p>Built with Next.js, FastAPI, and Google OR-Tools.</p>
           </div>
         </div>
       </div>
