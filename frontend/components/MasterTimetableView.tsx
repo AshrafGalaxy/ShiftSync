@@ -71,9 +71,9 @@ function SlotCard({
         slot.needs_room_assignment
             ? { card: isPinned ? "bg-amber-500/15 border-amber-500/60" : "bg-amber-500/10 border-amber-500/30 hover:border-amber-500/60", badge: "bg-amber-500/15 text-amber-800 dark:text-amber-300", code: "text-amber-800 dark:text-amber-300", title: "text-foreground" }
             : slot.type === "tutorial"
-                ? { card: isPinned ? "bg-violet-500/15 border-violet-500/50" : "bg-muted/50 border-border hover:border-foreground/30", badge: "bg-violet-500/15 text-violet-800 dark:text-violet-300", code: "text-muted-foreground", title: "text-foreground" }
+                ? { card: isPinned ? "bg-muted border-primary/50 border-dashed" : "bg-muted/70 border-border border-dashed hover:border-foreground/30", badge: "bg-background/80 text-muted-foreground", code: "text-muted-foreground", title: "text-foreground" }
                 : slot.type === "lab"
-                    ? { card: isPinned ? "bg-teal-500/15 border-teal-500/50" : "bg-teal-500/10 border-teal-500/25 hover:border-teal-500/50", badge: "bg-teal-500/15 text-teal-800 dark:text-teal-300", code: "text-teal-800 dark:text-teal-300", title: "text-foreground" }
+                    ? { card: isPinned ? "bg-primary/[0.13] border-primary/60 border-l-2 border-l-primary" : "bg-primary/[0.07] border-primary/30 border-l-2 border-l-primary hover:border-primary/50", badge: "bg-primary/15 text-primary", code: "text-primary", title: "text-foreground" }
                     : { card: isPinned ? "bg-primary/10 border-primary/50" : "bg-card border-border hover:border-foreground/30", badge: "bg-muted text-muted-foreground", code: "text-muted-foreground", title: "text-foreground" };
 
     return (
