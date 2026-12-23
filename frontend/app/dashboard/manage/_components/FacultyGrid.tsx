@@ -114,8 +114,8 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
             render: (f: Faculty) => (
                 <div className="flex items-center gap-2">
                     <div className={f.is_archived ? "opacity-50" : ""}>
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">{f.full_name ?? "Unknown"}</p>
-                        <p className="text-xs text-slate-400 font-mono">{f.id.slice(0, 8)}…</p>
+                        <p className="font-semibold text-foreground">{f.full_name ?? "Unknown"}</p>
+                        <p className="text-xs text-muted-foreground font-mono">{f.id.slice(0, 8)}…</p>
                     </div>
                     {f.is_archived && (
                         <Badge className="text-[10px] bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20 shrink-0">Archived</Badge>
@@ -127,7 +127,7 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
             key: "max_load_hrs",
             header: "Max Load",
             render: (f: Faculty) => (
-                <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{f.max_load_hrs} hrs/wk</span>
+                <span className="font-mono font-medium text-foreground">{f.max_load_hrs} hrs/wk</span>
             ),
         },
         {
@@ -143,7 +143,7 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
             key: "shift_hours",
             header: "Shift",
             render: (f: Faculty) => (
-                <span className="text-xs text-slate-600 dark:text-slate-400">{formatShift(f.shift_hours)}</span>
+                <span className="text-xs text-muted-foreground">{formatShift(f.shift_hours)}</span>
             ),
         },
         {
@@ -159,15 +159,15 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
                 const pct = max > 0 ? Math.min(100, Math.round((assigned / max) * 100)) : 0;
 
                 if (hasTimetableData && assigned === 0 && Object.keys(assignedLoadMap ?? {}).length === 0) {
-                    return <span className="text-xs text-slate-400">No timetable</span>;
+                    return <span className="text-xs text-muted-foreground">No timetable</span>;
                 }
 
-                const color = pct > 90 ? "bg-red-500" : pct > 70 ? "bg-amber-500" : "bg-emerald-500";
-                const textColor = pct > 90 ? "text-red-600 dark:text-red-400" : pct > 70 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400";
+                const color = pct > 90 ? "bg-destructive" : pct > 70 ? "bg-amber-500" : "bg-primary";
+                const textColor = pct > 90 ? "text-destructive" : pct > 70 ? "text-amber-600 dark:text-amber-400" : "text-primary";
                 return (
                     <div className="flex flex-col gap-1 min-w-[80px]">
                         <span className={`text-xs font-semibold ${textColor}`}>{assigned} / {max} hrs</span>
-                        <div className="h-1 rounded-full bg-slate-200 dark:bg-slate-700">
+                        <div className="h-1 rounded-full bg-muted">
                             <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
                         </div>
                     </div>
@@ -180,7 +180,7 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
             render: (f: Faculty) => (
                 f.class_teacher_for
                     ? <Badge className="bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20 text-xs font-normal">{f.class_teacher_for}</Badge>
-                    : <span className="text-slate-400 text-xs italic">None</span>
+                    : <span className="text-muted-foreground text-xs italic">None</span>
             ),
         },
     ];
@@ -188,14 +188,14 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
     const customActions = (row: Faculty) => (
         <div className="flex items-center justify-end gap-1">
             {!row.is_archived && (
-                <Button size="sm" variant="ghost" aria-label={`Edit ${row.full_name ?? "faculty"}`} className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50" onClick={() => handleEdit(row)} title="Edit">
+                <Button size="sm" variant="ghost" aria-label={`Edit ${row.full_name ?? "faculty"}`} className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-primary hover:bg-accent" onClick={() => handleEdit(row)} title="Edit">
                     <Edit2 className="w-3.5 h-3.5" />
                 </Button>
             )}
             <Button
                 size="sm" variant="ghost"
                 aria-label={`${row.is_archived ? "Restore" : "Archive"} ${row.full_name ?? "faculty"}`}
-                className={`h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity ${ row.is_archived ? "text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50" : "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50" }`}
+                className={`h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity ${ row.is_archived ? "text-primary hover:bg-accent" : "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50" }`}
                 onClick={() => handleArchive(row.id, !!row.is_archived)}
                 disabled={archivingId === row.id}
                 title={row.is_archived ? "Restore" : "Archive"}
@@ -238,7 +238,7 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
                             Permanently Delete Faculty?
                         </DialogTitle>
                         <DialogDescription>
-                            Deleting <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingDeleteFaculty?.full_name ?? "this faculty member"}</span> will permanently remove their profile and cascade-delete all workloads assigned to them. This cannot be undone.
+                            Deleting <span className="font-semibold text-foreground">{pendingDeleteFaculty?.full_name ?? "this faculty member"}</span> will permanently remove their profile and cascade-delete all workloads assigned to them. This cannot be undone.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
@@ -269,11 +269,11 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <Users className="w-4 h-4 text-blue-500" />
+                            <Users className="w-4 h-4 text-primary" />
                             Edit Faculty Settings
                         </DialogTitle>
                         <DialogDescription>
-                            <span className="font-medium text-slate-700 dark:text-slate-300">{editingFaculty?.full_name}</span> — update scheduling constraints below.
+                            <span className="font-medium text-foreground">{editingFaculty?.full_name}</span> — update scheduling constraints below.
                         </DialogDescription>
                     </DialogHeader>
                     {editingFaculty && (
@@ -311,7 +311,7 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
                                     }
                                     placeholder="e.g. 8 9 10 11 12 13 14"
                                 />
-                                <p className="text-xs text-slate-400">Each integer = one active hour slot. e.g. &quot;8 9 10&quot; = 8AM–11AM shift.</p>
+                                <p className="text-xs text-muted-foreground">Each integer = one active hour slot. e.g. &quot;8 9 10&quot; = 8AM–11AM shift.</p>
                             </div>
                             <div className="space-y-1.5">
                                 <Label>Class Teacher For (Division ID)</Label>
@@ -332,7 +332,6 @@ export default function FacultyGrid({ data, institutionId, onDataChange, workloa
                         <Button
                             onClick={handleSave}
                             disabled={isSaving}
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
                         >
                             {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                             Save Changes

@@ -94,8 +94,8 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
             render: (r: Room) => (
                 <div className="flex items-center gap-2">
                     <div className={r.is_archived ? "opacity-50" : ""}>
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">{r.name}</p>
-                        <p className="text-xs text-slate-400 font-mono">{r.id.slice(0, 8)}…</p>
+                        <p className="font-semibold text-foreground">{r.name}</p>
+                        <p className="text-xs text-muted-foreground font-mono">{r.id.slice(0, 8)}…</p>
                     </div>
                     {r.is_archived && (
                         <Badge className="text-[10px] bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20 shrink-0">
@@ -109,7 +109,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
             key: "type",
             header: "Type",
             render: (r: Room) => (
-                <Badge variant="outline" className={`text-xs font-normal bg-slate-50 dark:bg-slate-900 ${r.is_archived ? "opacity-50" : ""}`}>
+                <Badge variant="outline" className={`text-xs font-normal ${r.is_archived ? "opacity-50" : ""}`}>
                     {r.type}
                 </Badge>
             ),
@@ -118,7 +118,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
             key: "capacity",
             header: "Capacity",
             render: (r: Room) => (
-                <span className={`font-mono font-medium text-slate-800 dark:text-slate-200 ${r.is_archived ? "opacity-50" : ""}`}>{r.capacity}</span>
+                <span className={`font-mono font-medium text-foreground ${r.is_archived ? "opacity-50" : ""}`}>{r.capacity}</span>
             ),
         },
         {
@@ -127,10 +127,10 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
             render: (r: Room) => (
                 <div className={`flex flex-wrap gap-1 ${r.is_archived ? "opacity-50" : ""}`}>
                     {(r.tags || []).length === 0 ? (
-                        <span className="text-slate-400 text-xs italic">None</span>
+                        <span className="text-muted-foreground text-xs italic">None</span>
                     ) : (
                         (r.tags || []).map((tag) => (
-                            <Badge key={tag} variant="secondary" className="text-[10px] bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/20">
+                            <Badge key={tag} variant="secondary" className="text-[10px] bg-accent text-accent-foreground border border-primary/20">
                                 {tag}
                             </Badge>
                         ))
@@ -148,7 +148,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                 <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/50"
+                    className="h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-muted-foreground hover:text-primary hover:bg-accent"
                     onClick={() => handleEdit(row)}
                     title="Edit"
                     aria-label={`Edit room ${row.name}`}
@@ -160,7 +160,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
             <Button
                 size="sm"
                 variant="ghost"
-                className={`h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity ${row.is_archived ? "text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50" : "text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/50"}`}
+                className={`h-7 w-7 p-0 opacity-70 md:opacity-0 md:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity ${row.is_archived ? "text-primary hover:bg-accent" : "text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/50"}`}
                 onClick={() => handleArchive(row.id, !!row.is_archived)}
                 disabled={archivingId === row.id}
                 title={row.is_archived ? "Restore" : "Archive"}
@@ -209,7 +209,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                             Permanently Delete Room?
                         </DialogTitle>
                         <DialogDescription>
-                            Deleting <span className="font-semibold text-slate-800 dark:text-slate-200">{pendingDeleteRoom?.name}</span> cannot be undone.
+                            Deleting <span className="font-semibold text-foreground">{pendingDeleteRoom?.name}</span> cannot be undone.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
@@ -240,7 +240,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <Building className="w-4 h-4 text-purple-500" />
+                            <Building className="w-4 h-4 text-primary" />
                             Edit Room
                         </DialogTitle>
                         <DialogDescription>Update room details. Changes apply immediately.</DialogDescription>
@@ -254,7 +254,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                             <div className="space-y-1.5">
                                 <Label>Room Type</Label>
                                 <select
-                                    className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                    className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/50 outline-none"
                                     value={editingRoom.type.toLowerCase()}
                                     onChange={(e) => setEditingRoom({ ...editingRoom, type: e.target.value })}
                                 >
@@ -279,7 +279,7 @@ export default function RoomGrid({ data, institutionId, onDataChange }: RoomGrid
                     )}
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setEditingRoom(null)}>Cancel</Button>
-                        <Button onClick={handleSave} disabled={isSaving} className="bg-blue-600 hover:bg-blue-700 text-white">
+                        <Button onClick={handleSave} disabled={isSaving}>
                             {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                             Save Changes
                         </Button>

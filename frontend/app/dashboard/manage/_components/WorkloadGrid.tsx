@@ -82,9 +82,9 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
     };
 
     const typeColors: Record<string, string> = {
-        Theory: "bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30",
-        Lab: "bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-500/30",
-        Tutorial: "bg-purple-50 dark:bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-500/30",
+        Theory: "bg-card text-foreground border-border",
+        Lab: "bg-primary/10 text-primary border-primary/25",
+        Tutorial: "bg-muted text-muted-foreground border-border border-dashed",
     };
 
     const columns = [
@@ -94,9 +94,9 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
             width: "w-48",
             render: (w: Workload) => (
                 <div>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100 font-mono text-sm">{w.subject_code}</p>
-                    <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
-                        <span className="inline-block w-3 h-3 rounded-full bg-gradient-to-tr from-blue-400 to-violet-500 shrink-0" />
+                    <p className="font-semibold text-foreground font-mono text-sm">{w.subject_code}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                        <span className="inline-block w-2 h-2 rounded-full bg-primary shrink-0" />
                         {w.faculty_name ?? "—"}
                     </p>
                 </div>
@@ -117,12 +117,12 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
             render: (w: Workload) => (
                 <div className="flex flex-wrap gap-1">
                     {(w.target_groups || []).slice(0, 3).map((tg) => (
-                        <Badge key={tg} variant="secondary" className="text-[10px] bg-slate-100 dark:bg-slate-800">
+                        <Badge key={tg} variant="secondary" className="text-[10px]">
                             {tg}
                         </Badge>
                     ))}
                     {(w.target_groups || []).length > 3 && (
-                        <Badge variant="secondary" className="text-[10px] bg-slate-100 dark:bg-slate-800">
+                        <Badge variant="secondary" className="text-[10px]">
                             +{w.target_groups.length - 3}
                         </Badge>
                     )}
@@ -134,9 +134,9 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
             header: "Hours",
             render: (w: Workload) => (
                 <div className="text-xs space-y-0.5">
-                    <p className="font-mono font-medium text-slate-800 dark:text-slate-200">{w.weekly_hours} hrs/wk</p>
+                    <p className="font-mono font-medium text-foreground">{w.weekly_hours} hrs/wk</p>
                     {w.consecutive_hours > 1 && (
-                        <p className="text-slate-400">{w.consecutive_hours} consec.</p>
+                        <p className="text-muted-foreground">{w.consecutive_hours} consec.</p>
                     )}
                 </div>
             ),
@@ -146,7 +146,7 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
             header: "Room Tags",
             render: (w: Workload) => (
                 (w.required_tags ?? []).length === 0
-                    ? <span className="text-xs text-slate-400 italic">Any room</span>
+                    ? <span className="text-xs text-muted-foreground italic">Any room</span>
                     : <div className="flex flex-wrap gap-1">
                         {(w.required_tags ?? []).map((tag: string) => (
                             <span key={tag} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20">
@@ -161,10 +161,10 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
             header: "Mode",
             render: (w: Workload) => (
                 w.is_online
-                    ? <Badge className="bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/20 text-xs gap-1 font-normal">
+                    ? <Badge className="bg-accent text-accent-foreground border border-primary/20 text-xs gap-1 font-normal">
                         <Wifi className="w-3 h-3" /> Online
                     </Badge>
-                    : <span className="text-xs text-slate-400">Physical</span>
+                    : <span className="text-xs text-muted-foreground">Physical</span>
             ),
         },
     ];
@@ -173,27 +173,27 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
         <>
             {/* Type filter pills */}
             <div className="flex items-center gap-2 mb-3 flex-wrap">
-                <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <Filter className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                 {TYPE_FILTERS.map(f => (
                     <button
                         key={f}
                         onClick={() => setTypeFilter(f)}
-                        className={`text-xs px-3 py-1 rounded-full border font-medium transition-all ${
+                        className={`text-xs px-3 py-1 rounded-full border font-medium transition-colors ${
                             typeFilter === f
-                                ? "bg-violet-600 border-violet-600 text-white shadow-sm shadow-violet-500/20"
-                                : "border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-violet-300 dark:hover:border-violet-700 hover:text-violet-600 dark:hover:text-violet-400"
+                                ? "bg-primary border-primary text-primary-foreground shadow-xs"
+                                : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground hover:bg-accent/60"
                         }`}
                     >
                         {f}
                         {f !== "All" && (
-                            <span className="ml-1.5 opacity-60">
+                            <span className="ml-1.5 opacity-70">
                                 ({data.filter(w => w.type === f).length})
                             </span>
                         )}
                     </button>
                 ))}
                 {typeFilter !== "All" && (
-                    <span className="text-[10px] text-slate-400 ml-1">Showing {filteredData.length} of {data.length}</span>
+                    <span className="text-[10px] text-muted-foreground ml-1">Showing {filteredData.length} of {data.length}</span>
                 )}
             </div>
             <DataGrid
@@ -210,11 +210,11 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
                 <DialogContent className="sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2">
-                            <BookOpen className="w-4 h-4 text-teal-500" />
+                            <BookOpen className="w-4 h-4 text-primary" />
                             Edit Workload
                         </DialogTitle>
                         <DialogDescription>
-                            Modify workload parameters for <span className="font-medium text-slate-700 dark:text-slate-300">{editingWorkload?.subject_code}</span>.
+                            Modify workload parameters for <span className="font-medium text-foreground">{editingWorkload?.subject_code}</span>.
                         </DialogDescription>
                     </DialogHeader>
                     {editingWorkload && (
@@ -231,7 +231,7 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
                                 <div className="space-y-1.5">
                                     <Label>Class Type</Label>
                                     <select
-                                        className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-blue-500 outline-none"
+                                        className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm focus:ring-2 focus:ring-ring/50 outline-none"
                                         value={editingWorkload.type}
                                         onChange={(e) => setEditingWorkload({ ...editingWorkload, type: e.target.value })}
                                     >
@@ -248,9 +248,9 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
                                                 type="checkbox"
                                                 checked={editingWorkload.is_online}
                                                 onChange={(e) => setEditingWorkload({ ...editingWorkload, is_online: e.target.checked })}
-                                                className="w-4 h-4 rounded accent-blue-600"
+                                                className="w-4 h-4 rounded accent-primary"
                                             />
-                                            <span className="text-sm text-slate-700 dark:text-slate-300">Virtual / Online</span>
+                                            <span className="text-sm text-foreground">Virtual / Online</span>
                                         </label>
                                     </div>
                                 </div>
@@ -314,7 +314,6 @@ export default function WorkloadGrid({ data, institutionId, onDataChange }: Work
                         <Button
                             onClick={handleSave}
                             disabled={isSaving || (!!editingWorkload && (editingWorkload.consecutive_hours > editingWorkload.weekly_hours || editingWorkload.weekly_hours % editingWorkload.consecutive_hours !== 0))}
-                            className="bg-blue-600 hover:bg-blue-700 text-white"
                         >
                             {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                             Save Changes
