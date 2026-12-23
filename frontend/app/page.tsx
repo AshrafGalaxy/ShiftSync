@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence, useScroll, useSpring, useTransform } from "framer-motion";
+import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
@@ -362,43 +362,13 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [currentPhrase, setCurrentPhrase]   = useState(0);
   const [isScrolled, setIsScrolled]         = useState(false);
-  const [activeSection, setActiveSection]   = useState<string>("");
 
   // Elevate floating navbar once page scrolls past top hero edge
   useEffect(() => {
-    const onScroll = () => {
-      setIsScrolled(window.scrollY > 24);
-      if (window.scrollY < 260) {
-        setActiveSection("");
-      }
-    };
+    const onScroll = () => setIsScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  // Scroll-spy for sliding active nav pill
-  useEffect(() => {
-    const ids = NAV_LINKS.map((l) => l.href.replace("#", ""));
-    const elements = ids
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null);
-    if (elements.length === 0) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible.length > 0 && visible[0].target.id) {
-          setActiveSection(`#${visible[0].target.id}`);
-        }
-      },
-      { rootMargin: "-20% 0px -55% 0px", threshold: [0.05, 0.25, 0.5] }
-    );
-
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
   }, []);
 
   // §7 — Blur-swap typewriter rotation
@@ -409,14 +379,9 @@ export default function LandingPage() {
     return () => clearInterval(interval);
   }, []);
 
-  // §5 — Subtle parallax grid background & hairline reading progress
-  const { scrollY, scrollYProgress } = useScroll();
+  // §5 — Subtle parallax grid background
+  const { scrollY } = useScroll();
   const dotGridY = useTransform(scrollY, [0, 800], [0, -20]);
-  const readProgress = useSpring(scrollYProgress, {
-    stiffness: 240,
-    damping: 32,
-    restDelta: 0.001,
-  });
 
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-clip">
@@ -427,23 +392,12 @@ export default function LandingPage() {
       {/* ── Navigation (Floating Island with True Midline Centering) ── */}
       <nav className="fixed top-3 sm:top-4 inset-x-0 z-50 px-4 sm:px-6 pointer-events-none">
         <div
-          className={`relative pointer-events-auto mx-auto max-w-6xl rounded-2xl border transition-all duration-300 ${
+          className={`pointer-events-auto mx-auto max-w-6xl rounded-2xl border transition-all duration-300 ${
             isScrolled || mobileMenuOpen
               ? "border-border bg-background/90 backdrop-blur-xl shadow-md shadow-primary/[0.05]"
               : "border-border/70 bg-background/75 backdrop-blur-lg shadow-xs"
           }`}
         >
-          {/* Hairline reading progress trace clipped cleanly along bottom edge */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] overflow-hidden rounded-b-2xl"
-          >
-            <motion.div
-              className="h-full w-full origin-left bg-primary/80"
-              style={{ scaleX: readProgress }}
-            />
-          </div>
-
           <div className="h-14 px-4 sm:px-5 flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
             <Link
               href="/"
@@ -455,30 +409,16 @@ export default function LandingPage() {
               </span>
             </Link>
 
-            <div className="hidden md:flex items-center justify-self-center gap-1">
-              {NAV_LINKS.map((link) => {
-                const isActive = activeSection === link.href;
-                return (
-                  <a
-                    key={link.name}
-                    href={link.href}
-                    className={`relative rounded-lg px-3 py-1.5 text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50 ${
-                      isActive
-                        ? "text-accent-foreground"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="active-nav-indicator"
-                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                        className="absolute inset-0 -z-10 rounded-lg bg-accent border border-primary/15"
-                      />
-                    )}
-                    {link.name}
-                  </a>
-                );
-              })}
+            <div className="hidden md:flex items-center justify-self-center gap-6 lg:gap-7">
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.name}
+                  href={link.href}
+                  className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  {link.name}
+                </a>
+              ))}
             </div>
 
             <div className="hidden md:flex items-center justify-self-end gap-2">
