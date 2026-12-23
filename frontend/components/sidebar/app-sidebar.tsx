@@ -83,10 +83,19 @@ export function AppSidebar({
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild size="lg">
+            <SidebarMenuButton
+              asChild
+              size="lg"
+              tooltip={
+                institutionName && institutionName !== "ShiftSync"
+                  ? `ShiftSync · ${institutionName}`
+                  : "ShiftSync"
+              }
+              className="gap-2.5 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 [&_svg]:size-8!"
+            >
               <Link href={homeHref}>
-                <ShiftSyncIcon size={32} variant="tile" />
-                <div className="grid flex-1 text-left text-sm leading-tight">
+                <ShiftSyncIcon size={32} variant="tile" className="size-8 shrink-0 rounded-lg" />
+                <div className="grid flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
                   <span className="truncate font-semibold tracking-tight">ShiftSync</span>
                   <span className="text-muted-foreground truncate text-xs">{institutionName}</span>
                 </div>
