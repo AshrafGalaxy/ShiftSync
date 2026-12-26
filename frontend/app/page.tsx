@@ -5,12 +5,9 @@ import Link from "next/link";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
 import {
   ArrowRight,
-  CheckCircle2,
   Menu,
   X,
   Play,
-  Sparkles,
-  XCircle,
   ShieldCheck,
   Layers,
   CalendarRange
@@ -37,6 +34,7 @@ import { GrainFooter }      from "@/components/landing/GrainFooter";
 import { PremiumLiveStats } from "@/components/landing/PremiumLiveStats";
 import { IntelligenceEngine } from "@/components/landing/IntelligenceEngine";
 import { CapabilitiesBento } from "@/components/landing/CapabilitiesBento";
+import { ComparisonTable } from "@/components/landing/ComparisonTable";
 import { HeroIsoScheduler } from "@/components/landing/iso/HeroIsoScheduler";
 import { MatrixRigIso } from "@/components/landing/iso/MatrixRigIso";
 import { SchedulerConsoleIso } from "@/components/landing/iso/SchedulerConsoleIso";
@@ -55,129 +53,6 @@ const typewriterPhrases = [
   "Intelligently.",
   "Automatically.",
 ];
-
-// ─── Comparison Table ─────────────────────────────────────────────────────────
-function ComparisonTable() {
-  const rows = [
-    {
-      title: "Generation Engine",
-      desc: "How the schedule is actually built.",
-      shiftsync: { text: "CP-SAT AI Solver", icon: <Sparkles className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
-      sheets: "Manual Formulas",
-      manual: "Human Guesswork"
-    },
-    {
-      title: "Conflict Detection",
-      desc: "Flagging overlapping rooms and professors.",
-      shiftsync: { text: "Real-time automated", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
-      sheets: "Formula-based",
-      manual: "Post-creation checks"
-    },
-    {
-      title: "Smart Room Assignment",
-      desc: "Routing based on capacity and lab equipment.",
-      shiftsync: { text: "Auto-routing", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
-      sheets: "Manual assignment",
-      manual: "Manual assignment"
-    },
-    {
-      title: "Continuous Lab Blocks",
-      desc: "Ensuring practicals stay contiguous.",
-      shiftsync: { text: "Guaranteed Blocks", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
-      sheets: "Highly error-prone",
-      manual: "Easily fragmented"
-    },
-    {
-      title: "Distribution",
-      desc: "Getting the schedule to faculty and students.",
-      shiftsync: { text: "Calendar Auto-sync", icon: <CheckCircle2 className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
-      sheets: "Share PDF / Link",
-      manual: "Print to Noticeboard"
-    },
-    {
-      title: "Generation Time",
-      desc: "Time taken from data import to final schedule.",
-      shiftsync: { text: "Seconds (benchmarked)", icon: <Sparkles className="w-3.5 h-3.5 mr-1.5 shrink-0" /> },
-      sheets: "Days of tweaking",
-      manual: "Weeks of planning"
-    },
-  ];
-
-  return (
-    <div id="comparison" className="mt-28 scroll-mt-24 relative">
-      <div className="text-center mb-14">
-        <motion.h2
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="text-3xl md:text-5xl font-bold mb-4 tracking-tight text-foreground"
-        >
-          Why not just use a spreadsheet?
-        </motion.h2>
-        <motion.p
-          initial={{ opacity: 0 }}
-          whileInView={{ opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ delay: 0.1 }}
-          className="text-muted-foreground text-base md:text-lg max-w-2xl mx-auto"
-        >
-          Because manual grids break down as soon as faculty shifts, labs, and room limits interact.
-        </motion.p>
-      </div>
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        className="max-w-5xl mx-auto rounded-2xl border border-border bg-card overflow-x-auto"
-      >
-        <div className="min-w-[640px]">
-          <div className="grid grid-cols-5 items-center border-b border-border bg-muted/40 px-6 py-4 text-xs font-semibold uppercase tracking-wider">
-            <div className="col-span-2 text-muted-foreground">Capabilities</div>
-            <div className="text-center text-foreground">ShiftSync</div>
-            <div className="text-center text-muted-foreground">Spreadsheets</div>
-            <div className="text-center text-muted-foreground">Manual</div>
-          </div>
-
-          <div className="divide-y divide-border">
-            {rows.map((row, idx) => (
-              <motion.div
-                key={idx}
-                initial={{ opacity: 0, y: 8 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: idx * 0.04 }}
-                className="grid grid-cols-5 items-center px-6 py-4 hover:bg-muted/30 transition-colors"
-              >
-                <div className="col-span-2 pr-4">
-                  <p className="font-medium text-foreground text-sm">{row.title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5 hidden md:block">{row.desc}</p>
-                </div>
-
-                <div className="flex justify-center">
-                  <span className="inline-flex items-center font-medium text-primary-foreground bg-primary px-3 py-1.5 rounded-md text-xs whitespace-nowrap">
-                    {row.shiftsync.icon}
-                    {row.shiftsync.text}
-                  </span>
-                </div>
-
-                <div className="flex justify-center items-center text-muted-foreground text-xs md:text-sm">
-                  <XCircle className="w-3.5 h-3.5 mr-1.5 opacity-60 hidden lg:block shrink-0" />
-                  <span>{row.sheets}</span>
-                </div>
-
-                <div className="flex justify-center items-center text-muted-foreground text-xs md:text-sm">
-                  <XCircle className="w-3.5 h-3.5 mr-1.5 opacity-40 hidden lg:block shrink-0" />
-                  <span>{row.manual}</span>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
 
 // ─── Product Highlights (Honest, Verified Architecture) ─────────────────────
 function ProductHighlights() {
