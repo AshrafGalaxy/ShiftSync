@@ -626,15 +626,11 @@ export function StickyShowcase() {
                             isActive
                               ? "border-primary bg-primary text-primary-foreground shadow-sm shadow-primary/25 ring-4 ring-primary/12"
                               : isDone
-                                ? "border-primary/40 bg-accent text-primary hover:border-primary"
+                                ? "border-primary/45 bg-primary/12 text-primary hover:border-primary/70"
                                 : "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
                           }`}
                         >
-                          {isDone ? (
-                            <Check className="size-4.5" strokeWidth={2.5} />
-                          ) : (
-                            <SIcon className="size-4.5" />
-                          )}
+                          <SIcon className="size-4.5" />
                         </button>
 
                         {idx < TOTAL - 1 && (
