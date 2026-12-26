@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { InviteLinksCard } from "@/components/settings/invite-links-card";
 
 const ALL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TIMEZONES = [
@@ -660,6 +661,9 @@ export default function SettingsPage() {
                             </div>
                         </CardContent>
                     </Card>
+
+                    {/* Role-Locked Invite Links (Admin only) */}
+                    {isAdmin && <InviteLinksCard />}
 
                     {/* Danger Zone (Admin only) */}
                     <Card className="border-destructive/30 bg-destructive/5 shadow-xs">
