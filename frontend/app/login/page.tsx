@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Mail } from "lucide-react";
 import { toast } from "sonner";
 
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -35,14 +35,68 @@ const LOGIN_HIGHLIGHTS = [
 ] as const;
 
 export default function LoginPage() {
+  const [authMode, setAuthMode] = useState<"password" | "magic-link">("password");
   const [isLoading, setIsLoading] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [magicSentMessage, setMagicSentMessage] = useState<string | null>(null);
+  const [cooldownSec, setCooldownSec] = useState(0);
   const router = useRouter();
   const [supabase] = useState(() => createClient());
+
+  useEffect(() => {
+    if (cooldownSec <= 0) return;
+    const timer = window.setTimeout(() => setCooldownSec((prev) => prev - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [cooldownSec]);
+
+  const switchMode = (mode: "password" | "magic-link") => {
+    setAuthMode(mode);
+    setError(null);
+    if (mode === "password") setMagicSentMessage(null);
+  };
+
+  const handleMagicLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setError("Please enter your institute email address.");
+      return;
+    }
+    setIsLoading(true);
+    setError(null);
+    setMagicSentMessage(null);
+    try {
+      const res = await fetch("/api/auth/magic-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: trimmed }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = typeof data.error === "string" ? data.error : "Could not send sign-in link.";
+        setError(msg);
+        toast.error("Request failed", { description: msg });
+        return;
+      }
+      const msg =
+        typeof data.message === "string"
+          ? data.message
+          : "If your institutional email is enabled for passwordless sign-in, a sign-in link has been sent.";
+      setMagicSentMessage(msg);
+      setCooldownSec(30);
+      toast.success("Check your inbox", { description: msg });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "An unexpected error occurred.";
+      setError(msg);
+      toast.error("Request failed", { description: msg });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,6 +183,95 @@ export default function LoginPage() {
         </div>
       </div>
 
+      <div
+        role="tablist"
+        aria-label="Sign in method"
+        className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/45 p-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={authMode === "password"}
+          onClick={() => switchMode("password")}
+          className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
+            authMode === "password"
+              ? "bg-background text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Password
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={authMode === "magic-link"}
+          onClick={() => switchMode("magic-link")}
+          className={`rounded-md py-1.5 text-xs font-semibold transition-all ${
+            authMode === "magic-link"
+              ? "bg-background text-foreground shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          Magic Link
+        </button>
+      </div>
+
+      {authMode === "magic-link" ? (
+        <form onSubmit={handleMagicLink} className="space-y-4">
+          {error && (
+            <div
+              role="alert"
+              className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-2 rounded-lg border px-3 py-2.5 text-sm"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {magicSentMessage && (
+            <div
+              role="status"
+              className="border-emerald-500/30 bg-emerald-500/10 text-foreground flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs leading-relaxed"
+            >
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>{magicSentMessage}</span>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="magic-email">Institute Email</Label>
+            <Input
+              id="magic-email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@college.edu"
+              required
+            />
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Available for existing accounts on institutions with domain-verified magic links
+              enabled.
+            </p>
+          </div>
+
+          <Button type="submit" className="w-full" disabled={isLoading || cooldownSec > 0}>
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 size-4 animate-spin" />
+                Sending link...
+              </>
+            ) : cooldownSec > 0 ? (
+              <>Resend available in {cooldownSec}s</>
+            ) : (
+              <>
+                <Mail className="mr-2 size-4" />
+                Send sign-in link
+              </>
+            )}
+          </Button>
+        </form>
+      ) : (
       <form onSubmit={handleLogin} className="space-y-4">
         {error && (
           <div
@@ -201,6 +344,7 @@ export default function LoginPage() {
           )}
         </Button>
       </form>
+      )}
 
       <p className="text-muted-foreground text-center text-sm">
         New to ShiftSync?{" "}
