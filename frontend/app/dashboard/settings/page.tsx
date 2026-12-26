@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { InviteLinksCard } from "@/components/settings/invite-links-card";
+import { MagicLinkDomainsCard } from "@/components/settings/magic-link-domains-card";
 
 const ALL_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TIMEZONES = [
@@ -64,6 +65,8 @@ export default function SettingsPage() {
     const [lateSlotPenalty, setLateSlotPenalty] = useState("2");
     const [maxTimeSeconds, setMaxTimeSeconds] = useState("30");
     const [randomSeed, setRandomSeed] = useState("");
+    const [allowedDomains, setAllowedDomains] = useState<string[]>([]);
+    const [magicLinkEnabled, setMagicLinkEnabled] = useState(false);
     const [isSavingInst, setIsSavingInst] = useState(false);
 
     // Delete account
@@ -136,6 +139,8 @@ export default function SettingsPage() {
                         setLateSlotPenalty(String(prefs.late_slot_penalty ?? 2));
                         setMaxTimeSeconds(String(prefs.max_time_seconds ?? 30));
                         setRandomSeed(prefs.random_seed !== undefined && prefs.random_seed !== null ? String(prefs.random_seed) : "");
+                        setAllowedDomains(Array.isArray(inst.allowed_email_domains) ? inst.allowed_email_domains.filter((d: unknown): d is string => typeof d === "string") : []);
+                        setMagicLinkEnabled(Boolean(inst.magic_link_enabled));
                     }
                 }
             }
@@ -664,6 +669,15 @@ export default function SettingsPage() {
 
                     {/* Role-Locked Invite Links (Admin only) */}
                     {isAdmin && <InviteLinksCard />}
+
+                    {/* Domain-Verified Magic Links (Admin only) */}
+                    {isAdmin && (
+                        <MagicLinkDomainsCard
+                            institutionId={instDbId}
+                            initialDomains={allowedDomains}
+                            initialEnabled={magicLinkEnabled}
+                        />
+                    )}
 
                     {/* Danger Zone (Admin only) */}
                     <Card className="border-destructive/30 bg-destructive/5 shadow-xs">
