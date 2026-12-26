@@ -648,17 +648,17 @@ export function StickyShowcase() {
                         )}
                       </div>
 
-                      {/* Step text with smooth height transition (no layout jump!) */}
+                      {/* Step text aligned strictly to icon top with smooth accordion */}
                       <button
                         type="button"
                         onClick={() => scrollToStep(idx)}
-                        className={`flex-1 min-w-0 text-left rounded-xl px-4 py-3 -ml-1 transition-all duration-300 border ${
+                        className={`flex flex-1 min-w-0 flex-col justify-start self-start text-left rounded-xl px-4 transition-all duration-300 border ${
                           isActive
-                            ? "border-primary/25 bg-card shadow-xs"
+                            ? "border-primary/25 bg-card pb-3 shadow-xs"
                             : "border-transparent bg-transparent hover:bg-muted/45"
-                        } ${idx < TOTAL - 1 ? "mb-2.5" : ""}`}
+                        } ${idx < TOTAL - 1 ? "mb-3.5" : ""}`}
                       >
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex h-11 w-full items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <span
                               className={`text-[11px] font-semibold tabular-nums tracking-wider transition-colors ${
@@ -689,7 +689,7 @@ export function StickyShowcase() {
                         {/* CSS grid-rows accordion avoids abrupt height pops */}
                         <div
                           className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${
-                            isActive ? "grid-rows-[1fr] opacity-100 mt-2" : "grid-rows-[0fr] opacity-0 mt-0"
+                            isActive ? "grid-rows-[1fr] opacity-100 mt-1 pb-1.5" : "grid-rows-[0fr] opacity-0 mt-0"
                           }`}
                         >
                           <div className="overflow-hidden">
@@ -708,9 +708,9 @@ export function StickyShowcase() {
               </div>
             </div>
 
-            {/* ── Right: technical preview stage card ── */}
+            {/* ── Right: technical preview stage card (fixed height across all steps) ── */}
             <div className="order-1 lg:order-2 lg:col-span-7">
-              <div className="relative flex min-h-[410px] lg:min-h-[460px] w-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+              <div className="relative flex h-[500px] sm:h-[490px] lg:h-[500px] w-full flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
                 {/* Subtle dot-grid stage backdrop matching CapabilitiesBento */}
                 <div
                   aria-hidden="true"
