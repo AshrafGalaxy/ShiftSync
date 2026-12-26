@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef, useEffect } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -11,53 +10,14 @@ import { PremiumButton } from "./PremiumButton";
 import { PremiumLink } from "./PremiumLink";
 
 /**
- * Interactive Footer with a toned-down monochrome, theme-aware Canvas
- * particle typography layer and structured navigation grid.
+ * Clean footer featuring particle-only cursor interaction over a neutral
+ * theme background and a full sitemap covering verified live routes.
  */
 export function GrainFooter() {
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const onMove = (e: MouseEvent) => {
-      const rect = el.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 100;
-      const y = ((e.clientY - rect.top) / rect.height) * 100;
-      el.style.setProperty("--mx", `${x}%`);
-      el.style.setProperty("--my", `${y}%`);
-    };
-
-    window.addEventListener("mousemove", onMove, { passive: true });
-    return () => window.removeEventListener("mousemove", onMove);
-  }, []);
-
   return (
     <footer className="mt-0 border-t border-border bg-background overflow-hidden relative">
-      {/* ── Monochrome particle brand stage ── */}
-      <div
-        ref={containerRef}
-        className="relative py-20 px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center text-center overflow-hidden"
-        style={
-          {
-            "--mx": "50%",
-            "--my": "50%",
-            maskImage:
-              "linear-gradient(to bottom, transparent, black 12%, black 88%, transparent)",
-          } as React.CSSProperties
-        }
-      >
-        {/* Subtle cursor-tracked ambient highlight tied to theme ring token */}
-        <div
-          aria-hidden
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(ellipse 55% 45% at var(--mx, 50%) var(--my, 50%), color-mix(in oklch, var(--ring) 7%, transparent) 0%, transparent 72%)",
-          }}
-        />
-
+      {/* ── Clean particle brand stage (cursor effect on particles only) ── */}
+      <div className="relative py-20 px-4 sm:px-6 lg:px-8 flex flex-col items-center justify-center text-center overflow-hidden bg-background">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -94,10 +54,10 @@ export function GrainFooter() {
         </motion.div>
       </div>
 
-      {/* ── Structured link grid ── */}
+      {/* ── Full sitemap grid (verified live routes only) ── */}
       <div className="relative z-20 px-4 sm:px-6 lg:px-8 pb-12">
         <div className="max-w-7xl mx-auto rounded-2xl bg-card border border-border p-8 sm:p-10 lg:p-12 relative overflow-hidden">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-10">
+          <div className="grid grid-cols-2 md:grid-cols-6 gap-8 lg:gap-10">
             <div className="col-span-2">
               <div className="mb-5">
                 <ShiftSyncWordmark
@@ -115,22 +75,23 @@ export function GrainFooter() {
               <p className="font-semibold mb-4 text-xs text-muted-foreground uppercase tracking-wider">
                 Product
               </p>
-              <ul className="space-y-3 text-sm">
-                <li><PremiumLink href="#features">Features</PremiumLink></li>
+              <ul className="space-y-2.5 text-sm">
+                <li><PremiumLink href="#capabilities">Built-In Rules</PremiumLink></li>
                 <li><PremiumLink href="#how-it-works">How It Works</PremiumLink></li>
-                <li><PremiumLink href="#highlights">Highlights</PremiumLink></li>
+                <li><PremiumLink href="#features">Features</PremiumLink></li>
                 <li><PremiumLink href="#intelligence-engine">Solver Engine</PremiumLink></li>
+                <li><PremiumLink href="#highlights">Highlights</PremiumLink></li>
               </ul>
             </div>
 
             <div>
               <p className="font-semibold mb-4 text-xs text-muted-foreground uppercase tracking-wider">
-                Resources
+                Explore
               </p>
-              <ul className="space-y-3 text-sm">
-                <li><PremiumLink href="/docs">Documentation</PremiumLink></li>
+              <ul className="space-y-2.5 text-sm">
                 <li><PremiumLink href="#comparison">Comparison</PremiumLink></li>
                 <li><PremiumLink href="#faq">FAQ</PremiumLink></li>
+                <li><PremiumLink href="/docs">Documentation</PremiumLink></li>
               </ul>
             </div>
 
@@ -138,9 +99,22 @@ export function GrainFooter() {
               <p className="font-semibold mb-4 text-xs text-muted-foreground uppercase tracking-wider">
                 Account
               </p>
-              <ul className="space-y-3 text-sm">
+              <ul className="space-y-2.5 text-sm">
                 <li><PremiumLink href="/login">Sign In</PremiumLink></li>
                 <li><PremiumLink href="/register">Create Account</PremiumLink></li>
+                <li><PremiumLink href="/dashboard">Dashboard</PremiumLink></li>
+              </ul>
+            </div>
+
+            <div>
+              <p className="font-semibold mb-4 text-xs text-muted-foreground uppercase tracking-wider">
+                Legal &amp; Trust
+              </p>
+              <ul className="space-y-2.5 text-sm">
+                <li><PremiumLink href="/terms">Terms of Service</PremiumLink></li>
+                <li><PremiumLink href="/privacy">Privacy Policy</PremiumLink></li>
+                <li><PremiumLink href="/sitemap.xml">XML Sitemap</PremiumLink></li>
+                <li><PremiumLink href="/.well-known/security.txt">Security Policy</PremiumLink></li>
               </ul>
             </div>
           </div>
@@ -149,10 +123,13 @@ export function GrainFooter() {
             <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
               <p>© 2026 ShiftSync. All rights reserved.</p>
               <Link href="/terms" className="transition-colors hover:text-foreground">
-                Terms of Service
+                Terms
               </Link>
               <Link href="/privacy" className="transition-colors hover:text-foreground">
-                Privacy Policy
+                Privacy
+              </Link>
+              <Link href="/sitemap.xml" className="transition-colors hover:text-foreground">
+                Sitemap
               </Link>
             </div>
             <p>

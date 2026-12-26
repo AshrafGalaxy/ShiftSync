@@ -972,7 +972,7 @@ export function CapabilitiesBento() {
   const reduceMotion = usePrefersReducedMotion();
 
   return (
-    <section className="mt-24 pt-12 border-t border-border">
+    <section id="capabilities" className="mt-24 pt-12 border-t border-border scroll-mt-24">
       <div className="mb-10 text-center max-w-2xl mx-auto">
         <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary mb-2">
           Built-In Capabilities
