@@ -74,6 +74,8 @@ function IsoBlock({
   labelSize = 6.2,
   labelRotate = 0,
   sub,
+  subSize = 4.2,
+  labelOffsetY = 0,
   dashed = false,
 }: {
   readonly faces: ReturnType<typeof prismFaces>;
@@ -82,6 +84,8 @@ function IsoBlock({
   readonly labelSize?: number;
   readonly labelRotate?: number;
   readonly sub?: string;
+  readonly subSize?: number;
+  readonly labelOffsetY?: number;
   readonly dashed?: boolean;
 }) {
   const fill =
@@ -143,7 +147,7 @@ function IsoBlock({
         <text
           transform={isoTopText(
             faces.centerTop[0],
-            faces.centerTop[1] - (sub ? 2.1 : 0),
+            faces.centerTop[1] + labelOffsetY - (sub ? 2.0 : 0),
             labelRotate
           )}
           textAnchor="middle"
@@ -151,21 +155,21 @@ function IsoBlock({
           fill={fill.ink}
           fontSize={labelSize}
           fontWeight="700"
-          letterSpacing="0.45"
+          letterSpacing="0.3"
         >
           {label}
         </text>
       )}
       {sub && (
         <text
-          transform={isoTopText(faces.centerTop[0], faces.centerTop[1] + 4.1, labelRotate)}
+          transform={isoTopText(faces.centerTop[0], faces.centerTop[1] + labelOffsetY + 3.4, labelRotate)}
           textAnchor="middle"
           dominantBaseline="middle"
           fill={fill.ink}
           fillOpacity="0.82"
-          fontSize="4.6"
+          fontSize={subSize}
           fontWeight="600"
-          letterSpacing="0.4"
+          letterSpacing="0.2"
         >
           {sub}
         </text>
@@ -174,28 +178,29 @@ function IsoBlock({
   );
 }
 
-/** 01 · Hard Conflict Prevention — competing blocks separated by rising clearance plane */
+/** 01 · Hard Conflict Prevention — competing blocks separated by clear exclusion plane */
 function ConflictPreventionScene({ hovered, reduceMotion }: IsoSceneProps) {
-  const ox = 113;
+  const ox = 109;
   const oy = 56;
-  const slab = prismFaces(0, 0, 3.8, 2.2, 7, -7, ox, oy);
-  const leftBlock = prismFaces(0.28, 0.35, 1.18, 1.5, 17, 0, ox, oy);
-  const rightBlock = prismFaces(2.34, 0.35, 1.18, 1.5, 17, 0, ox, oy);
+  const slab = prismFaces(0, 0, 4.1, 2.2, 7, -7, ox, oy);
+  const leftBlock = prismFaces(0.18, 0.34, 1.18, 1.52, 16, 0, ox, oy);
+  const rightBlock = prismFaces(2.74, 0.34, 1.18, 1.52, 16, 0, ox, oy);
   const shield = pts([
-    iso(1.9, 0.14, 0, ox, oy),
-    iso(1.9, 2.06, 0, ox, oy),
-    iso(1.9, 2.06, 30, ox, oy),
-    iso(1.9, 0.14, 30, ox, oy),
+    iso(2.05, 0.14, 0, ox, oy),
+    iso(2.05, 2.06, 0, ox, oy),
+    iso(2.05, 2.06, 29, ox, oy),
+    iso(2.05, 0.14, 29, ox, oy),
   ]);
-  const gapA = iso(1.48, 2.02, 2, ox, oy);
-  const gapB = iso(2.32, 2.02, 2, ox, oy);
+  const gapA = iso(1.4, 2.02, 2, ox, oy);
+  const gapB = iso(2.7, 2.02, 2, ox, oy);
+  const shieldTop = iso(2.05, 1.1, 29, ox, oy);
   const slide = hovered && !reduceMotion;
 
   return (
     <g>
       {/* Ground shadow */}
       <polygon
-        points={prismFaces(0.1, 0.1, 3.8, 2.2, 0, -13, ox, oy).top}
+        points={prismFaces(0.1, 0.1, 4.1, 2.2, 0, -13, ox, oy).top}
         fill="var(--cap-shadow)"
       />
       {/* Base slab */}
@@ -205,7 +210,7 @@ function ConflictPreventionScene({ hovered, reduceMotion }: IsoSceneProps) {
         <polygon points={slab.top} fill="var(--cap-slab-t)" />
       </g>
       {/* Grid slots on slab */}
-      {[1, 2, 3].map((u) => {
+      {[1.37, 2.73].map((u) => {
         const a = iso(u, 0, 0, ox, oy);
         const b = iso(u, 2.2, 0, ox, oy);
         return <line key={u} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="var(--cap-grid)" strokeWidth="0.65" />;
@@ -213,9 +218,9 @@ function ConflictPreventionScene({ hovered, reduceMotion }: IsoSceneProps) {
       {/* Corner rivets */}
       {[
         [0.14, 0.14],
-        [3.66, 0.14],
+        [3.96, 0.14],
         [0.14, 2.06],
-        [3.66, 2.06],
+        [3.96, 2.06],
       ].map(([u, v]) => {
         const [x, y] = iso(u, v, 0, ox, oy);
         return <circle key={`${u}-${v}`} cx={x} cy={y} r="1.2" fill="var(--cap-grid)" />;
@@ -224,16 +229,16 @@ function ConflictPreventionScene({ hovered, reduceMotion }: IsoSceneProps) {
       {/* Left slot block (CS301) */}
       <motion.g
         initial={false}
-        animate={slide ? { x: -7, y: -4 } : { x: 0, y: 0 }}
+        animate={slide ? { x: -6, y: -3.5 } : { x: 0, y: 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 22 }}
       >
-        <IsoBlock faces={leftBlock} variant="neutral" label="CS301" sub="RM 102" />
+        <IsoBlock faces={leftBlock} variant="neutral" label="CS301" sub="RM 102" labelSize={5.3} subSize={3.9} />
       </motion.g>
 
-      {/* Center dashed exclusion shield plane */}
+      {/* Center dashed exclusion shield plane (generous clearance from both blocks) */}
       <motion.g
         initial={false}
-        animate={slide ? { opacity: 1, y: -4 } : { opacity: 0.62, y: 0 }}
+        animate={slide ? { opacity: 1, y: -4 } : { opacity: 0.72, y: 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 22 }}
       >
         <polygon
@@ -245,15 +250,15 @@ function ConflictPreventionScene({ hovered, reduceMotion }: IsoSceneProps) {
           strokeDasharray="3 2"
         />
         <circle
-          cx={iso(1.9, 1.1, 30, ox, oy)[0]}
-          cy={iso(1.9, 1.1, 30, ox, oy)[1]}
+          cx={shieldTop[0]}
+          cy={shieldTop[1]}
           r={slide ? 4.2 : 3.2}
           fill="var(--cap-badge-bg)"
           stroke="var(--cap-pri)"
           strokeWidth="0.9"
         />
         <path
-          d={`M ${(iso(1.9, 1.1, 30, ox, oy)[0] - 1.6).toFixed(1)} ${(iso(1.9, 1.1, 30, ox, oy)[1] + 0.1).toFixed(1)} l 1.2 1.2 l 2.2 -2.4`}
+          d={`M ${(shieldTop[0] - 1.6).toFixed(1)} ${(shieldTop[1] + 0.1).toFixed(1)} l 1.2 1.2 l 2.2 -2.4`}
           stroke="var(--cap-ok)"
           strokeWidth="1.2"
           strokeLinecap="round"
@@ -265,10 +270,10 @@ function ConflictPreventionScene({ hovered, reduceMotion }: IsoSceneProps) {
       {/* Right slot block (MATH) */}
       <motion.g
         initial={false}
-        animate={slide ? { x: 7, y: 4 } : { x: 0, y: 0 }}
+        animate={slide ? { x: 6, y: 3.5 } : { x: 0, y: 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 22 }}
       >
-        <IsoBlock faces={rightBlock} variant="primary" label="MATH" sub="RM 104" />
+        <IsoBlock faces={rightBlock} variant="primary" label="MATH" sub="RM 104" labelSize={5.3} subSize={3.9} />
       </motion.g>
 
       {/* Clearance gap bracket on front rim */}
@@ -294,22 +299,22 @@ function ConflictPreventionScene({ hovered, reduceMotion }: IsoSceneProps) {
 
 /** 02 · Room Capacity & Tag Routing — fitted hall + capacity bars + Ghost-Room overflow arc */
 function CapacityRoutingScene({ hovered, reduceMotion }: IsoSceneProps) {
-  const ox = 112;
+  const ox = 109;
   const oy = 54;
-  const mainPad = prismFaces(0, 0, 2.5, 2.2, 6, -6, ox, oy);
-  const hall = prismFaces(0.32, 0.28, 1.86, 1.62, 16, 0, ox, oy);
-  const ghostPad = prismFaces(3.08, 0.42, 1.24, 1.36, 5, -5, ox, oy);
-  const ghostCube = prismFaces(3.26, 0.6, 0.88, 1, 10, 0, ox, oy);
+  const mainPad = prismFaces(0, 0, 2.46, 2.2, 6, -6, ox, oy);
+  const hall = prismFaces(0.28, 0.26, 1.9, 1.66, 16, 0, ox, oy);
+  const ghostPad = prismFaces(3.0, 0.34, 1.54, 1.56, 5, -5, ox, oy);
+  const ghostCube = prismFaces(3.16, 0.5, 1.22, 1.24, 10, 0, ox, oy);
   const arcSrc = iso(2.18, 1.1, 14, ox, oy);
-  const arcDst = iso(3.26, 1.1, 10, ox, oy);
+  const arcDst = iso(3.16, 1.12, 10, ox, oy);
   const arcMid = [(arcSrc[0] + arcDst[0]) / 2, Math.min(arcSrc[1], arcDst[1]) - 18];
   const arcPath = `M ${arcSrc[0].toFixed(1)} ${arcSrc[1].toFixed(1)} Q ${arcMid[0].toFixed(1)} ${arcMid[1].toFixed(1)} ${arcDst[0].toFixed(1)} ${arcDst[1].toFixed(1)}`;
   const active = hovered && !reduceMotion;
 
   return (
     <g>
-      <polygon points={prismFaces(0.1, 0.1, 2.5, 2.2, 0, -12, ox, oy).top} fill="var(--cap-shadow)" />
-      <polygon points={prismFaces(3.16, 0.5, 1.24, 1.36, 0, -11, ox, oy).top} fill="var(--cap-shadow)" />
+      <polygon points={prismFaces(0.1, 0.1, 2.46, 2.2, 0, -12, ox, oy).top} fill="var(--cap-shadow)" />
+      <polygon points={prismFaces(3.08, 0.42, 1.54, 1.56, 0, -11, ox, oy).top} fill="var(--cap-shadow)" />
 
       {/* Main room tray */}
       <g stroke="var(--cap-ink)" strokeWidth="0.75" strokeLinejoin="round">
@@ -355,7 +360,7 @@ function CapacityRoutingScene({ hovered, reduceMotion }: IsoSceneProps) {
         animate={active ? { y: -7 } : { y: 0 }}
         transition={{ type: "spring", stiffness: 250, damping: 20 }}
       >
-        <IsoBlock faces={hall} variant="primary" label="CAP 60" sub="TAG: HALL" labelSize={6} />
+        <IsoBlock faces={hall} variant="primary" label="CAP 60" sub="HALL" labelSize={5.4} subSize={3.9} />
       </motion.g>
 
       {/* Detached Ghost-Room pad */}
@@ -369,7 +374,7 @@ function CapacityRoutingScene({ hovered, reduceMotion }: IsoSceneProps) {
         animate={active ? { y: -4 } : { y: 0 }}
         transition={{ type: "spring", stiffness: 250, damping: 20, delay: 0.05 }}
       >
-        <IsoBlock faces={ghostCube} variant="ghost" label="TBD" sub="GHOST" labelSize={5.4} dashed />
+        <IsoBlock faces={ghostCube} variant="ghost" label="TBD" sub="GHOST" labelSize={4.8} subSize={3.4} dashed />
       </motion.g>
 
       {/* Overflow routing arc */}
@@ -391,21 +396,22 @@ function CapacityRoutingScene({ hovered, reduceMotion }: IsoSceneProps) {
   );
 }
 
-/** 03 · Contiguous Lab Blocks — locked 2h twin prism + overhead clamp bridge */
+/** 03 · Contiguous Lab Blocks — locked 2h twin prism + rear lock clamp bridge */
 function ContiguousLabScene({ hovered, reduceMotion }: IsoSceneProps) {
   const ox = 106;
-  const oy = 60;
-  const slab = prismFaces(0, 0, 4.1, 1.8, 7, -7, ox, oy);
-  const preBlock = prismFaces(0.18, 0.36, 0.72, 1.08, 10, 0, ox, oy);
-  const labA = prismFaces(1.1, 0.36, 0.9, 1.08, 20, 0, ox, oy);
-  const labB = prismFaces(2.04, 0.36, 0.9, 1.08, 20, 0, ox, oy);
-  const postBlock = prismFaces(3.14, 0.36, 0.78, 1.08, 10, 0, ox, oy);
-  const clamp = prismFaces(1.56, 0.24, 0.94, 1.32, 3.6, 20.6, ox, oy);
+  const oy = 62;
+  const slab = prismFaces(0, 0, 4.1, 1.9, 7, -7, ox, oy);
+  const preBlock = prismFaces(0.16, 0.38, 0.72, 1.14, 10, 0, ox, oy);
+  const labA = prismFaces(1.06, 0.38, 0.94, 1.14, 19, 0, ox, oy);
+  const labB = prismFaces(2.04, 0.38, 0.94, 1.14, 19, 0, ox, oy);
+  const postBlock = prismFaces(3.16, 0.38, 0.76, 1.14, 10, 0, ox, oy);
+  // Clamp sits cleanly along the REAR rim so LAB 1 / LAB 2 text is 100% unobstructed
+  const clamp = prismFaces(1.62, 0.14, 0.8, 0.24, 3.6, 19.6, ox, oy);
   const active = hovered && !reduceMotion;
 
   return (
     <g>
-      <polygon points={prismFaces(0.08, 0.08, 4.1, 1.8, 0, -13, ox, oy).top} fill="var(--cap-shadow)" />
+      <polygon points={prismFaces(0.08, 0.08, 4.1, 1.9, 0, -13, ox, oy).top} fill="var(--cap-shadow)" />
 
       {/* Base timeline rail */}
       <g stroke="var(--cap-ink)" strokeWidth="0.75" strokeLinejoin="round">
@@ -413,14 +419,14 @@ function ContiguousLabScene({ hovered, reduceMotion }: IsoSceneProps) {
         <polygon points={slab.right} fill="var(--cap-slab-r)" />
         <polygon points={slab.top} fill="var(--cap-slab-t)" />
       </g>
-      {[1, 2, 3].map((u) => {
+      {[0.98, 2.02, 3.06].map((u) => {
         const a = iso(u, 0, 0, ox, oy);
-        const b = iso(u, 1.8, 0, ox, oy);
+        const b = iso(u, 1.9, 0, ox, oy);
         return <line key={u} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="var(--cap-grid)" strokeWidth="0.65" />;
       })}
       {/* Recessed side tick strip */}
-      {[0.5, 1.5, 2.5, 3.5].map((u) => {
-        const p = iso(u, 1.8, -2, ox, oy);
+      {[0.52, 1.53, 2.51, 3.54].map((u) => {
+        const p = iso(u, 1.9, -2, ox, oy);
         return (
           <line
             key={u}
@@ -428,14 +434,14 @@ function ContiguousLabScene({ hovered, reduceMotion }: IsoSceneProps) {
             y1={p[1]}
             x2={p[0]}
             y2={p[1] - 3}
-            stroke={u === 1.5 || u === 2.5 ? "var(--cap-pri)" : "var(--cap-grid)"}
+            stroke={u === 1.53 || u === 2.51 ? "var(--cap-pri)" : "var(--cap-grid)"}
             strokeWidth="1.2"
           />
         );
       })}
 
       {/* 1h Theory flanking block (left) */}
-      <IsoBlock faces={preBlock} variant="subtle" label="1H" labelSize={5.4} />
+      <IsoBlock faces={preBlock} variant="subtle" label="1H" labelSize={5.0} />
 
       {/* Twin contiguous 2h lab unit moving together as ONE indivisible block */}
       <motion.g
@@ -443,27 +449,27 @@ function ContiguousLabScene({ hovered, reduceMotion }: IsoSceneProps) {
         animate={active ? { y: -5 } : { y: 0 }}
         transition={{ type: "spring", stiffness: 250, damping: 20 }}
       >
-        <IsoBlock faces={labA} variant="primary" label="LAB" sub="HR 1" labelSize={5.6} />
-        <IsoBlock faces={labB} variant="primary" label="LAB" sub="HR 2" labelSize={5.6} />
+        <IsoBlock faces={labA} variant="primary" label="LAB 1" labelSize={4.8} labelOffsetY={1.5} />
+        <IsoBlock faces={labB} variant="primary" label="LAB 2" labelSize={4.8} labelOffsetY={1.5} />
         {/* Center seam indicator */}
         <line
-          x1={iso(2.02, 0.36, 20.2, ox, oy)[0]}
-          y1={iso(2.02, 0.36, 20.2, ox, oy)[1]}
-          x2={iso(2.02, 1.44, 20.2, ox, oy)[0]}
-          y2={iso(2.02, 1.44, 20.2, ox, oy)[1]}
+          x1={iso(2.02, 0.38, 19.2, ox, oy)[0]}
+          y1={iso(2.02, 0.38, 19.2, ox, oy)[1]}
+          x2={iso(2.02, 1.52, 19.2, ox, oy)[0]}
+          y2={iso(2.02, 1.52, 19.2, ox, oy)[1]}
           stroke="var(--cap-ridge)"
-          strokeWidth="1.1"
+          strokeWidth="1.0"
           strokeDasharray="2 1.5"
         />
       </motion.g>
 
       {/* 1h Theory flanking block (right) */}
-      <IsoBlock faces={postBlock} variant="subtle" label="1H" labelSize={5.4} />
+      <IsoBlock faces={postBlock} variant="subtle" label="1H" labelSize={5.0} />
 
-      {/* Overhead machined lock clamp bridging both hours */}
+      {/* Overhead rear lock clamp bridging both hours without covering text */}
       <motion.g
         initial={false}
-        animate={active ? { y: -11 } : { y: 0 }}
+        animate={active ? { y: -9 } : { y: 0 }}
         transition={{ type: "spring", stiffness: 280, damping: 18, delay: 0.04 }}
       >
         <g stroke="var(--cap-ink)" strokeWidth="0.7" strokeLinejoin="round">
@@ -472,15 +478,15 @@ function ContiguousLabScene({ hovered, reduceMotion }: IsoSceneProps) {
           <polygon points={clamp.top} fill="var(--cap-top)" />
         </g>
         <circle
-          cx={iso(1.82, 0.9, 24.4, ox, oy)[0]}
-          cy={iso(1.82, 0.9, 24.4, ox, oy)[1]}
-          r="1.4"
+          cx={iso(1.8, 0.26, 23.3, ox, oy)[0]}
+          cy={iso(1.8, 0.26, 23.3, ox, oy)[1]}
+          r="1.3"
           fill="var(--cap-pri)"
         />
         <circle
-          cx={iso(2.24, 0.9, 24.4, ox, oy)[0]}
-          cy={iso(2.24, 0.9, 24.4, ox, oy)[1]}
-          r="1.4"
+          cx={iso(2.24, 0.26, 23.3, ox, oy)[0]}
+          cy={iso(2.24, 0.26, 23.3, ox, oy)[1]}
+          r="1.3"
           fill="var(--cap-pri)"
         />
       </motion.g>
@@ -488,24 +494,25 @@ function ContiguousLabScene({ hovered, reduceMotion }: IsoSceneProps) {
   );
 }
 
-/** 04 · Faculty Shift Boundaries — caliper gates sliding along rail around active slots */
+/** 04 · Faculty Shift Boundaries — low-profile rear caliper stops framing active slots */
 function ShiftBoundariesScene({ hovered, reduceMotion }: IsoSceneProps) {
-  const ox = 102;
+  const ox = 100;
   const oy = 54;
-  const slab = prismFaces(0, 0, 4.4, 1.7, 7, -7, ox, oy);
-  const offLeft = prismFaces(0.1, 0.14, 0.95, 1.42, 0.8, 0, ox, oy);
-  const offRight = prismFaces(3.35, 0.14, 0.95, 1.42, 0.8, 0, ox, oy);
-  const gateL = prismFaces(1.06, 0.08, 0.18, 1.54, 24, 0, ox, oy);
-  const gateR = prismFaces(3.16, 0.08, 0.18, 1.54, 24, 0, ox, oy);
-  const slotA = prismFaces(1.38, 0.34, 0.78, 1.02, 13, 0, ox, oy);
-  const slotB = prismFaces(2.28, 0.34, 0.74, 1.02, 17, 0, ox, oy);
-  const railL = iso(0.18, 0.22, 23, ox, oy);
-  const railR = iso(4.22, 0.22, 23, ox, oy);
+  const slab = prismFaces(0, 0, 4.7, 1.78, 7, -7, ox, oy);
+  const offLeft = prismFaces(0.12, 0.24, 0.9, 1.32, 0.6, 0, ox, oy);
+  const offRight = prismFaces(3.68, 0.24, 0.9, 1.32, 0.6, 0, ox, oy);
+  // Low-profile gates ride along the REAR edge so 09:00, 11:00, and both OFF pads stay 100% clear
+  const gateL = prismFaces(1.12, 0.08, 0.16, 0.28, 22, 0, ox, oy);
+  const gateR = prismFaces(3.42, 0.08, 0.16, 0.28, 22, 0, ox, oy);
+  const slotA = prismFaces(1.42, 0.42, 0.86, 1.02, 12, 0, ox, oy);
+  const slotB = prismFaces(2.42, 0.42, 0.86, 1.02, 15, 0, ox, oy);
+  const railL = iso(0.16, 0.22, 20, ox, oy);
+  const railR = iso(4.54, 0.22, 20, ox, oy);
   const active = hovered && !reduceMotion;
 
   return (
     <g>
-      <polygon points={prismFaces(0.08, 0.08, 4.4, 1.7, 0, -13, ox, oy).top} fill="var(--cap-shadow)" />
+      <polygon points={prismFaces(0.08, 0.08, 4.7, 1.78, 0, -13, ox, oy).top} fill="var(--cap-shadow)" />
 
       {/* Base slab */}
       <g stroke="var(--cap-ink)" strokeWidth="0.75" strokeLinejoin="round">
@@ -529,16 +536,16 @@ function ShiftBoundariesScene({ hovered, reduceMotion }: IsoSceneProps) {
             textAnchor="middle"
             dominantBaseline="middle"
             fill="var(--cap-muted-ink)"
-            fontSize="4.9"
+            fontSize="4.6"
             fontWeight="700"
-            letterSpacing="0.7"
+            letterSpacing="0.5"
           >
             OFF
           </text>
         </g>
       ))}
 
-      {/* Upper guide rail linking both boundary gates */}
+      {/* Upper rear guide rail linking both boundary stops */}
       <line
         x1={railL[0]}
         y1={railL[1]}
@@ -549,10 +556,10 @@ function ShiftBoundariesScene({ hovered, reduceMotion }: IsoSceneProps) {
         strokeLinecap="round"
       />
 
-      {/* Left caliper gate */}
+      {/* Left rear caliper stop */}
       <motion.g
         initial={false}
-        animate={active ? { x: 4, y: 2.3 } : { x: 0, y: 0 }}
+        animate={active ? { x: 3.5, y: 2.0 } : { x: 0, y: 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 20 }}
       >
         <g stroke="var(--cap-ink)" strokeWidth="0.75" strokeLinejoin="round">
@@ -560,29 +567,13 @@ function ShiftBoundariesScene({ hovered, reduceMotion }: IsoSceneProps) {
           <polygon points={gateL.right} fill="var(--cap-pri-r)" />
           <polygon points={gateL.top} fill="var(--cap-pri)" />
         </g>
-        <circle cx={iso(1.15, 0.22, 24, ox, oy)[0]} cy={iso(1.15, 0.22, 24, ox, oy)[1]} r="2" fill="var(--cap-badge-bg)" stroke="var(--cap-pri)" strokeWidth="1" />
+        <circle cx={iso(1.2, 0.22, 22.2, ox, oy)[0]} cy={iso(1.2, 0.22, 22.2, ox, oy)[1]} r="1.9" fill="var(--cap-badge-bg)" stroke="var(--cap-pri)" strokeWidth="0.95" />
       </motion.g>
 
-      {/* Active classes tucked safely inside shift bounds */}
+      {/* Right rear caliper stop (drawn behind slotB/offRight so text never clips!) */}
       <motion.g
         initial={false}
-        animate={active ? { y: -3 } : { y: 0 }}
-        transition={{ type: "spring", stiffness: 250, damping: 20 }}
-      >
-        <IsoBlock faces={slotA} variant="neutral" label="09:00" labelSize={5} />
-      </motion.g>
-      <motion.g
-        initial={false}
-        animate={active ? { y: -5 } : { y: 0 }}
-        transition={{ type: "spring", stiffness: 250, damping: 20, delay: 0.06 }}
-      >
-        <IsoBlock faces={slotB} variant="primary" label="11:00" labelSize={5} />
-      </motion.g>
-
-      {/* Right caliper gate */}
-      <motion.g
-        initial={false}
-        animate={active ? { x: -4, y: -2.3 } : { x: 0, y: 0 }}
+        animate={active ? { x: -3.5, y: -2.0 } : { x: 0, y: 0 }}
         transition={{ type: "spring", stiffness: 260, damping: 20 }}
       >
         <g stroke="var(--cap-ink)" strokeWidth="0.75" strokeLinejoin="round">
@@ -590,7 +581,23 @@ function ShiftBoundariesScene({ hovered, reduceMotion }: IsoSceneProps) {
           <polygon points={gateR.right} fill="var(--cap-pri-r)" />
           <polygon points={gateR.top} fill="var(--cap-pri)" />
         </g>
-        <circle cx={iso(3.25, 0.22, 24, ox, oy)[0]} cy={iso(3.25, 0.22, 24, ox, oy)[1]} r="2" fill="var(--cap-badge-bg)" stroke="var(--cap-pri)" strokeWidth="1" />
+        <circle cx={iso(3.5, 0.22, 22.2, ox, oy)[0]} cy={iso(3.5, 0.22, 22.2, ox, oy)[1]} r="1.9" fill="var(--cap-badge-bg)" stroke="var(--cap-pri)" strokeWidth="0.95" />
+      </motion.g>
+
+      {/* Active classes tucked safely in front of rear rail with unobstructed labels */}
+      <motion.g
+        initial={false}
+        animate={active ? { y: -3 } : { y: 0 }}
+        transition={{ type: "spring", stiffness: 250, damping: 20 }}
+      >
+        <IsoBlock faces={slotA} variant="neutral" label="09:00" labelSize={4.6} />
+      </motion.g>
+      <motion.g
+        initial={false}
+        animate={active ? { y: -5 } : { y: 0 }}
+        transition={{ type: "spring", stiffness: 250, damping: 20, delay: 0.06 }}
+      >
+        <IsoBlock faces={slotB} variant="primary" label="11:00" labelSize={4.6} />
       </motion.g>
     </g>
   );
